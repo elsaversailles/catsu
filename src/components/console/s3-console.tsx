@@ -307,8 +307,6 @@ export function S3Console() {
     <ConsoleShell
       productLabel="Amazon S3"
       navTitle="Amazon S3"
-      providerName="Amazon Web Services"
-      cloudName="AWS"
       regionLabel={regionLabel}
       navGroups={navGroups}
       navOpen={navOpen}

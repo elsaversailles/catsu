@@ -137,13 +137,6 @@ export const GridIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const TerminalIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <rect x="3.5" y="5" width="17" height="14" rx="2" />
-    <path d="m7.5 10 2.5 2-2.5 2M12 15h4" />
-  </Icon>
-);
-
 /** A neutral storage glyph used in place of any provider product icon. */
 export const StorageGlyph = (props: IconProps) => (
   <Icon {...props}>

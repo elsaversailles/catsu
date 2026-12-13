@@ -305,8 +305,6 @@ export function BlobConsole() {
     <ConsoleShell
       productLabel="Azure Storage"
       navTitle={inAccount && account && !finished ? account.name : "Cloud Sim portal"}
-      providerName="Microsoft"
-      cloudName="Azure"
       regionLabel={regionLabel}
       navGroups={navGroups}
       navOpen={navOpen}

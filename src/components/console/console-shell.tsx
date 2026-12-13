@@ -9,7 +9,6 @@ import {
   MenuIcon,
   SearchIcon,
   StorageGlyph,
-  TerminalIcon,
 } from "./icons";
 
 export interface NavItem {
@@ -26,8 +25,6 @@ export interface NavGroup {
 export function ConsoleShell({
   productLabel,
   navTitle,
-  providerName,
-  cloudName,
   regionLabel,
   navGroups,
   navOpen,
@@ -37,8 +34,6 @@ export function ConsoleShell({
 }: {
   productLabel: string;
   navTitle: string;
-  providerName: string;
-  cloudName: string;
   regionLabel: string;
   navGroups: NavGroup[];
   navOpen: boolean;
@@ -183,23 +178,13 @@ export function ConsoleShell({
             aria-label="Lab guide"
             className="border-t border-[#d7e2f2] bg-white xl:border-l xl:border-t-0"
           >
-            <div className="xl:sticky xl:top-[88px] xl:max-h-[calc(100vh-88px-32px)] xl:overflow-y-auto">
+            <div className="xl:sticky xl:top-[88px] xl:max-h-[calc(100vh-88px)] xl:overflow-y-auto">
               {guide}
             </div>
           </aside>
         </div>
       </div>
 
-      <footer className="flex min-h-8 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-[#d7e2f2] bg-white px-4 py-1.5 text-[11.5px] text-[#536780]">
-        <span className="inline-flex items-center gap-1.5">
-          <TerminalIcon width={13} height={13} />
-          Simulated environment. No real {cloudName} resources are created or billed.
-        </span>
-        <span>
-          Tutorials Dojo training simulator. Not affiliated with or endorsed by{" "}
-          {providerName}.
-        </span>
-      </footer>
     </div>
   );
 }
