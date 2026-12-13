@@ -39,3 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# internal planning docs (not for the public repo)
+/docs/
+
+# unused third-party reference assets: copied site CSS, fonts and brand logos
+/src/app/reference.css
+/public/fonts/
+/public/anthropic.svg
+/public/aws.svg
+/public/azure.svg
+/public/github.svg
+/public/google_cloud.svg
+/public/kubernetes.svg

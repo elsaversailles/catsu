@@ -1,26 +1,89 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-teal-50: #edf3ff;
+  --color-teal-100: #e3eafb;
+  --color-teal-200: #bfd0e7;
+  --color-teal-300: #9db9e6;
+  --color-teal-400: #6c93df;
+  --color-teal-500: #3c68d2;
+  --color-teal-600: #2453d4;
+  --color-teal-700: #1d42b0;
+  --color-teal-800: #142d78;
+  --color-teal-900: #142d4e;
+  --color-teal-950: #0b1b32;
+
+  --color-slate-50: #f5f5f5;
+  --color-slate-100: #eef2f7;
+  --color-slate-200: #d7e2f2;
+  --color-slate-300: #bfd0e7;
+  --color-slate-400: #8b98aa;
+  --color-slate-500: #536780;
+  --color-slate-600: #4b607a;
+  --color-slate-700: #334a68;
+  --color-slate-800: #1c3658;
+  --color-slate-900: #142d4e;
+  --color-slate-950: #0b1b32;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-background: #f5f5f5;
+  --color-foreground: #142d4e;
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-jakarta);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  --background: #f5f5f5;
+  --foreground: #142d4e;
+  --td-blue: #2453d4;
+  --td-blue-hover: #1d42b0;
+  --td-navy: #142d4e;
+  --td-border: #d7e2f2;
+  --td-shadow-lift: 0 2px 4px #0a0a0a0d, 0 8px 24px -6px #0a0a0a1a;
+  --td-shadow-float: 0 4px 8px #0a0a0a0f, 0 20px 48px -12px #0a0a0a29;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-jakarta), var(--font-inter), sans-serif;
+}
+
+::selection {
+  background: #bfd0e7;
+  color: #142d4e;
+}
+
+.hero-sky {
+  background: linear-gradient(180deg, #040918 0%, #142d4e 55%, #5c4682 100%);
+}
+
+.hero-stars {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgb(255 255 255 / 0.7) 0 1px, transparent 1.4px),
+    radial-gradient(circle at 78% 12%, rgb(255 255 255 / 0.5) 0 1px, transparent 1.4px),
+    radial-gradient(circle at 52% 32%, rgb(255 255 255 / 0.35) 0 1px, transparent 1.4px),
+    radial-gradient(circle at 88% 45%, rgb(255 255 255 / 0.45) 0 1px, transparent 1.4px);
+  background-position: 0 0, 40px 60px, 120px 20px, 30px 110px;
+  background-size: 260px 260px, 340px 340px, 420px 420px, 380px 380px;
+}
+
+.hero-seam {
+  background: linear-gradient(
+    180deg,
+    rgb(245 245 245 / 0) 0%,
+    rgb(245 245 245 / 0.16) 24%,
+    rgb(245 245 245 / 0.48) 52%,
+    rgb(245 245 245 / 0.88) 82%,
+    #f5f5f5 100%
+  );
 }
