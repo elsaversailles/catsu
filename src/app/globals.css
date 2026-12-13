@@ -87,3 +87,12 @@ h4 {
     #f5f5f5 100%
   );
 }
+
+/* Scrollable tab strips: keep them scrollable without a visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -24,7 +24,6 @@ import {
   setAllowAnonymous,
   setStaticWebsite,
   SUBSCRIPTION,
-  updateBlobRationale,
   uploadIndexBlob,
   validateCreateAccount,
   WEB_CONTAINER,
@@ -40,10 +39,12 @@ import {
 } from "@/lib/console/blob-sim";
 import { renderIndexHtml } from "@/lib/console/s3-sim";
 import { usePortfolio } from "@/lib/portfolio-store";
+import { TASK_QUESTIONS } from "@/lib/labs/write-up";
 import { ConsoleShell, type NavGroup } from "./console-shell";
 import { ConfirmDialog, Modal, WebsitePreviewDialog } from "./dialogs";
 import { CopyIcon, ExternalIcon, FileIcon, RefreshIcon, StorageGlyph } from "./icons";
 import { LabGuide } from "./lab-guide";
+import { useWriteUp } from "./use-write-up";
 import { Breadcrumbs, CompletionView, FormSection } from "./page-parts";
 import { Alert, Button, Card, Field, inputClass, KeyValue, StatusPill, TextInput } from "./ui";
 
@@ -103,6 +104,8 @@ export function BlobConsole() {
   const { saveProject } = usePortfolio();
 
   const tasks = useMemo(() => blobLabTasks(sim), [sim]);
+  const writeUp = useWriteUp("azure", tasks);
+  const [finishing, setFinishing] = useState(false);
   const now = () => new Date().toISOString();
 
   const go = useCallback((next: View) => {
@@ -130,8 +133,11 @@ export function BlobConsole() {
   const regionLabel = account ? azureRegionName(account.region) : "Global";
   const copied = (text: string) => setFlash({ kind: "success", message: `Copied ${text} to the clipboard.` });
 
-  function finishLab() {
-    const project = buildProjectFromBlobSim(sim, now());
+  async function finishLab() {
+    setFinishing(true);
+    const documentation = await writeUp.finalize(`static-website-azure`);
+    const project = buildProjectFromBlobSim(sim, now(), documentation);
+    setFinishing(false);
     saveProject(project);
     setFinished(project);
     setFlash(null);
@@ -311,11 +317,15 @@ export function BlobConsole() {
       onToggleNav={() => setNavOpen((open) => !open)}
       guide={
         <LabGuide
-          rationaleLabel="Why does the Hot access tier fit this site?"
           tasks={tasks}
-          rationale={sim.rationale}
-          onRationaleChange={(value) => setSim((state) => updateBlobRationale(state, value))}
-          onFinish={finishLab}
+          questions={TASK_QUESTIONS.azure}
+          answers={writeUp.answers}
+          onAnswer={writeUp.saveAnswer}
+          reflection={writeUp.reflection}
+          onReflectionChange={writeUp.updateReflection}
+          canFinish={writeUp.complete}
+          onFinish={() => void finishLab()}
+          finishing={finishing}
           finished={Boolean(finished)}
         />
       }
@@ -672,7 +682,7 @@ function CreateAccountView({
       <Breadcrumbs items={[{ label: "Home", onClick: onCancel }, { label: "Storage accounts", onClick: onCancel }, { label: "Create a storage account" }]} />
       <h1 className="font-[family-name:var(--font-inter)] text-[22px] font-bold leading-8 tracking-[-0.015em]">Create a storage account</h1>
 
-      <div role="tablist" aria-label="Create a storage account" className="mt-3 flex overflow-x-auto border-b border-[#d7e2f2]">
+      <div role="tablist" aria-label="Create a storage account" className="mt-3 flex no-scrollbar overflow-x-auto border-b border-[#d7e2f2]">
         {tabs.map((item) => {
           const enabled = item.id === "basics" || item.id === "advanced" || item.id === "review";
           const selected = item.id === tab;

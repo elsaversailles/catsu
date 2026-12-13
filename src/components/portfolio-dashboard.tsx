@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DownloadPdfButton } from "@/components/project-write-up";
 import { SitePreview } from "@/components/site-preview";
 import { usePortfolio } from "@/lib/portfolio-store";
 
@@ -216,12 +217,15 @@ export function PortfolioDashboard() {
                       </div>
                     ))}
                   </dl>
-                  <Link
-                    href="/portfolio/preview"
-                    className="mt-5 inline-flex text-sm font-semibold text-teal-800 underline decoration-teal-400 underline-offset-4"
-                  >
-                    View project page <span aria-hidden="true">&nbsp;→</span>
-                  </Link>
+                  <div className="mt-5 flex flex-wrap items-center gap-4">
+                    <Link
+                      href="/portfolio/preview"
+                      className="inline-flex text-sm font-semibold text-teal-800 underline decoration-teal-400 underline-offset-4"
+                    >
+                      View project page <span aria-hidden="true">&nbsp;→</span>
+                    </Link>
+                    <DownloadPdfButton project={project} profile={portfolio.profile} />
+                  </div>
                 </div>
                 <SitePreview
                   title={project.siteTitle}

@@ -1,5 +1,5 @@
 import { isContainerNameValid, STATIC_WEBSITE_LAB } from "@/lib/labs/static-website";
-import type { CompletedProject } from "@/lib/labs/types";
+import type { CompletedProject, ProjectWriteUp } from "@/lib/labs/types";
 import { renderIndexHtml } from "./s3-sim";
 
 export const AZURE_REGIONS = [
@@ -84,7 +84,6 @@ export interface BlobSimState {
   accounts: StorageAccount[];
   siteTitle: string;
   tagline: string;
-  rationale: string;
   websiteVisits: string[];
   blobUrlChecks: string[];
 }
@@ -97,7 +96,6 @@ export function createInitialBlobState(): BlobSimState {
     accounts: [],
     siteTitle: "My first cloud project",
     tagline: "A website I built while learning cloud basics.",
-    rationale: "",
     websiteVisits: [],
     blobUrlChecks: [],
   };
@@ -464,12 +462,8 @@ export function recordBlobUrlCheck(state: BlobSimState, accountName: string): Bl
   return { ...state, blobUrlChecks: [...state.blobUrlChecks, accountName] };
 }
 
-export function updateBlobRationale(state: BlobSimState, rationale: string): BlobSimState {
-  return { ...state, rationale };
-}
-
 export interface BlobLabTask {
-  id: "create-account" | "static-website" | "upload-index" | "visit-site" | "compare-blob-url" | "explain";
+  id: "create-account" | "static-website" | "upload-index" | "visit-site" | "compare-blob-url";
   title: string;
   detail: string;
   done: boolean;
@@ -538,13 +532,6 @@ function tasksForAccount(state: BlobSimState, account: StorageAccount | undefine
       done: checked,
       hint: compareHint,
     },
-    {
-      id: "explain",
-      title: "Explain your access tier choice",
-      detail: "Write at least 20 characters. This becomes part of your project page.",
-      done: state.rationale.trim().length >= 20,
-      hint: null,
-    },
   ];
 }
 
@@ -570,7 +557,11 @@ export function isBlobLabComplete(state: BlobSimState): boolean {
   return blobLabTasks(state).every((task) => task.done);
 }
 
-export function buildProjectFromBlobSim(state: BlobSimState, completedAt: string): CompletedProject {
+export function buildProjectFromBlobSim(
+  state: BlobSimState,
+  completedAt: string,
+  documentation: { rationale: string; writeUp?: ProjectWriteUp },
+): CompletedProject {
   const account = labAccount(state);
   if (!account || !isBlobLabComplete(state)) {
     throw new Error("Finish every lab task before creating the project.");
@@ -591,7 +582,7 @@ export function buildProjectFromBlobSim(state: BlobSimState, completedAt: string
     tagline: state.tagline,
     siteUrl: webEndpoint(account),
     tier: "Hot",
-    rationale: state.rationale.trim(),
+    rationale: documentation.rationale.trim(),
     resources: [
       { label: "Storage account", value: account.name },
       { label: "Resource group", value: account.resourceGroup },
@@ -606,5 +597,6 @@ export function buildProjectFromBlobSim(state: BlobSimState, completedAt: string
       "AZ-900: storage access tiers",
       "AZ-900: resource groups and the Azure resource hierarchy",
     ],
+    writeUp: documentation.writeUp,
   };
 }

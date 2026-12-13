@@ -14,7 +14,6 @@ import {
   recordWebsiteVisit,
   setAllowAnonymous,
   setStaticWebsite,
-  updateBlobRationale,
   uploadIndexBlob,
   validateAccountName,
   validateResourceGroupName,
@@ -161,12 +160,11 @@ describe("lab tasks", () => {
   it("completes and builds a portfolio project", () => {
     let state = hosted();
     state = recordWebsiteVisit(state, NAME);
-    state = recordBlobUrlCheck(state, NAME);
     expect(isBlobLabComplete(state)).toBe(false);
 
-    state = updateBlobRationale(state, "Visitors read it daily, and Hot has the cheapest reads.");
+    state = recordBlobUrlCheck(state, NAME);
     expect(isBlobLabComplete(state)).toBe(true);
-    expect(buildProjectFromBlobSim(state, NOW)).toMatchObject({
+    expect(buildProjectFromBlobSim(state, NOW, { rationale: "Hot has the cheapest reads." })).toMatchObject({
       id: "static-website-azure",
       provider: "azure",
       containerName: NAME,

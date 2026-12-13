@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PortfolioProvider } from "@/lib/portfolio-store";
 import { BlobConsole } from "./blob-console";
 
@@ -17,6 +17,27 @@ function renderConsole() {
 const guide = () => within(screen.getByRole("complementary", { name: "Lab guide" }));
 const nav = () => within(screen.getByRole("navigation", { name: `${ACCOUNT} navigation` }));
 const dialog = () => within(screen.getByRole("dialog"));
+
+vi.mock("@/lib/capture", () => ({
+  captureTarget: () => document.body,
+  captureElement: vi.fn(async () => "data:image/jpeg;base64,SCREENSHOT"),
+}));
+
+/** Answers whichever question the guide is showing, until the reflection unlocks. */
+async function answerQuestions(user: ReturnType<typeof userEvent.setup>, count: number, first = 1) {
+  for (let index = first - 1; index < first - 1 + count; index += 1) {
+    const save = guide().getByRole("button", { name: "Save answer and continue" });
+    const field = save.closest("form")!.querySelector("textarea")!;
+    await user.type(field, `Answer ${index + 1}: what I learned in this step.`);
+    await user.click(save);
+  }
+}
+
+async function fillReflection(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(guide().getByLabelText(/what did you build in this project/), "I hosted a website from cloud storage.");
+  await user.type(guide().getByLabelText(/most challenging part/), "Getting public access right took a few tries.");
+  await user.type(guide().getByLabelText(/most rewarding part/), "Seeing my own page load from the endpoint.");
+}
 
 describe("BlobConsole", () => {
   it("walks through the full Azure static website lab and saves the project", async () => {
@@ -48,7 +69,9 @@ describe("BlobConsole", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
     expect(screen.getByRole("heading", { name: "Your deployment is complete" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Go to resource" }));
-    expect(guide().getByText(/1 of 6 tasks complete/)).toBeInTheDocument();
+    expect(guide().getByLabelText(/What is a resource group/)).toBeInTheDocument();
+    await answerQuestions(user, 1);
+    expect(guide().getByText(/1 of 5 tasks complete/)).toBeInTheDocument();
 
     // Turn on the static website. The endpoint exists but has no page yet.
     await user.click(nav().getByRole("button", { name: "Static website" }));
@@ -56,6 +79,7 @@ describe("BlobConsole", () => {
     await user.type(screen.getByLabelText("Index document name"), "index.html");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByRole("status")).toHaveTextContent("Saved the static website settings.");
+    await answerQuestions(user, 1, 2);
     await user.click(screen.getByRole("button", { name: /z13\.web\.core\.windows\.net/ }));
     expect(dialog().getByText(/WebContentNotFound/)).toBeInTheDocument();
     await user.click(dialog().getByRole("button", { name: "Close" }));
@@ -94,15 +118,12 @@ describe("BlobConsole", () => {
     expect(dialog().getByText(/PublicAccessNotPermitted/)).toBeInTheDocument();
     await user.click(dialog().getByRole("button", { name: "Close" }));
 
-    expect(guide().getByText(/5 of 6 tasks complete/)).toBeInTheDocument();
-
-    await user.type(
-      guide().getByLabelText(/Why does the Hot access tier fit/),
-      "Visitors read the page every day, and Hot has the cheapest reads.",
-    );
+    await answerQuestions(user, 3, 3);
+    expect(guide().getByText(/5 of 5 tasks complete/)).toBeInTheDocument();
+    await fillReflection(user);
     await user.click(guide().getByRole("button", { name: "Finish lab and create project" }));
 
-    expect(screen.getByRole("heading", { name: "Your project page is ready." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your project page is ready." })).toBeInTheDocument();
     expect(screen.getByText("Lab complete · Microsoft Azure")).toBeInTheDocument();
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem("portfolio-labs:portfolio:v1") ?? "null");
@@ -113,7 +134,16 @@ describe("BlobConsole", () => {
         containerName: ACCOUNT,
         siteTitle: "Ana's Azure site",
         tier: "Hot",
+        rationale: "Answer 3: what I learned in this step.",
       });
+      expect(saved.projects[0].writeUp.sections.map((section: { taskId: string }) => section.taskId)).toEqual([
+        "create-account",
+        "static-website",
+        "upload-index",
+        "visit-site",
+        "compare-blob-url",
+      ]);
+      expect(saved.projects[0].writeUp.sections[0].imageKey).toBe("project:static-website-azure:create-account");
     });
   });
 

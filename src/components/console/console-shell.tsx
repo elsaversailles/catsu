@@ -173,7 +173,12 @@ export function ConsoleShell({
         </nav>
 
         <div className="grid min-w-0 flex-1 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+          <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-8">
+            {/* Sized to its content so automatic screenshots don't include empty space. */}
+            <div data-capture="main" className="bg-[#f5f5f5]">
+              {children}
+            </div>
+          </main>
           <aside
             aria-label="Lab guide"
             className="border-t border-[#d7e2f2] bg-white xl:border-l xl:border-t-0"

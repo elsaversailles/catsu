@@ -13,6 +13,7 @@ import type {
   PortfolioData,
   PortfolioProfile,
 } from "./labs/types";
+import { imageStore } from "./image-store";
 
 const STORAGE_KEY = "portfolio-labs:portfolio:v1";
 const CHANGE_EVENT = "portfolio-labs:change";
@@ -135,6 +136,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
 
   const clearPortfolio = useCallback(() => {
     writePortfolio(emptyPortfolio);
+    void imageStore.clear();
   }, []);
 
   const value = useMemo(

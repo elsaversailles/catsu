@@ -1,7 +1,17 @@
 "use client";
 
-import { Button } from "./ui";
+import { useState } from "react";
+import {
+  guideFocus,
+  isAnswerValid,
+  MIN_ANSWER_LENGTH,
+  REFLECTION_QUESTIONS,
+  type Reflection,
+  type ReflectionKey,
+  type TaskQuestion,
+} from "@/lib/labs/write-up";
 import { CheckIcon } from "./icons";
+import { Button } from "./ui";
 
 export interface GuideTask {
   id: string;
@@ -11,41 +21,112 @@ export interface GuideTask {
   hint: string | null;
 }
 
+const textareaClass =
+  "mt-1.5 block w-full rounded-md border border-[#8e8e97] bg-white px-2.5 py-2 text-[13px] leading-5 outline-none focus:border-[#2453d4] focus:ring-2 focus:ring-[#2453d4]/20 disabled:bg-[#f5f7fb]";
+
+function CharacterCount({ value }: { value: string }) {
+  const length = value.trim().length;
+  return (
+    <p className={`mt-1 text-[12px] ${length >= MIN_ANSWER_LENGTH ? "text-[#007048]" : "text-[#536780]"}`}>
+      {length}/{MIN_ANSWER_LENGTH} characters minimum. This goes into your project PDF.
+    </p>
+  );
+}
+
+function AnswerForm({
+  taskId,
+  question,
+  initial,
+  submitLabel,
+  onSave,
+  onCancel,
+}: {
+  taskId: string;
+  question: TaskQuestion;
+  initial: string;
+  submitLabel: string;
+  onSave: (text: string) => void;
+  onCancel?: () => void;
+}) {
+  const [text, setText] = useState(initial);
+  const id = `answer-${taskId}`;
+  return (
+    <form
+      className="mt-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (isAnswerValid(text)) {
+          onSave(text);
+        }
+      }}
+    >
+      <label htmlFor={id} className="block text-[12.5px] font-semibold leading-5 text-[#142d4e]">
+        {question.question}
+      </label>
+      <textarea
+        id={id}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        rows={4}
+        placeholder={question.placeholder}
+        className={textareaClass}
+      />
+      <CharacterCount value={text} />
+      <div className="mt-2 flex gap-2">
+        <Button type="submit" variant="primary" disabled={!isAnswerValid(text)}>
+          {submitLabel}
+        </Button>
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
 export function LabGuide({
-  rationaleLabel,
   tasks,
-  rationale,
-  onRationaleChange,
+  questions,
+  answers,
+  onAnswer,
+  reflection,
+  onReflectionChange,
+  canFinish,
   onFinish,
+  finishing,
   finished,
 }: {
-  rationaleLabel: string;
   tasks: GuideTask[];
-  rationale: string;
-  onRationaleChange: (value: string) => void;
+  questions: Record<string, TaskQuestion>;
+  answers: Record<string, string>;
+  onAnswer: (taskId: string, text: string) => void;
+  reflection: Reflection;
+  onReflectionChange: (key: ReflectionKey, text: string) => void;
+  canFinish: boolean;
   onFinish: () => void;
+  finishing: boolean;
   finished: boolean;
 }) {
-  const doneCount = tasks.filter((task) => task.done).length;
-  const currentIndex = tasks.findIndex((task) => !task.done);
-  const allDone = currentIndex === -1;
-  const progress = Math.round((doneCount / tasks.length) * 100);
+  const [editing, setEditing] = useState<string | null>(null);
+  const focus = guideFocus(tasks, answers);
+  const focusIndex = focus.kind === "reflection" ? tasks.length : focus.index;
+  const completeCount = tasks.filter((task) => task.done && isAnswerValid(answers[task.id])).length;
+  const progress = Math.round((completeCount / tasks.length) * 100);
 
   return (
     <div className="px-5 py-5">
-      <p className="text-[11.5px] font-semibold uppercase tracking-wide text-[#2453d4]">
-        Lab 1 · Simulated
-      </p>
-      <h2 className="mt-1 text-[18px] font-semibold leading-6 tracking-tight">
-        Host a static website
-      </h2>
+      <p className="text-[11.5px] font-semibold uppercase tracking-wide text-[#2453d4]">Lab 1 · Simulated</p>
+      <h2 className="mt-1 text-[18px] font-semibold leading-6 tracking-tight">Host a static website</h2>
       <p className="mt-1.5 text-[12.5px] leading-5 text-[#4b607a]">
-        Use the console on the left. Tasks check themselves as you work.
+        Use the console on the left. When you finish a task, answer its question to move on. Your answers and
+        screenshots become your project PDF.
       </p>
 
       <div className="mt-4 flex items-center justify-between text-[12px] font-medium text-[#536780]">
         <span>
-          {doneCount} of {tasks.length} tasks complete
+          {completeCount} of {tasks.length} tasks complete
         </span>
         <span>{progress}%</span>
       </div>
@@ -54,59 +135,106 @@ export function LabGuide({
         aria-label="Lab progress"
         aria-valuemin={0}
         aria-valuemax={tasks.length}
-        aria-valuenow={doneCount}
+        aria-valuenow={completeCount}
         className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#e3eafb]"
       >
-        <div
-          className="h-full rounded-full bg-[#2453d4] transition-all"
-          style={{ width: `${progress}%` }}
-        />
+        <div className="h-full rounded-full bg-[#2453d4] transition-all" style={{ width: `${progress}%` }} />
       </div>
 
       <ol className="mt-5 space-y-2">
         {tasks.map((task, index) => {
-          const current = index === currentIndex;
+          const question = questions[task.id];
+          const answered = isAnswerValid(answers[task.id]);
+          const isFocus = index === focusIndex;
+          const before = index < focusIndex;
+          const awaitingAnswer = isFocus && focus.kind === "answer";
+          const showCheck = task.done && (answered || awaitingAnswer);
+
           return (
             <li
               key={task.id}
-              aria-current={current ? "step" : undefined}
+              aria-current={isFocus ? "step" : undefined}
               className={`rounded-lg border px-3 py-2.5 ${
-                current
-                  ? "border-[#2453d4]/40 bg-[#edf3ff]"
-                  : "border-transparent"
+                isFocus ? "border-[#2453d4]/40 bg-[#edf3ff]" : "border-transparent"
               }`}
             >
               <div className="flex items-start gap-2.5">
                 <span
                   aria-hidden="true"
                   className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
-                    task.done
+                    showCheck
                       ? "bg-[#007048] text-white"
-                      : current
+                      : isFocus
                         ? "border border-[#2453d4] bg-white text-[#2453d4]"
                         : "border border-[#bfd0e7] text-[#8b98aa]"
                   }`}
                 >
-                  {task.done ? <CheckIcon width={12} height={12} strokeWidth={2.6} /> : index + 1}
+                  {showCheck ? <CheckIcon width={12} height={12} strokeWidth={2.6} /> : index + 1}
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p
                     className={`text-[13px] font-semibold leading-5 ${
-                      task.done ? "text-[#536780]" : "text-[#142d4e]"
+                      before ? "text-[#536780]" : isFocus ? "text-[#142d4e]" : "text-[#8b98aa]"
                     }`}
                   >
                     {task.title}
-                    <span className="sr-only">{task.done ? " (done)" : " (to do)"}</span>
+                    <span className="sr-only">
+                      {before ? " (done)" : awaitingAnswer ? " (done, answer the question)" : isFocus ? " (to do)" : " (locked)"}
+                    </span>
                   </p>
-                  {current && (
-                    <p className="mt-1 text-[12.5px] leading-5 text-[#334a68]">
-                      {task.detail}
-                    </p>
+
+                  {isFocus && focus.kind === "task" && (
+                    <>
+                      <p className="mt-1 text-[12.5px] leading-5 text-[#334a68]">{task.detail}</p>
+                      {task.hint && (
+                        <p className="mt-1.5 rounded-md bg-[#fff2e4] px-2 py-1.5 text-[12px] leading-5 text-[#80481b]">
+                          {task.hint}
+                        </p>
+                      )}
+                    </>
                   )}
-                  {task.hint && !task.done && (
-                    <p className="mt-1.5 rounded-md bg-[#fff2e4] px-2 py-1.5 text-[12px] leading-5 text-[#80481b]">
-                      {task.hint}
-                    </p>
+
+                  {awaitingAnswer && question && (
+                    <>
+                      <p className="mt-1 text-[12px] font-semibold text-[#007048]">Done. Answer this to continue.</p>
+                      <AnswerForm
+                        key={task.id}
+                        taskId={task.id}
+                        question={question}
+                        initial={answers[task.id] ?? ""}
+                        submitLabel="Save answer and continue"
+                        onSave={(text) => onAnswer(task.id, text)}
+                      />
+                    </>
+                  )}
+
+                  {!isFocus && !before && task.done && (
+                    <p className="mt-0.5 text-[11.5px] text-[#8b98aa]">Done. Its question comes next.</p>
+                  )}
+
+                  {before && question && !finished && (
+                    editing === task.id ? (
+                      <AnswerForm
+                        taskId={task.id}
+                        question={question}
+                        initial={answers[task.id] ?? ""}
+                        submitLabel="Save answer"
+                        onSave={(text) => {
+                          onAnswer(task.id, text);
+                          setEditing(null);
+                        }}
+                        onCancel={() => setEditing(null)}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(task.id)}
+                        aria-label={`Edit answer for ${task.title}`}
+                        className="mt-0.5 text-[12px] font-semibold text-[#2453d4] hover:underline"
+                      >
+                        Edit answer
+                      </button>
+                    )
                   )}
                 </div>
               </div>
@@ -116,34 +244,37 @@ export function LabGuide({
       </ol>
 
       <div className="mt-5 border-t border-[#d7e2f2] pt-4">
-        <label htmlFor="lab-rationale" className="block text-[13px] font-semibold">
-          {rationaleLabel}
-        </label>
-        <textarea
-          id="lab-rationale"
-          value={rationale}
-          onChange={(event) => onRationaleChange(event.target.value)}
-          rows={4}
-          disabled={finished}
-          placeholder="People visit the site every day, so..."
-          className="mt-1.5 block w-full rounded-md border border-[#8e8e97] bg-white px-2.5 py-2 text-[13px] leading-5 outline-none focus:border-[#2453d4] focus:ring-2 focus:ring-[#2453d4]/20 disabled:bg-[#f5f7fb]"
-        />
-        <p className="mt-1 text-[12px] text-[#536780]">
-          {rationale.trim().length}/20 characters minimum. It appears on your
-          project page.
-        </p>
-        <Button
-          variant="primary"
-          className="mt-4 w-full"
-          disabled={!allDone || finished}
-          onClick={onFinish}
-        >
-          {finished ? "Project saved" : "Finish lab and create project"}
-        </Button>
-        {!allDone && (
-          <p className="mt-2 text-center text-[12px] text-[#536780]">
-            Complete every task to finish.
+        <h3 className="text-[14px] font-semibold">Project reflection</h3>
+        {focus.kind === "reflection" ? (
+          <div className="mt-3 space-y-4">
+            {REFLECTION_QUESTIONS.map((item) => (
+              <div key={item.key}>
+                <label htmlFor={`reflection-${item.key}`} className="block text-[12.5px] font-semibold leading-5">
+                  {item.question}
+                </label>
+                <textarea
+                  id={`reflection-${item.key}`}
+                  value={reflection[item.key]}
+                  onChange={(event) => onReflectionChange(item.key, event.target.value)}
+                  rows={3}
+                  disabled={finished}
+                  placeholder={item.placeholder}
+                  className={textareaClass}
+                />
+                <CharacterCount value={reflection[item.key]} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-1 text-[12.5px] leading-5 text-[#536780]">
+            Unlocks after every task is done and answered.
           </p>
+        )}
+        <Button variant="primary" className="mt-4 w-full" disabled={!canFinish || finishing || finished} onClick={onFinish}>
+          {finished ? "Project saved" : finishing ? "Saving your project..." : "Finish lab and create project"}
+        </Button>
+        {!canFinish && !finished && (
+          <p className="mt-2 text-center text-[12px] text-[#536780]">Answer every question to finish.</p>
         )}
       </div>
     </div>

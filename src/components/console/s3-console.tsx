@@ -24,7 +24,6 @@ import {
   setBlockPublicAccess,
   setWebsiteHosting,
   STORAGE_CLASSES,
-  updateRationale,
   uploadIndexPage,
   websiteEndpoint,
   websiteResponse,
@@ -35,6 +34,7 @@ import {
   type StorageClass,
 } from "@/lib/console/s3-sim";
 import { usePortfolio } from "@/lib/portfolio-store";
+import { TASK_QUESTIONS } from "@/lib/labs/write-up";
 import { ConsoleShell } from "./console-shell";
 import { ConfirmDialog, WebsitePreviewDialog } from "./dialogs";
 import {
@@ -49,6 +49,7 @@ import {
   SortIcon,
 } from "./icons";
 import { LabGuide } from "./lab-guide";
+import { useWriteUp } from "./use-write-up";
 import { Breadcrumbs, CompletionView, FormActions, FormSection, PageTitle } from "./page-parts";
 import {
   Alert,
@@ -117,6 +118,8 @@ export function S3Console() {
   const { saveProject } = usePortfolio();
 
   const tasks = useMemo(() => labTasks(sim), [sim]);
+  const writeUp = useWriteUp("aws", tasks);
+  const [finishing, setFinishing] = useState(false);
 
   const go = useCallback((next: View) => {
     setView(next);
@@ -148,8 +151,11 @@ export function S3Console() {
     ? `${regionName(currentBucket.region)}`
     : "Global";
 
-  function finishLab() {
-    const project = buildProjectFromSim(sim, now());
+  async function finishLab() {
+    setFinishing(true);
+    const documentation = await writeUp.finalize(`static-website-aws`);
+    const project = buildProjectFromSim(sim, now(), documentation);
+    setFinishing(false);
     saveProject(project);
     setFinished(project);
     setFlash(null);
@@ -313,11 +319,15 @@ export function S3Console() {
       onToggleNav={() => setNavOpen((open) => !open)}
       guide={
         <LabGuide
-          rationaleLabel="Why does the Standard storage class fit this site?"
           tasks={tasks}
-          rationale={sim.rationale}
-          onRationaleChange={(value) => setSim((state) => updateRationale(state, value))}
-          onFinish={finishLab}
+          questions={TASK_QUESTIONS.aws}
+          answers={writeUp.answers}
+          onAnswer={writeUp.saveAnswer}
+          reflection={writeUp.reflection}
+          onReflectionChange={writeUp.updateReflection}
+          canFinish={writeUp.complete}
+          onFinish={() => void finishLab()}
+          finishing={finishing}
           finished={Boolean(finished)}
         />
       }
@@ -417,7 +427,7 @@ function BucketListView({
   return (
     <div>
       <PageTitle>Buckets</PageTitle>
-      <div role="tablist" aria-label="Bucket types" className="mt-3 flex overflow-x-auto border-b border-[#d7e2f2]">
+      <div role="tablist" aria-label="Bucket types" className="mt-3 flex no-scrollbar overflow-x-auto border-b border-[#d7e2f2]">
         <button
           role="tab"
           aria-selected="true"
@@ -761,7 +771,7 @@ function BucketDetailView({
     <div>
       <Breadcrumbs items={[{ label: "Amazon S3", onClick: onBack }, { label: "Buckets", onClick: onBack }, { label: bucket.name }]} />
       <PageTitle>{bucket.name}</PageTitle>
-      <div role="tablist" aria-label="Bucket settings" className="mt-3 flex overflow-x-auto border-b border-[#d7e2f2]">
+      <div role="tablist" aria-label="Bucket settings" className="mt-3 flex no-scrollbar overflow-x-auto border-b border-[#d7e2f2]">
         {tabs.map((item) => (
           <button
             key={item.id}

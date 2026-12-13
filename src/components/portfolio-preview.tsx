@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DownloadPdfButton, ProjectWriteUpView } from "@/components/project-write-up";
 import { SitePreview } from "@/components/site-preview";
 import { usePortfolio } from "@/lib/portfolio-store";
 
@@ -116,6 +117,36 @@ export function PortfolioPreview() {
                     />
                   </div>
 
+                  {project.writeUp ? (
+                    <>
+                      <div className="mt-6">
+                        <DownloadPdfButton project={project} profile={profile} />
+                      </div>
+                      <div className="mt-7">
+                        <section>
+                          <h4 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+                            What I built
+                          </h4>
+                          <dl className="mt-3 space-y-3 text-sm">
+                            {project.resources.map((resource) => (
+                              <div
+                                key={resource.label}
+                                className="border-b border-slate-100 pb-3"
+                              >
+                                <dt className="text-slate-500">
+                                  {resource.label}
+                                </dt>
+                                <dd className="mt-1 break-all font-medium text-slate-800">
+                                  {resource.value}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </section>
+                      </div>
+                      <ProjectWriteUpView project={project} />
+                    </>
+                  ) : (
                   <div className="mt-7 grid gap-7 md:grid-cols-2">
                     <section>
                       <h4 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
@@ -174,6 +205,7 @@ export function PortfolioPreview() {
                       </section>
                     </div>
                   </div>
+                  )}
                 </article>
               ))}
             </div>

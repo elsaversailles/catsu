@@ -1,5 +1,5 @@
 import { isContainerNameValid, STATIC_WEBSITE_LAB } from "@/lib/labs/static-website";
-import type { CompletedProject } from "@/lib/labs/types";
+import type { CompletedProject, ProjectWriteUp } from "@/lib/labs/types";
 
 export const S3_REGIONS = [
   { code: "us-east-1", name: "US East (N. Virginia)" },
@@ -65,7 +65,6 @@ export interface S3SimState {
   buckets: Bucket[];
   siteTitle: string;
   tagline: string;
-  rationale: string;
   successfulVisits: string[];
 }
 
@@ -78,7 +77,6 @@ export function createInitialSimState(): S3SimState {
     buckets: [],
     siteTitle: "My first cloud project",
     tagline: "A website I built while learning cloud basics.",
-    rationale: "",
     successfulVisits: [],
   };
 }
@@ -513,10 +511,6 @@ export function recordVisit(state: S3SimState, bucketName: string): S3SimState {
   return { ...state, successfulVisits: [...state.successfulVisits, bucketName] };
 }
 
-export function updateRationale(state: S3SimState, rationale: string): S3SimState {
-  return { ...state, rationale };
-}
-
 export interface LabTask {
   id:
     | "create-bucket"
@@ -524,8 +518,7 @@ export interface LabTask {
     | "website-hosting"
     | "block-public-access"
     | "bucket-policy"
-    | "visit-site"
-    | "explain";
+    | "visit-site";
   title: string;
   detail: string;
   done: boolean;
@@ -604,13 +597,6 @@ function tasksForBucket(state: S3SimState, bucket: Bucket | undefined): LabTask[
       done: visitDone,
       hint: null,
     },
-    {
-      id: "explain",
-      title: "Explain your storage class choice",
-      detail: "Write at least 20 characters. This becomes part of your project page.",
-      done: state.rationale.trim().length >= 20,
-      hint: null,
-    },
   ];
 }
 
@@ -639,6 +625,7 @@ export function isLabComplete(state: S3SimState): boolean {
 export function buildProjectFromSim(
   state: S3SimState,
   completedAt: string,
+  documentation: { rationale: string; writeUp?: ProjectWriteUp },
 ): CompletedProject {
   const bucket = labBucket(state);
   if (!bucket || !isLabComplete(state)) {
@@ -659,7 +646,7 @@ export function buildProjectFromSim(
     tagline: state.tagline,
     siteUrl: websiteEndpoint(bucket),
     tier: "S3 Standard",
-    rationale: state.rationale.trim(),
+    rationale: documentation.rationale.trim(),
     resources: [
       { label: "S3 bucket", value: bucket.name },
       { label: "Region", value: `${regionName(bucket.region)} (${bucket.region})` },
@@ -673,5 +660,6 @@ export function buildProjectFromSim(
       "CLF-C02 2.1: the shared responsibility model",
       "CLF-C02 2.3: least privilege in access policies",
     ],
+    writeUp: documentation.writeUp,
   };
 }

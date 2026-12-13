@@ -14,7 +14,6 @@ import {
   recordVisit,
   setBlockPublicAccess,
   setWebsiteHosting,
-  updateRationale,
   uploadIndexPage,
   validateBucketName,
   websiteResponse,
@@ -210,16 +209,16 @@ describe("lab tasks", () => {
     expect(isLabComplete(state)).toBe(false);
 
     state = recordVisit(state, NAME);
-    state = updateRationale(state, "People open the site every day, so Standard fits.");
     expect(isLabComplete(state)).toBe(true);
 
-    const project = buildProjectFromSim(state, NOW);
+    const project = buildProjectFromSim(state, NOW, { rationale: "People open the site every day, so Standard fits." });
     expect(project).toMatchObject({
       id: "static-website-aws",
       provider: "aws",
       containerName: NAME,
       siteTitle: "Ana's site",
       siteUrl: `http://${NAME}.s3-website-us-east-1.amazonaws.com`,
+      rationale: "People open the site every day, so Standard fits.",
     });
   });
 

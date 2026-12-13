@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PortfolioProvider } from "@/lib/portfolio-store";
 import { S3Console } from "./s3-console";
 
@@ -16,6 +16,27 @@ function renderConsole() {
 
 function guide() {
   return within(screen.getByRole("complementary", { name: "Lab guide" }));
+}
+
+vi.mock("@/lib/capture", () => ({
+  captureTarget: () => document.body,
+  captureElement: vi.fn(async () => "data:image/jpeg;base64,SCREENSHOT"),
+}));
+
+/** Answers whichever question the guide is showing, until the reflection unlocks. */
+async function answerQuestions(user: ReturnType<typeof userEvent.setup>, count: number, first = 1) {
+  for (let index = first - 1; index < first - 1 + count; index += 1) {
+    const save = guide().getByRole("button", { name: "Save answer and continue" });
+    const field = save.closest("form")!.querySelector("textarea")!;
+    await user.type(field, `Answer ${index + 1}: what I learned in this step.`);
+    await user.click(save);
+  }
+}
+
+async function fillReflection(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(guide().getByLabelText(/what did you build in this project/), "I hosted a website from cloud storage.");
+  await user.type(guide().getByLabelText(/most challenging part/), "Getting public access right took a few tries.");
+  await user.type(guide().getByLabelText(/most rewarding part/), "Seeing my own page load from the endpoint.");
 }
 
 describe("S3Console", () => {
@@ -39,7 +60,11 @@ describe("S3Console", () => {
     await user.type(name, BUCKET);
     await user.click(screen.getByRole("button", { name: "Create bucket" }));
     expect(screen.getByRole("status")).toHaveTextContent(`Created bucket "${BUCKET}".`);
-    expect(guide().getByText(/1 of 7 tasks complete/)).toBeInTheDocument();
+    // The guide waits for the first question before moving on.
+    expect(guide().getByLabelText(/What is Amazon S3/)).toBeInTheDocument();
+    expect(guide().getByText(/0 of 6 tasks complete/)).toBeInTheDocument();
+    await answerQuestions(user, 1);
+    expect(guide().getByText(/1 of 6 tasks complete/)).toBeInTheDocument();
 
     // Upload index.html.
     await user.click(screen.getByRole("button", { name: BUCKET }));
@@ -98,16 +123,15 @@ describe("S3Console", () => {
     expect(within(okDialog).getByText("Ana's cloud portfolio")).toBeInTheDocument();
     await user.click(within(okDialog).getByRole("button", { name: "Close" }));
 
-    expect(guide().getByText(/6 of 7 tasks complete/)).toBeInTheDocument();
+    // Answer the remaining five questions, then the reflection.
+    await answerQuestions(user, 5, 2);
+    expect(guide().getByText(/6 of 6 tasks complete/)).toBeInTheDocument();
+    const finish = guide().getByRole("button", { name: "Finish lab and create project" });
+    expect(finish).toBeDisabled();
+    await fillReflection(user);
+    await user.click(finish);
 
-    // Explain the choice and finish.
-    await user.type(
-      guide().getByLabelText(/Why does the Standard storage class fit/),
-      "Visitors read the site every day, so it needs fast, cheap access.",
-    );
-    await user.click(guide().getByRole("button", { name: "Finish lab and create project" }));
-
-    expect(screen.getByRole("heading", { name: "Your project page is ready." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your project page is ready." })).toBeInTheDocument();
     await waitFor(() => {
       const saved = JSON.parse(
         window.localStorage.getItem("portfolio-labs:portfolio:v1") ?? "null",
@@ -117,6 +141,15 @@ describe("S3Console", () => {
         provider: "aws",
         containerName: BUCKET,
         siteTitle: "Ana's cloud portfolio",
+        rationale: "Answer 2: what I learned in this step.",
+      });
+      const writeUp = saved.projects[0].writeUp;
+      expect(writeUp.intro).toBe("I hosted a website from cloud storage.");
+      expect(writeUp.sections).toHaveLength(6);
+      expect(writeUp.sections[4]).toMatchObject({
+        taskId: "bucket-policy",
+        answer: "Answer 5: what I learned in this step.",
+        imageKey: "project:static-website-aws:bucket-policy",
       });
     });
   });
