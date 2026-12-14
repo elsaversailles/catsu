@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LabArchitecture, ProviderServiceIcon } from "@/components/lab-architecture";
 import { STATIC_WEBSITE_LAB } from "@/lib/labs/static-website";
 import type { Provider } from "@/lib/labs/types";
 
@@ -13,7 +14,6 @@ const options: Array<{
   name: string;
   service: string;
   detail: string;
-  resource: string;
   href: string;
   practice: string[];
 }> = [
@@ -22,7 +22,6 @@ const options: Array<{
     name: "AWS",
     service: "Amazon S3",
     detail: "Console-style simulator: buckets, uploads, website hosting and bucket policies",
-    resource: "S3 bucket",
     href: "/labs/static-website/aws",
     practice: [
       "Creating a bucket with a globally unique name",
@@ -35,7 +34,6 @@ const options: Array<{
     name: "Microsoft Azure",
     service: "Azure Blob Storage",
     detail: "Portal-style simulator: resource groups, storage accounts, the $web container and access tiers",
-    resource: "storage account",
     href: "/labs/static-website/azure",
     practice: [
       "Creating a resource group and a storage account",
@@ -86,8 +84,13 @@ export function LabLauncher() {
                     onChange={() => setSelected(item.id)}
                     className="sr-only"
                   />
-                  <span className="block text-sm font-semibold text-slate-950">{item.name}</span>
-                  <span className="mt-1 block text-sm text-teal-800">{item.service}</span>
+                  <span className="flex items-center gap-3">
+                    <ProviderServiceIcon provider={item.id} />
+                    <span>
+                      <span className="block text-sm font-semibold text-slate-950">{item.name}</span>
+                      <span className="block text-sm text-teal-800">{item.service}</span>
+                    </span>
+                  </span>
                   <span className="mt-2 block text-xs leading-5 text-slate-500">{item.detail}</span>
                 </label>
               );
@@ -98,24 +101,16 @@ export function LabLauncher() {
         <button type="button" onClick={() => router.push(option.href)} className={`${primaryButtonClass} mt-8`}>
           Start the {option.name} lab
         </button>
-        <p className="mt-4 text-sm text-slate-500">No cloud account. No credit card. No real resources.</p>
       </section>
 
       <aside className="space-y-5">
-        <section className="rounded-2xl border border-slate-200 bg-slate-950 p-6 text-white shadow-sm">
-          <h2 className="text-lg font-semibold">What you will build</h2>
-          <div className="mt-5 space-y-4 text-sm">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="rounded-md bg-white/10 px-2.5 py-1.5 text-slate-200">Visitor</span>
-              <span aria-hidden="true" className="text-slate-500">→</span>
-              <span className="rounded-md bg-teal-400/20 px-2.5 py-1.5 text-teal-200">{option.resource}</span>
-              <span aria-hidden="true" className="text-slate-500">→</span>
-              <span className="rounded-md bg-white/10 px-2.5 py-1.5 text-slate-200">index.html</span>
-            </div>
-            <p className="leading-6 text-slate-300">
-              A lab guide checks each task as you work. At the end, your choices become a project page you can add
-              to a portfolio.
-            </p>
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-slate-950">What you will build</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-600">
+            A one-page website served from {option.service}. A lab guide checks each task as you work.
+          </p>
+          <div className="mt-5">
+            <LabArchitecture provider={option.id} />
           </div>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

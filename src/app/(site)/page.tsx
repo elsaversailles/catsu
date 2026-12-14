@@ -41,7 +41,7 @@ export default function Home() {
     <div>
       <section className="hero-sky relative overflow-hidden text-white">
         <div className="hero-stars absolute inset-0" aria-hidden="true" />
-        <div className="relative mx-auto grid w-full max-w-[73.75rem] gap-12 px-5 pb-40 pt-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(380px,0.82fr)] lg:items-center lg:pb-44 min-[1200px]:px-10">
+        <div className="relative mx-auto grid w-full max-w-[73.75rem] gap-12 px-5 pb-24 pt-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(380px,0.82fr)] lg:items-center lg:pb-28 min-[1200px]:px-10">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">
               <span className="size-1.5 rounded-full bg-[#9db9e6]" aria-hidden="true" />
@@ -70,9 +70,6 @@ export default function Home() {
                 Browse labs
               </Link>
             </div>
-            <p className="mt-5 text-sm text-white/60">
-              About 30 minutes · Progress saved in this browser
-            </p>
           </div>
 
           <div className="rounded-2xl bg-white p-6 text-[#142d4e] shadow-[var(--td-shadow-float)] sm:p-8">
@@ -128,16 +125,12 @@ export default function Home() {
                 </div>
               </div>
             </div>
-            <p className="mt-5 border-t border-[#d7e2f2] pt-4 text-xs leading-5 text-[#536780]">
-              No real AWS or Azure resources are created. Your project page says
-              so.
-            </p>
           </div>
         </div>
-        <div className="hero-seam absolute inset-x-0 bottom-0 h-32" aria-hidden="true" />
+        <div className="hero-seam absolute inset-x-0 bottom-0 h-20" aria-hidden="true" />
       </section>
 
-      <section className="mx-auto w-full max-w-[73.75rem] px-5 py-20 text-center sm:px-6 sm:py-24 min-[1200px]:px-10">
+      <section className="mx-auto w-full max-w-[73.75rem] px-5 pb-20 pt-8 text-center sm:px-6 sm:pb-24 sm:pt-10 min-[1200px]:px-10">
         <p className="text-sm font-semibold text-[#2453d4]">
           Why Portfolio Labs
         </p>

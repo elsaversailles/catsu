@@ -8,7 +8,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <SiteHeader />
       <main className="flex-1">{children}</main>
       <footer className="border-t border-[#d7e2f2] bg-white">
-        <div className="mx-auto flex w-full max-w-[73.75rem] flex-col gap-5 px-5 py-8 sm:px-6 min-[1200px]:px-10">
+        <div className="mx-auto flex w-full max-w-[73.75rem] flex-col px-5 py-8 sm:px-6 min-[1200px]:px-10">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2.5">
               <Image
@@ -40,10 +40,6 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
               </a>
             </nav>
           </div>
-          <p className="text-xs leading-5 text-[#536780]">
-            Simulated labs. No real cloud resources. Progress stays in this
-            browser.
-          </p>
         </div>
       </footer>
     </>

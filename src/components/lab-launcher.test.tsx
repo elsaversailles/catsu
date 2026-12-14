@@ -13,6 +13,9 @@ describe("LabLauncher", () => {
     const user = userEvent.setup();
     render(<LabLauncher />);
 
+    expect(screen.getByRole("figure", { name: /Amazon S3 bucket/ })).toBeInTheDocument();
+    expect(screen.getAllByAltText("Amazon Simple Storage Service (Amazon S3)").length).toBeGreaterThan(0);
+
     await user.click(screen.getByRole("button", { name: "Start the AWS lab" }));
     expect(push).toHaveBeenCalledWith("/labs/static-website/aws");
   });
@@ -23,6 +26,8 @@ describe("LabLauncher", () => {
 
     await user.click(screen.getByRole("radio", { name: /Microsoft Azure/ }));
     expect(screen.getByText(/Serving a public site while blob access stays private/)).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: /\$web container/ })).toBeInTheDocument();
+    expect(screen.getByText(/Blob endpoint stays blocked/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start the Microsoft Azure lab" }));
     expect(push).toHaveBeenCalledWith("/labs/static-website/azure");
   });
