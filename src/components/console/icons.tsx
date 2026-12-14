@@ -152,3 +152,87 @@ export const FileIcon = (props: IconProps) => (
     <path d="M14 3.5V8h4.5" />
   </Icon>
 );
+
+/** Neutral glyphs used in place of provider product icons. */
+export const ShieldGlyph = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6Z" />
+    <path d="m9 12 2.2 2.2L15.5 10" />
+  </Icon>
+);
+
+export const WalletGlyph = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="3.5" y="6" width="17" height="13" rx="2" />
+    <path d="M3.5 9.5h17M15.5 14h2" />
+  </Icon>
+);
+
+export const TableGlyph = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="4" y="4.5" width="16" height="15" rx="2" />
+    <path d="M4 9.5h16M4 14.5h16M10 9.5v10" />
+  </Icon>
+);
+
+export const ServerGlyph = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="4" y="4.5" width="16" height="6" rx="1.5" />
+    <rect x="4" y="13.5" width="16" height="6" rx="1.5" />
+    <path d="M7.5 7.5h.01M7.5 16.5h.01" />
+  </Icon>
+);
+
+export const NetworkGlyph = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="9" y="3.5" width="6" height="5" rx="1" />
+    <rect x="3.5" y="15.5" width="6" height="5" rx="1" />
+    <rect x="14.5" y="15.5" width="6" height="5" rx="1" />
+    <path d="M12 8.5v3.5M6.5 15.5V12h11v3.5" />
+  </Icon>
+);
+
+export const BellIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5Z" />
+    <path d="M10 20.5h4" />
+  </Icon>
+);
+
+export const PlusIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+export const TrashIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7" />
+  </Icon>
+);
+
+export const PlayIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M8 5.5v13l10-6.5Z" />
+  </Icon>
+);
+
+export const StopIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />
+  </Icon>
+);
+
+export const LockIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="5" y="10.5" width="14" height="10" rx="2" />
+    <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+  </Icon>
+);
+
+export const TagIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 4h7.5L20 12.5 12.5 20 4 11.5Z" />
+    <path d="M8 8h.01" />
+  </Icon>
+);

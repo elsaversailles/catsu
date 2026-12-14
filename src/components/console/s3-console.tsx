@@ -34,7 +34,7 @@ import {
   type StorageClass,
 } from "@/lib/console/s3-sim";
 import { usePortfolio } from "@/lib/portfolio-store";
-import { TASK_QUESTIONS } from "@/lib/labs/write-up";
+import { taskQuestions } from "@/lib/labs/write-up";
 import { ConsoleShell } from "./console-shell";
 import { ConfirmDialog, WebsitePreviewDialog } from "./dialogs";
 import {
@@ -118,7 +118,7 @@ export function S3Console() {
   const { saveProject } = usePortfolio();
 
   const tasks = useMemo(() => labTasks(sim), [sim]);
-  const writeUp = useWriteUp("aws", tasks);
+  const writeUp = useWriteUp("static-website", "aws", tasks);
   const [finishing, setFinishing] = useState(false);
 
   const go = useCallback((next: View) => {
@@ -320,7 +320,7 @@ export function S3Console() {
       guide={
         <LabGuide
           tasks={tasks}
-          questions={TASK_QUESTIONS.aws}
+          questions={taskQuestions("static-website", "aws")}
           answers={writeUp.answers}
           onAnswer={writeUp.saveAnswer}
           reflection={writeUp.reflection}

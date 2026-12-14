@@ -1,56 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LABS } from "@/lib/labs/catalog";
 
 export const metadata: Metadata = {
   title: "Wave 1 labs",
   description:
-    "Beginner AWS and Azure portfolio labs, starting with a static website.",
+    "Six beginner AWS and Azure portfolio labs: websites, identity, budgets, databases, servers and high availability.",
 };
 
-const labs = [
+const labs: Array<{
+  number: number;
+  title: string;
+  description: string;
+  topics: string;
+  duration: string;
+  href?: string;
+  optional?: boolean;
+}> = [
+  ...LABS.map((lab) => ({
+    number: lab.number,
+    title: lab.title,
+    description: lab.summary,
+    topics: lab.topics,
+    duration: lab.duration.replace("About ", "").replace(" minutes", " min"),
+    href: `/labs/${lab.id}`,
+  })),
   {
-    number: 1,
-    title: "Host a static website",
-    description:
-      "Create object storage, upload a page, and choose the right access and storage option.",
-    topics: "Object storage · Security · Storage tiers",
-    duration: "30 min",
-    href: "/labs/static-website",
-  },
-  {
-    number: 2,
-    title: "Lock down a new cloud account",
-    description:
-      "Protect the root user, add MFA, and give a user only the access they need.",
-    topics: "Identity · MFA · Least privilege",
-    duration: "40 min",
-  },
-  {
-    number: 3,
-    title: "Launch and right-size a virtual server",
-    description:
-      "Pick a server size for a small business and compare the ways to pay for it.",
-    topics: "Compute · Networking · Pricing",
-    duration: "45 min",
-  },
-  {
-    number: 4,
-    title: "Set a budget and stop surprise bills",
-    description:
-      "Build the cost controls a small team needs and explain what happens at the limit.",
-    topics: "Budgets · Tags · Cost controls",
-    duration: "35 min",
-  },
-  {
-    number: 5,
-    title: "Explain high availability",
-    description:
-      "Place a web app across failure zones and see what keeps running when one fails.",
-    topics: "Regions · Availability zones · Scaling",
-    duration: "45 min",
-  },
-  {
-    number: 6,
+    number: LABS.length + 1,
     title: "Deploy your portfolio to your own Vercel account",
     description:
       "Export the portfolio you built here, put it on GitHub, and deploy it to a site you own. A custom domain is optional.",
@@ -72,8 +48,7 @@ export default function LabsPage() {
         </h1>
         <p className="mt-4 text-base leading-7 text-slate-600">
           Each simulated lab has an AWS version and a Microsoft Azure version.
-          Finish one and its project page is added to your portfolio. Lab 1 is
-          ready now.
+          Finish one and its project page is added to your portfolio.
         </p>
       </div>
 
@@ -144,7 +119,7 @@ export default function LabsPage() {
       </div>
 
       <p className="mt-8 text-sm leading-6 text-slate-500">
-        Labs 1 to 5 run entirely in the simulator. Lab 6 uses your own Vercel
+        Labs 1 to {LABS.length} run entirely in the simulator. Lab {LABS.length + 1} uses your own Vercel
         account, and a custom domain costs extra. That makes it optional, not a
         requirement for publishing.
       </p>

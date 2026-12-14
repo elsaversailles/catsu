@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { DownloadPdfButton, ProjectWriteUpView } from "@/components/project-write-up";
-import { SitePreview } from "@/components/site-preview";
+import { ProjectVisual } from "@/components/project-visual";
 import { usePortfolio } from "@/lib/portfolio-store";
 
 export function PortfolioPreview() {
@@ -109,12 +109,7 @@ export function PortfolioPreview() {
                   </p>
 
                   <div className="mt-6">
-                    <SitePreview
-                      title={project.siteTitle}
-                      tagline={project.tagline}
-                      siteUrl={project.siteUrl}
-                      provider={project.provider}
-                    />
+                    <ProjectVisual project={project} />
                   </div>
 
                   {project.writeUp ? (

@@ -39,7 +39,7 @@ import {
 } from "@/lib/console/blob-sim";
 import { renderIndexHtml } from "@/lib/console/s3-sim";
 import { usePortfolio } from "@/lib/portfolio-store";
-import { TASK_QUESTIONS } from "@/lib/labs/write-up";
+import { taskQuestions } from "@/lib/labs/write-up";
 import { ConsoleShell, type NavGroup } from "./console-shell";
 import { ConfirmDialog, Modal, WebsitePreviewDialog } from "./dialogs";
 import { CopyIcon, ExternalIcon, FileIcon, RefreshIcon, StorageGlyph } from "./icons";
@@ -104,7 +104,7 @@ export function BlobConsole() {
   const { saveProject } = usePortfolio();
 
   const tasks = useMemo(() => blobLabTasks(sim), [sim]);
-  const writeUp = useWriteUp("azure", tasks);
+  const writeUp = useWriteUp("static-website", "azure", tasks);
   const [finishing, setFinishing] = useState(false);
   const now = () => new Date().toISOString();
 
@@ -318,7 +318,7 @@ export function BlobConsole() {
       guide={
         <LabGuide
           tasks={tasks}
-          questions={TASK_QUESTIONS.azure}
+          questions={taskQuestions("static-website", "azure")}
           answers={writeUp.answers}
           onAnswer={writeUp.saveAnswer}
           reflection={writeUp.reflection}

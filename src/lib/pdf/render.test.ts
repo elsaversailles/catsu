@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import type { CompletedProject } from "@/lib/labs/types";
-import { buildWriteUp, TASK_QUESTIONS } from "@/lib/labs/write-up";
+import { buildWriteUp, taskQuestions } from "@/lib/labs/write-up";
 import { pdfFileName, renderProjectPdf } from "./render";
 
 const png = `data:image/png;base64,${readFileSync("public/tutorials-dojo-mark.png").toString("base64")}`;
-const taskIds = Object.keys(TASK_QUESTIONS.aws);
+const taskIds = Object.keys(taskQuestions("static-website", "aws"));
 
 const project: CompletedProject = {
   id: "static-website-aws",
@@ -28,6 +28,7 @@ const project: CompletedProject = {
   resources: [{ label: "S3 bucket", value: "ana-portfolio-site" }],
   examTopics: ["CLF-C02 3.6: object storage and storage classes"],
   writeUp: buildWriteUp({
+    labId: "static-website",
     provider: "aws",
     projectId: "static-website-aws",
     taskIds,

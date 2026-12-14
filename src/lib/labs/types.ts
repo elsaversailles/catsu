@@ -1,5 +1,19 @@
 export type Provider = "aws" | "azure";
 
+export type LabId =
+  | "static-website"
+  | "secure-account"
+  | "budget-alerts"
+  | "nosql-database"
+  | "virtual-server"
+  | "high-availability";
+
+export interface TaskQuestion {
+  heading: string;
+  question: string;
+  placeholder: string;
+}
+
 export interface ProjectResource {
   label: string;
   value: string;
@@ -15,11 +29,13 @@ export interface CompletedProject {
   serviceName: string;
   projectTitle: string;
   completedAt: string;
-  containerName: string;
-  siteTitle: string;
-  tagline: string;
-  siteUrl: string;
-  tier: string;
+  /** Static website labs only: the bucket or storage account and the page it serves. */
+  containerName?: string;
+  siteTitle?: string;
+  tagline?: string;
+  siteUrl?: string;
+  tier?: string;
+  /** The learner's answer that explains the lab's key decision. */
   rationale: string;
   resources: ProjectResource[];
   examTopics: string[];

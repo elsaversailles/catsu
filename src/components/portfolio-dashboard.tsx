@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { DownloadPdfButton } from "@/components/project-write-up";
-import { SitePreview } from "@/components/site-preview";
+import { ProjectVisual } from "@/components/project-visual";
 import { usePortfolio } from "@/lib/portfolio-store";
 
 const inputClass =
@@ -117,8 +117,8 @@ export function PortfolioDashboard() {
                 Publishing progress
               </h2>
               <p className="mt-2 text-sm leading-6 text-slate-600">
-                A published portfolio needs 3 completed projects. Keep this
-                lab, then add Labs 2 and 3 when they arrive.
+                A published portfolio needs 3 completed projects. Each lab you
+                finish, on AWS or Azure, adds one.
               </p>
             </div>
             <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">
@@ -147,10 +147,10 @@ export function PortfolioDashboard() {
                   : "You have enough projects for a first published portfolio."}
             </p>
             <Link
-              href="/labs/static-website"
+              href={count === 0 ? "/labs/static-website" : "/labs"}
               className="mt-3 inline-flex text-sm font-semibold text-teal-800 underline decoration-teal-400 underline-offset-4"
             >
-              {count === 0 ? "Start Lab 1" : "Run the AWS or Azure version"}
+              {count === 0 ? "Start Lab 1" : "Pick your next lab"}
               <span aria-hidden="true">&nbsp;→</span>
             </Link>
           </div>
@@ -227,13 +227,7 @@ export function PortfolioDashboard() {
                     <DownloadPdfButton project={project} profile={portfolio.profile} />
                   </div>
                 </div>
-                <SitePreview
-                  title={project.siteTitle}
-                  tagline={project.tagline}
-                  siteUrl={project.siteUrl}
-                  provider={project.provider}
-                  compact
-                />
+                <ProjectVisual project={project} compact />
               </article>
             ))}
           </div>

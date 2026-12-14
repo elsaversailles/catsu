@@ -30,8 +30,16 @@ export function ConsoleShell({
   navOpen,
   onToggleNav,
   guide,
+  exitHref = "/labs/static-website",
+  exitLabel = "Lab 1",
+  productIcon,
   children,
 }: {
+  /** Where "Exit lab" goes: the lab's launcher page. */
+  exitHref?: string;
+  exitLabel?: string;
+  /** Neutral glyph shown next to the product name. Defaults to storage. */
+  productIcon?: ReactNode;
   productLabel: string;
   navTitle: string;
   regionLabel: string;
@@ -46,9 +54,9 @@ export function ConsoleShell({
       <header className="sticky top-0 z-30">
         <div className="flex h-12 items-center gap-3 border-b border-[#d7e2f2] bg-white px-3 sm:px-4">
           <Link
-            href="/labs/static-website"
+            href={exitHref}
             className="flex shrink-0 items-center gap-2 rounded-md pr-1"
-            aria-label="Exit the lab and return to Lab 1"
+            aria-label={`Exit the lab and return to ${exitLabel}`}
           >
             <Image
               src="/tutorials-dojo-mark.png"
@@ -101,12 +109,12 @@ export function ConsoleShell({
             <MenuIcon />
           </button>
           <span className="grid size-6 place-items-center rounded-md bg-[#2453d4] text-white">
-            <StorageGlyph width={14} height={14} />
+            {productIcon ?? <StorageGlyph width={14} height={14} />}
           </span>
           <span className="text-[13px] font-semibold">{productLabel}</span>
           <span className="text-[12px] text-[#8b98aa]">simulated</span>
           <Link
-            href="/labs/static-website"
+            href={exitHref}
             className="ml-auto text-[12.5px] font-semibold text-[#2453d4] hover:underline"
           >
             Exit lab

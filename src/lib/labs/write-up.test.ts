@@ -5,7 +5,7 @@ import {
   guideFocus,
   isWriteUpComplete,
   projectImageKey,
-  TASK_QUESTIONS,
+  taskQuestions,
 } from "./write-up";
 
 const answer = "This is a long enough answer for the check.";
@@ -48,8 +48,9 @@ describe("isWriteUpComplete", () => {
 
 describe("buildWriteUp", () => {
   it("pairs each task's question and answer with its screenshot", () => {
-    const taskIds = Object.keys(TASK_QUESTIONS.aws);
+    const taskIds = Object.keys(taskQuestions("static-website", "aws"));
     const writeUp = buildWriteUp({
+      labId: "static-website",
       provider: "aws",
       projectId: "static-website-aws",
       taskIds,
@@ -63,7 +64,7 @@ describe("buildWriteUp", () => {
     expect(writeUp.sections[0]).toEqual({
       taskId: "create-bucket",
       heading: "Creating an S3 bucket",
-      question: TASK_QUESTIONS.aws["create-bucket"].question,
+      question: taskQuestions("static-website", "aws")["create-bucket"].question,
       answer,
       imageKey: projectImageKey("static-website-aws", "create-bucket"),
     });

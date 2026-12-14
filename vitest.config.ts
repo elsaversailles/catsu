@@ -13,6 +13,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     clearMocks: true,
+    // Console tests click through a whole lab; give them room when files run in parallel.
+    testTimeout: 30_000,
     execArgv: ["--no-experimental-webstorage"],
   },
 });

@@ -87,6 +87,8 @@ function AnswerForm({
 }
 
 export function LabGuide({
+  labNumber = 1,
+  labTitle = "Host a static website",
   tasks,
   questions,
   answers,
@@ -98,6 +100,8 @@ export function LabGuide({
   finishing,
   finished,
 }: {
+  labNumber?: number;
+  labTitle?: string;
   tasks: GuideTask[];
   questions: Record<string, TaskQuestion>;
   answers: Record<string, string>;
@@ -117,8 +121,8 @@ export function LabGuide({
 
   return (
     <div className="px-5 py-5">
-      <p className="text-[11.5px] font-semibold uppercase tracking-wide text-[#2453d4]">Lab 1 · Simulated</p>
-      <h2 className="mt-1 text-[18px] font-semibold leading-6 tracking-tight">Host a static website</h2>
+      <p className="text-[11.5px] font-semibold uppercase tracking-wide text-[#2453d4]">Lab {labNumber} · Simulated</p>
+      <h2 className="mt-1 text-[18px] font-semibold leading-6 tracking-tight">{labTitle}</h2>
       <p className="mt-1.5 text-[12.5px] leading-5 text-[#4b607a]">
         Use the console on the left. When you finish a task, answer its question to move on. Your answers and
         screenshots become your project PDF.

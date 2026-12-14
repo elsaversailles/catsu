@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { captureElement, captureTarget } from "@/lib/capture";
 import { imageStore } from "@/lib/image-store";
-import type { ProjectWriteUp, Provider } from "@/lib/labs/types";
+import { getLabContent } from "@/lib/labs/catalog";
+import type { LabId, ProjectWriteUp, Provider } from "@/lib/labs/types";
 import {
   buildWriteUp,
   draftImageKey,
   elapsedMinutes,
   isWriteUpComplete,
   projectImageKey,
-  RATIONALE_TASK,
   type Reflection,
   type ReflectionKey,
 } from "@/lib/labs/write-up";
@@ -33,7 +33,7 @@ const nextFrame = (callback: () => void) => {
  * one answer per finished task, a screenshot taken when each task finishes,
  * the closing reflection, and how long the lab took.
  */
-export function useWriteUp(provider: Provider, tasks: Task[]) {
+export function useWriteUp(labId: LabId, provider: Provider, tasks: Task[]) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [reflection, setReflection] = useState<Reflection>({ intro: "", hardest: "", rewarding: "" });
   const [captured, setCaptured] = useState<string[]>([]);
@@ -60,11 +60,11 @@ export function useWriteUp(provider: Provider, tasks: Task[]) {
         if (!image) {
           return;
         }
-        await Promise.all(newlyDone.map((id) => imageStore.put(draftImageKey(provider, id), image)));
+        await Promise.all(newlyDone.map((id) => imageStore.put(draftImageKey(labId, provider, id), image)));
         setCaptured((current) => [...new Set([...current, ...newlyDone])]);
       })();
     });
-  }, [provider, tasks]);
+  }, [labId, provider, tasks]);
 
   const saveAnswer = useCallback((taskId: string, text: string) => {
     setAnswers((current) => ({ ...current, [taskId]: text }));
@@ -81,7 +81,7 @@ export function useWriteUp(provider: Provider, tasks: Task[]) {
       const kept: string[] = [];
       for (const taskId of taskIds) {
         const target = projectImageKey(projectId, taskId);
-        if (captured.includes(taskId) && (await imageStore.copy(draftImageKey(provider, taskId), target))) {
+        if (captured.includes(taskId) && (await imageStore.copy(draftImageKey(labId, provider, taskId), target))) {
           kept.push(taskId);
         } else {
           // Don't leave a screenshot from an earlier attempt on this project.
@@ -89,8 +89,9 @@ export function useWriteUp(provider: Provider, tasks: Task[]) {
         }
       }
       return {
-        rationale: answers[RATIONALE_TASK] ?? "",
+        rationale: answers[getLabContent(labId, provider).rationaleTask] ?? "",
         writeUp: buildWriteUp({
+          labId,
           provider,
           projectId,
           taskIds,
@@ -101,7 +102,7 @@ export function useWriteUp(provider: Provider, tasks: Task[]) {
         }),
       };
     },
-    [answers, captured, provider, reflection, tasks],
+    [answers, captured, labId, provider, reflection, tasks],
   );
 
   return {
