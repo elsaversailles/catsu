@@ -11,17 +11,25 @@ vi.mock("@/lib/capture", () => ({
 
 const nav = () => within(screen.getByRole("navigation", { name: "EC2 navigation" }));
 const dialog = () => within(screen.getByRole("dialog"));
+/** Text on screen, skipping the hidden copies Cloudscape keeps for screen reader announcements. */
+const shown = (text: RegExp) => screen.getByText(text, { ignore: "script, style, [hidden]" });
 
-async function setValue(user: User, label: string | RegExp, value: string) {
-  const field = screen.getByLabelText(label);
+async function setValue(user: User, label: string, value: string) {
+  const field = screen.getByRole("textbox", { name: label });
   await user.clear(field);
   await user.type(field, value);
 }
 
+/** Opens a Cloudscape select by its label and picks an option. */
+async function choose(user: User, label: string, option: string | RegExp) {
+  await user.click(screen.getByRole("button", { name: new RegExp(`^${label}`) }));
+  await user.click(screen.getByRole("option", { name: option }));
+}
+
 async function startGroupWizard(user: User, name: string) {
-  await user.click(nav().getByRole("button", { name: "Auto Scaling Groups" }));
+  await user.click(nav().getByRole("link", { name: "Auto Scaling Groups" }));
   await user.click(screen.getAllByRole("button", { name: "Create Auto Scaling group" })[0]);
-  await user.type(screen.getByLabelText("Auto Scaling group name"), name);
+  await user.type(screen.getByRole("textbox", { name: "Auto Scaling group name" }), name);
   await user.click(screen.getByRole("button", { name: "Next" }));
 }
 
@@ -36,9 +44,9 @@ describe("AutoScalingConsole", () => {
     await user.click(screen.getByRole("checkbox", { name: /us-east-1a/ }));
     await user.click(screen.getByRole("button", { name: "Next" }));
     await user.click(screen.getByRole("radio", { name: /Attach to a new load balancer/ }));
-    expect(screen.getByLabelText("Load balancer name")).toHaveValue("web-asg-1");
+    expect(screen.getByRole("textbox", { name: "Load balancer name" })).toHaveValue("web-asg-1");
     await user.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText(/two different Availability Zones must be specified/)).toBeInTheDocument();
+    expect(shown(/two different Availability Zones must be specified/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Previous" }));
     await user.click(screen.getByRole("checkbox", { name: /us-east-1b/ }));
     await user.click(screen.getByRole("button", { name: "Next" }));
@@ -60,11 +68,11 @@ describe("AutoScalingConsole", () => {
     await user.click(screen.getByRole("button", { name: "web-asg" }));
     await user.click(screen.getByRole("tab", { name: "Automatic scaling" }));
     await user.click(screen.getByRole("button", { name: "Create dynamic scaling policy" }));
-    await user.selectOptions(screen.getByLabelText("Policy type"), "Step scaling");
+    await choose(user, "Policy type", "Step scaling");
     await user.click(screen.getByRole("button", { name: "Create" }));
-    expect(screen.getByText(/need an existing CloudWatch alarm/)).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Policy type"), "Target tracking scaling");
-    expect(screen.getByLabelText("Metric type")).toHaveValue("ASGAverageCPUUtilization");
+    expect(shown(/need an existing CloudWatch alarm/)).toBeInTheDocument();
+    await choose(user, "Policy type", "Target tracking scaling");
+    expect(screen.getByRole("button", { name: /^Metric type/ })).toHaveTextContent("Average CPU utilization");
     await setValue(user, "Target value", "50");
     await user.click(screen.getByRole("button", { name: "Create" }));
     expect(screen.getByText("Scaling policy Target Tracking Policy created for web-asg.")).toBeInTheDocument();
@@ -73,15 +81,15 @@ describe("AutoScalingConsole", () => {
     expect(completedCount()).toBe(3);
 
     // Power interruption in us-east-1a.
-    await user.click(nav().getByRole("button", { name: "Resilience testing (simulated)" }));
-    await user.selectOptions(screen.getByLabelText("Availability Zone"), "us-east-1a");
+    await user.click(nav().getByRole("link", { name: "Resilience testing (simulated)" }));
+    await choose(user, "Availability Zone", /^us-east-1a/);
     await user.click(screen.getByRole("button", { name: "Start experiment" }));
-    await user.type(dialog().getByLabelText(/To confirm, enter/), "start");
+    await user.type(dialog().getByRole("textbox"), "start");
     await user.click(dialog().getByRole("button", { name: "Start experiment" }));
     expect(screen.getByText(/You have successfully started experiment EXP/)).toBeInTheDocument();
 
     // Activity shows the replacement in the healthy zone.
-    await user.click(nav().getByRole("button", { name: "Auto Scaling Groups" }));
+    await user.click(nav().getByRole("link", { name: "Auto Scaling Groups" }));
     await user.click(screen.getByRole("button", { name: "web-asg" }));
     await user.click(screen.getByRole("tab", { name: "Activity" }));
     expect(screen.getAllByText(/ELB system health check failure/).length).toBeGreaterThan(0);
@@ -89,7 +97,7 @@ describe("AutoScalingConsole", () => {
     expect(screen.getAllByText("Unhealthy")).toHaveLength(1);
 
     // The target group shows the stopped target as unhealthy; the site still loads.
-    await user.click(nav().getByRole("button", { name: "Load Balancers" }));
+    await user.click(nav().getByRole("link", { name: "Load Balancers" }));
     await user.click(screen.getByRole("button", { name: "web-asg-1" }));
     await user.click(screen.getByRole("button", { name: "Open DNS name" }));
     expect(dialog().getByText("200 OK")).toBeInTheDocument();
@@ -99,22 +107,22 @@ describe("AutoScalingConsole", () => {
     expect(completedCount()).toBe(4);
 
     // CloudWatch alarm on UnHealthyHostCount with an email topic.
-    await user.click(nav().getByRole("button", { name: "Alarms" }));
+    await user.click(nav().getByRole("link", { name: "Alarms" }));
     await user.click(screen.getByRole("button", { name: "Create alarm" }));
     await user.click(screen.getByRole("button", { name: "Select metric" }));
     await user.click(dialog().getByRole("button", { name: /ApplicationELB/ }));
     await user.click(dialog().getByRole("button", { name: /Per AppELB, per TG Metrics/ }));
     await user.click(dialog().getByRole("radio", { name: "Select UnHealthyHostCount for web-asg-1" }));
     await user.click(dialog().getByRole("button", { name: "Select metric" }));
-    await user.click(screen.getByRole("radio", { name: /^Greater\s*> threshold/ }));
-    await user.type(screen.getByLabelText("than..."), "0");
+    await user.click(screen.getByRole("radio", { name: "Greater" }));
+    await user.type(screen.getByRole("textbox", { name: "than..." }), "0");
     await user.click(screen.getByRole("button", { name: "Next" }));
     await user.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText(/Select an SNS topic for the notification/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Email endpoints that will receive the notification..."), "me@example.com");
+    expect(shown(/Select an SNS topic for the notification/)).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Email endpoints that will receive the notification..." }), "me@example.com");
     await user.click(screen.getByRole("button", { name: "Create topic" }));
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await user.type(screen.getByLabelText("Alarm name"), "web-unhealthy-hosts");
+    await user.type(screen.getByRole("textbox", { name: "Alarm name" }), "web-unhealthy-hosts");
     await user.click(screen.getByRole("button", { name: "Next" }));
     await user.click(screen.getByRole("button", { name: "Create alarm" }));
     expect(screen.getByText("Successfully created alarm web-unhealthy-hosts.")).toBeInTheDocument();

@@ -12,7 +12,17 @@ vi.mock("@/lib/capture", () => ({
 }));
 
 const search = () => screen.getByRole("combobox", { name: "Search services" });
-const results = () => within(screen.getByRole("listbox", { name: "Services" }));
+/**
+ * A result in the AWS search, a Cloudscape autosuggest. Matched by text:
+ * the match highlight splits the name into separate elements.
+ */
+const option = (name: RegExp) => {
+  const match = screen.getAllByRole("option").find((element) => name.test(element.textContent ?? ""));
+  if (!match) {
+    throw new Error(`No search result matches ${name}`);
+  }
+  return match;
+};
 
 describe("CloudLab", () => {
   it("starts on Console Home and only opens the lab's service", async () => {
@@ -25,22 +35,23 @@ describe("CloudLab", () => {
 
     // A service outside the lab is listed but blocked.
     await user.type(search(), "lambda");
-    expect(results().getByText("Not in this lab")).toBeInTheDocument();
-    await user.click(results().getByRole("button", { name: /Lambda/ }));
+    expect(within(option(/Lambda/)).getByText("Not in this lab")).toBeInTheDocument();
+    await user.click(option(/Lambda/));
     expect(screen.getByText(/Lambda isn't part of this lab/)).toBeInTheDocument();
 
     // The lab's service opens from search.
     await user.clear(search());
     await user.type(search(), "s3");
-    await user.click(results().getByRole("button", { name: /Amazon S3/ }));
+    await user.click(option(/Amazon S3/));
     expect(screen.getByRole("heading", { level: 1, name: "Buckets" })).toBeInTheDocument();
     expect(screen.queryByText(/Where to go/)).toBeNull();
 
     // Work survives a trip back to Home.
     await user.click(screen.getAllByRole("button", { name: "Create bucket" })[0]);
-    await user.type(screen.getByLabelText("Bucket name"), "ana-portfolio-site");
+    await user.type(screen.getByRole("textbox", { name: "Bucket name" }), "ana-portfolio-site");
     await user.click(screen.getByRole("button", { name: "Create bucket" }));
-    await user.click(screen.getByRole("button", { name: "Go to Console Home" }));
+    // The Cloud Sim logo in the top navigation goes back to Console Home.
+    await user.click(screen.getByRole("link", { name: /Cloud Sim/ }));
     expect(screen.getByRole("heading", { level: 1, name: /Console Home/ })).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /Amazon S3/ })[0]);
     expect(screen.getByRole("button", { name: "ana-portfolio-site" })).toBeInTheDocument();

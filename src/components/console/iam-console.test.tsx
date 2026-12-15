@@ -19,23 +19,24 @@ describe("IamConsole", () => {
 
     // Root MFA, with a wrong code first.
     await user.click(screen.getByRole("button", { name: "Add MFA" }));
-    await user.type(screen.getByLabelText("Device name"), "root-phone");
+    await user.type(screen.getByRole("textbox", { name: "Device name" }), "root-phone");
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await user.type(screen.getByLabelText("MFA code 1"), "482913");
-    await user.type(screen.getByLabelText("MFA code 2"), "111111");
+    await user.type(screen.getByRole("textbox", { name: "MFA code 1" }), "482913");
+    await user.type(screen.getByRole("textbox", { name: "MFA code 2" }), "111111");
     await user.click(screen.getByRole("button", { name: "Add MFA" }));
-    expect(screen.getByText(/aren't valid/)).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("MFA code 2"));
-    await user.type(screen.getByLabelText("MFA code 2"), "706154");
+    // The wizard shows the error and repeats it in a hidden live region.
+    expect(screen.getAllByText(/aren't valid/)[0]).toBeVisible();
+    await user.clear(screen.getByRole("textbox", { name: "MFA code 2" }));
+    await user.type(screen.getByRole("textbox", { name: "MFA code 2" }), "706154");
     await user.click(screen.getByRole("button", { name: "Add MFA" }));
     expect(screen.getByText("Root user has MFA")).toBeInTheDocument();
     await answerQuestions(user, 1);
 
     // Password policy.
-    await user.click(nav().getByRole("button", { name: "Account settings" }));
+    await user.click(nav().getByRole("link", { name: "Account settings" }));
     await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("radio", { name: /Custom/ }));
-    const length = screen.getByLabelText("Password minimum length");
+    const length = screen.getByRole("spinbutton", { name: "Password minimum length" });
     await user.clear(length);
     await user.type(length, "14");
     await user.click(screen.getByRole("checkbox", { name: /uppercase letter/ }));
@@ -45,18 +46,18 @@ describe("IamConsole", () => {
     await answerQuestions(user, 1);
 
     // A read-only user group.
-    await user.click(nav().getByRole("button", { name: "User groups" }));
+    await user.click(nav().getByRole("link", { name: "User groups" }));
     await user.click(screen.getByRole("button", { name: "Create group" }));
-    await user.type(screen.getByLabelText("User group name"), "WebsiteReaders");
+    await user.type(screen.getByRole("textbox", { name: "User group name" }), "WebsiteReaders");
     await user.click(screen.getByRole("checkbox", { name: "Select AmazonS3ReadOnlyAccess" }));
     await user.click(screen.getByRole("button", { name: "Create user group" }));
     expect(screen.getByText("WebsiteReaders user group created.")).toBeInTheDocument();
     await answerQuestions(user, 1);
 
     // Mia's user, in the group.
-    await user.click(nav().getByRole("button", { name: "Users" }));
+    await user.click(nav().getByRole("link", { name: "Users" }));
     await user.click(screen.getByRole("button", { name: "Create user" }));
-    await user.type(screen.getByLabelText("User name"), "mia");
+    await user.type(screen.getByRole("textbox", { name: "User name" }), "mia");
     await user.click(screen.getByRole("checkbox", { name: /Provide user access/ }));
     await user.click(screen.getByRole("radio", { name: /I want to create an IAM user/ }));
     await user.click(screen.getByRole("button", { name: "Next" }));
@@ -68,7 +69,7 @@ describe("IamConsole", () => {
     expect(completedCount()).toBe(4);
 
     // The policy simulator.
-    await user.click(nav().getByRole("button", { name: "Policy simulator" }));
+    await user.click(nav().getByRole("link", { name: "Policy simulator" }));
     await user.click(screen.getByRole("checkbox", { name: "s3:GetObject" }));
     await user.click(screen.getByRole("checkbox", { name: "s3:PutObject" }));
     await user.click(screen.getByRole("button", { name: "Run Simulation" }));
@@ -91,9 +92,9 @@ describe("IamConsole", () => {
   it("flags a group that grants more than read access", async () => {
     const user = userEvent.setup();
     renderConsole(<IamConsole />);
-    await user.click(nav().getByRole("button", { name: "User groups" }));
+    await user.click(nav().getByRole("link", { name: "User groups" }));
     await user.click(screen.getByRole("button", { name: "Create group" }));
-    await user.type(screen.getByLabelText("User group name"), "Admins");
+    await user.type(screen.getByRole("textbox", { name: "User group name" }), "Admins");
     await user.click(screen.getByRole("checkbox", { name: "Select AdministratorAccess" }));
     await user.click(screen.getByRole("button", { name: "Create user group" }));
     expect(guide().queryByText(/Least privilege means/)).toBeNull();

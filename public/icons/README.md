@@ -30,3 +30,12 @@ before launch. The rest of each console keeps its own neutral icons.
 
 Diagrams follow the layout conventions of Lucidchart's AWS and Azure shape libraries
 (nested groups, corner group icons, orthogonal connectors). No Lucid assets are used.
+
+## AWS console look (Cloudscape)
+The simulated AWS console (`/console/aws`) is built with Cloudscape, AWS's open-source
+design system (`@cloudscape-design/components`, Apache-2.0), using its default theme.
+The code license allows this use. The default theme closely matches the real AWS console,
+so **include it in the same legal review**: confirm with AWS that a training simulator in
+this look is acceptable, or switch to a custom Cloudscape theme. The top bar keeps the
+Tutorials Dojo mark and "Cloud Sim" name, never the AWS logo. The Azure portal simulator
+does not use Cloudscape.

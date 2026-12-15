@@ -1,6 +1,33 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import Alert from "@cloudscape-design/components/alert";
+import AttributeEditor from "@cloudscape-design/components/attribute-editor";
+import Box from "@cloudscape-design/components/box";
+import Button from "@cloudscape-design/components/button";
+import ButtonDropdown, { type ButtonDropdownProps } from "@cloudscape-design/components/button-dropdown";
+import Checkbox from "@cloudscape-design/components/checkbox";
+import ColumnLayout from "@cloudscape-design/components/column-layout";
+import Container from "@cloudscape-design/components/container";
+import ContentLayout from "@cloudscape-design/components/content-layout";
+import ExpandableSection from "@cloudscape-design/components/expandable-section";
+import Form from "@cloudscape-design/components/form";
+import FormField from "@cloudscape-design/components/form-field";
+import Grid from "@cloudscape-design/components/grid";
+import Header from "@cloudscape-design/components/header";
+import Input from "@cloudscape-design/components/input";
+import Link from "@cloudscape-design/components/link";
+import Modal from "@cloudscape-design/components/modal";
+import Pagination from "@cloudscape-design/components/pagination";
+import RadioGroup from "@cloudscape-design/components/radio-group";
+import SegmentedControl from "@cloudscape-design/components/segmented-control";
+import Select from "@cloudscape-design/components/select";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import Table from "@cloudscape-design/components/table";
+import Tabs from "@cloudscape-design/components/tabs";
+import TextFilter from "@cloudscape-design/components/text-filter";
+import Tiles from "@cloudscape-design/components/tiles";
+import Toggle from "@cloudscape-design/components/toggle";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   ACCOUNT_ID,
   ALARM_METRICS,
@@ -60,31 +87,10 @@ import {
   type SecurityGroup,
   type SshSource,
 } from "@/lib/console/ec2-sim";
+import { AwsConsoleFrame } from "./aws/aws-frame";
+import { Crumbs, Details, MetricGraph, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
-import { Modal } from "./dialogs";
-import { ChevronDownIcon, ChevronRightIcon, PlusIcon, ServerGlyph, TrashIcon } from "./icons";
-import {
-  Checkbox,
-  DataTable,
-  DetailsCard,
-  formatHourly,
-  formatMonthly,
-  LabConsoleFrame,
-  MetricChart,
-  nowIso,
-  PageHeading,
-  RadioCards,
-  RefreshButton,
-  RowLink,
-  Select,
-  StatusIndicator,
-  Tabs,
-  Toggle,
-  useConsole,
-  type StatusTone,
-} from "./kit";
-import { Breadcrumbs } from "./page-parts";
-import { Alert, Button, Card, Field, inputClass, KeyValue, TextInput } from "./ui";
+import { formatHourly, formatMonthly, nowIso, useConsole, type StatusTone } from "./kit";
 
 type InstanceTab = "details" | "status" | "monitoring" | "security" | "networking" | "storage" | "tags";
 type GroupTab = "inbound" | "outbound" | "tags";
@@ -127,6 +133,87 @@ const hasPublicIp = (instance: Instance) => instance.state === "running" || inst
 
 const ec2Crumb = (go: (view: View) => void) => ({ label: "EC2", onClick: () => go({ name: "dashboard" }) });
 const instancesCrumb = (go: (view: View) => void) => ({ label: "Instances", onClick: () => go({ name: "instances" }) });
+
+const info = <Link variant="info">Info</Link>;
+const mono = (text: string) => <Box variant="code">{text}</Box>;
+
+/** A Cloudscape select over plain string values. */
+function ValueSelect({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  disabled,
+  placeholder,
+}: {
+  value: string;
+  options: Array<{ value: string; label: string; description?: string }>;
+  onChange: (value: string) => void;
+  ariaLabel?: string;
+  disabled?: boolean;
+  placeholder?: string;
+}) {
+  return (
+    <Select
+      selectedOption={options.find((option) => option.value === value) ?? null}
+      onChange={({ detail }) => onChange(detail.selectedOption.value ?? "")}
+      options={options}
+      ariaLabel={ariaLabel}
+      disabled={disabled}
+      placeholder={placeholder}
+    />
+  );
+}
+
+/** Rows whose filter text contains the query, case-insensitively. */
+function filterRows<T>(rows: T[], query: string, text: (row: T) => string[]): T[] {
+  const term = query.trim().toLowerCase();
+  return term ? rows.filter((row) => text(row).some((value) => value.toLowerCase().includes(term))) : rows;
+}
+
+function TableFilter({ query, onChange, placeholder, count }: { query: string; onChange: (value: string) => void; placeholder: string; count: number }) {
+  return (
+    <TextFilter
+      filteringText={query}
+      onChange={({ detail }) => onChange(detail.filteringText)}
+      filteringPlaceholder={placeholder}
+      filteringAriaLabel={placeholder}
+      countText={query ? `${count} match${count === 1 ? "" : "es"}` : undefined}
+    />
+  );
+}
+
+const pagination = (
+  <Pagination
+    currentPageIndex={1}
+    pagesCount={1}
+    ariaLabels={{ nextPageLabel: "Next page", previousPageLabel: "Previous page", pageLabel: (page) => `Page ${page}` }}
+  />
+);
+
+function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
+  return (
+    <Box textAlign="center" color="inherit">
+      <SpaceBetween size="m">
+        <div>
+          <Box variant="strong" color="inherit">
+            {title}
+          </Box>
+          {body && (
+            <Box variant="p" color="inherit">
+              {body}
+            </Box>
+          )}
+        </div>
+        {action}
+      </SpaceBetween>
+    </Box>
+  );
+}
+
+function RefreshButton({ onClick }: { onClick?: () => void }) {
+  return <Button iconName="refresh" ariaLabel="Refresh" onClick={onClick} />;
+}
 
 export function Ec2Console() {
   const [sim, setSim] = useState<Ec2State>(createInitialEc2State);
@@ -224,6 +311,12 @@ export function Ec2Console() {
     { label: "Auto Scaling", items: [{ label: "Auto Scaling Groups" }] },
   ];
 
+  const missing = (text: ReactNode) => (
+    <Alert type="error" header="Not found">
+      {text}
+    </Alert>
+  );
+
   let content: ReactNode;
   switch (view.name) {
     case "dashboard":
@@ -276,7 +369,7 @@ export function Ec2Console() {
           onDeleteAlarm={(name) => run(deleteAlarm(sim, name), `Successfully deleted alarm ${name}.`)}
         />
       ) : (
-        <Alert kind="error">The instance ID &apos;{view.id}&apos; does not exist.</Alert>
+        missing(<>The instance ID &apos;{view.id}&apos; does not exist.</>)
       );
       break;
     }
@@ -295,7 +388,7 @@ export function Ec2Console() {
           }
         />
       ) : (
-        <Alert kind="error">The instance no longer exists.</Alert>
+        missing("The instance no longer exists.")
       );
       break;
     }
@@ -315,7 +408,7 @@ export function Ec2Console() {
           }
         />
       ) : (
-        <Alert kind="error">The instance no longer exists.</Alert>
+        missing("The instance no longer exists.")
       );
       break;
     }
@@ -330,7 +423,7 @@ export function Ec2Console() {
       content = group ? (
         <SecurityGroupView group={group} tab={view.tab} go={go} onTab={(tab) => state.setView({ ...view, tab })} />
       ) : (
-        <Alert kind="error">The security group &apos;{view.id}&apos; does not exist.</Alert>
+        missing(<>The security group &apos;{view.id}&apos; does not exist.</>)
       );
       break;
     }
@@ -350,7 +443,7 @@ export function Ec2Console() {
           }
         />
       ) : (
-        <Alert kind="error">The security group no longer exists.</Alert>
+        missing("The security group no longer exists.")
       );
       break;
     }
@@ -362,13 +455,12 @@ export function Ec2Console() {
   const dialogInstance = dialog && "id" in dialog ? findInstance(sim, dialog.id) : undefined;
 
   return (
-    <LabConsoleFrame
+    <AwsConsoleFrame
       labId="virtual-server"
       provider="aws"
       tasks={tasks}
       console={state}
       productLabel="EC2"
-      productIcon={<ServerGlyph width={14} height={14} />}
       navTitle="EC2"
       regionLabel={REGION_LABEL}
       navGroups={navGroups}
@@ -410,112 +502,41 @@ export function Ec2Console() {
           }}
         />
       )}
-    </LabConsoleFrame>
+    </AwsConsoleFrame>
   );
 }
 
 /* ---------------------------------------------------------------------- */
-/* Dropdown menus                                                         */
+/* Instance state and Actions menus                                       */
 /* ---------------------------------------------------------------------- */
 
-type MenuEntry =
-  | { label: string; onSelect?: () => void; disabled?: boolean; reason?: string }
-  | { section: string; items: Array<{ label: string; onSelect?: () => void; disabled?: boolean; reason?: string }> };
+interface MenuItem {
+  id: string;
+  text: string;
+  onSelect?: () => void;
+  /** Why the item is unavailable. Items without onSelect aren't part of the lab. */
+  reason?: string;
+}
 
-/** A small button menu like the console's "Instance state" and "Actions". */
-function Dropdown({ label, entries, disabled = false }: { label: string; entries: MenuEntry[]; disabled?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const menuId = useId();
+type MenuEntry = MenuItem | { text: string; items: MenuItem[] };
 
-  useEffect(() => {
-    if (!open) {
-      return;
+/** A console button menu: entries without a handler are disabled with a reason. */
+function Menu({ label, entries, disabled }: { label: string; entries: MenuEntry[]; disabled?: boolean }) {
+  const handlers = new Map<string, () => void>();
+  const toItem = (entry: MenuItem): ButtonDropdownProps.Item => {
+    const off = Boolean(entry.reason) || !entry.onSelect;
+    if (!off && entry.onSelect) {
+      handlers.set(entry.id, entry.onSelect);
     }
-    const onPointer = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointer);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const item = (entry: { label: string; onSelect?: () => void; disabled?: boolean; reason?: string }, nested = false) => {
-    const off = entry.disabled || !entry.onSelect;
-    return (
-      <button
-        key={entry.label}
-        type="button"
-        role="menuitem"
-        aria-disabled={off || undefined}
-        title={off ? (entry.reason ?? "Not part of this lab") : undefined}
-        onClick={() => {
-          if (!off) {
-            setOpen(false);
-            entry.onSelect?.();
-          }
-        }}
-        className={`block w-full px-3 py-1.5 text-left text-[13px] ${nested ? "pl-7" : ""} ${
-          off ? "cursor-not-allowed text-[#a7b2c2]" : "text-[#142d4e] hover:bg-[#edf3ff]"
-        }`}
-      >
-        {entry.label}
-      </button>
-    );
+    return { id: entry.id, text: entry.text, disabled: off, disabledReason: off ? (entry.reason ?? NOT_IN_LAB) : undefined };
   };
-
+  const items: ButtonDropdownProps.Items = entries.map((entry) =>
+    "items" in entry ? { text: entry.text, items: entry.items.map(toItem) } : toItem(entry),
+  );
   return (
-    <div ref={ref} className="relative">
-      <Button
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {label}
-        <ChevronDownIcon width={14} height={14} />
-      </Button>
-      {open && (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label={label}
-          className="absolute right-0 z-30 mt-1 w-64 rounded-lg border border-[#d7e2f2] bg-white py-1 shadow-[0_12px_32px_-12px_rgb(10_10_10/0.3)]"
-        >
-          {entries.map((entry) =>
-            "section" in entry ? (
-              <div key={entry.section}>
-                <button
-                  type="button"
-                  role="menuitem"
-                  aria-expanded={expanded === entry.section}
-                  onClick={() => setExpanded((value) => (value === entry.section ? null : entry.section))}
-                  className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[13px] text-[#142d4e] hover:bg-[#edf3ff]"
-                >
-                  {entry.section}
-                  {expanded === entry.section ? <ChevronDownIcon width={14} height={14} /> : <ChevronRightIcon width={14} height={14} />}
-                </button>
-                {expanded === entry.section && entry.items.map((child) => item(child, true))}
-              </div>
-            ) : (
-              item(entry)
-            ),
-          )}
-        </div>
-      )}
-    </div>
+    <ButtonDropdown items={items} expandableGroups disabled={disabled} onItemClick={({ detail }) => handlers.get(detail.id)?.()}>
+      {label}
+    </ButtonDropdown>
   );
 }
 
@@ -530,35 +551,69 @@ interface MenuProps {
 function InstanceMenus({ instance, onState, onView, onChangeType, onAlarms, detail = false }: MenuProps & { detail?: boolean }) {
   const current = instance?.state;
   const gone = current === "terminated" || current === "shutting-down";
-  const reason = (allowed: boolean, text: string) => ({ disabled: !allowed, reason: allowed ? undefined : text });
+  const reason = (allowed: boolean, text: string) => (allowed ? undefined : text);
   return (
     <>
-      <Button disabled title="Not part of this lab">
+      <Button disabled disabledReason={NOT_IN_LAB}>
         Connect
       </Button>
-      <Dropdown
+      <Menu
         label="Instance state"
         disabled={!instance}
         entries={[
-          { label: "Stop instance", onSelect: () => onState("stop"), ...reason(current === "running", "The instance isn't running.") },
-          { label: "Start instance", onSelect: () => onState("start"), ...reason(current === "stopped", "The instance isn't stopped.") },
-          { label: "Reboot instance", onSelect: () => onState("reboot"), ...reason(current === "running", "The instance isn't running.") },
-          { label: "Hibernate instance" },
-          { label: "Terminate (delete) instance", onSelect: () => onState("terminate"), ...reason(!gone, "The instance is already terminated.") },
+          { id: "stop", text: "Stop instance", onSelect: () => onState("stop"), reason: reason(current === "running", "The instance isn't running.") },
+          { id: "start", text: "Start instance", onSelect: () => onState("start"), reason: reason(current === "stopped", "The instance isn't stopped.") },
+          { id: "reboot", text: "Reboot instance", onSelect: () => onState("reboot"), reason: reason(current === "running", "The instance isn't running.") },
+          { id: "hibernate", text: "Hibernate instance" },
+          {
+            id: "terminate",
+            text: "Terminate (delete) instance",
+            onSelect: () => onState("terminate"),
+            reason: reason(!gone, "The instance is already terminated."),
+          },
         ]}
       />
-      <Dropdown
+      <Menu
         label="Actions"
         disabled={!instance}
         entries={[
-          ...(detail ? [] : [{ label: "View details", onSelect: onView }]),
-          { section: "Instance settings", items: [{ label: "Change instance type", onSelect: gone ? undefined : onChangeType }, { label: "Change termination protection" }, { label: "Edit user data" }] },
-          { section: "Networking", items: [{ label: "Attach network interface" }, { label: "Manage IP addresses" }] },
-          { section: "Security", items: [{ label: "Change security groups" }, { label: "Modify IAM role" }] },
-          { section: "Image and templates", items: [{ label: "Create image" }, { label: "Create template from instance" }] },
+          ...(detail ? [] : [{ id: "view", text: "View details", onSelect: onView }]),
           {
-            section: "Monitor and troubleshoot",
-            items: [{ label: "Manage CloudWatch alarms", onSelect: gone ? undefined : onAlarms }, { label: "Get system log" }, { label: "Get instance screenshot" }],
+            text: "Instance settings",
+            items: [
+              { id: "change-type", text: "Change instance type", onSelect: gone ? undefined : onChangeType },
+              { id: "termination-protection", text: "Change termination protection" },
+              { id: "user-data", text: "Edit user data" },
+            ],
+          },
+          {
+            text: "Networking",
+            items: [
+              { id: "attach-eni", text: "Attach network interface" },
+              { id: "manage-ips", text: "Manage IP addresses" },
+            ],
+          },
+          {
+            text: "Security",
+            items: [
+              { id: "change-sgs", text: "Change security groups" },
+              { id: "iam-role", text: "Modify IAM role" },
+            ],
+          },
+          {
+            text: "Image and templates",
+            items: [
+              { id: "create-image", text: "Create image" },
+              { id: "create-template", text: "Create template from instance" },
+            ],
+          },
+          {
+            text: "Monitor and troubleshoot",
+            items: [
+              { id: "alarms", text: "Manage CloudWatch alarms", onSelect: gone ? undefined : onAlarms },
+              { id: "system-log", text: "Get system log" },
+              { id: "screenshot", text: "Get instance screenshot" },
+            ],
           },
         ]}
       />
@@ -592,23 +647,29 @@ function StateDialog({
   }[action];
   return (
     <Modal
-      title={copy.title}
-      onClose={onClose}
+      visible
+      header={copy.title}
+      onDismiss={onClose}
+      closeAriaLabel="Close dialog"
       footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant={action === "terminate" ? "danger" : "primary"} onClick={onConfirm}>
-            {copy.button}
-          </Button>
-        </>
+        <Box float="right">
+          <SpaceBetween direction="horizontal" size="xs">
+            <Button variant="link" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={onConfirm}>
+              {copy.button}
+            </Button>
+          </SpaceBetween>
+        </Box>
       }
     >
-      <div className="space-y-3 text-[13.5px] leading-6 text-[#334a68]">
-        <p>{copy.body}</p>
-        <p className="font-mono text-[12.5px]">
+      <SpaceBetween size="s">
+        <Box variant="p">{copy.body}</Box>
+        <Box variant="code">
           {instance.id} {instance.name && `(${instance.name})`}
-        </p>
-      </div>
+        </Box>
+      </SpaceBetween>
     </Modal>
   );
 }
@@ -628,54 +689,68 @@ function DashboardView({ sim, go }: { sim: Ec2State; go: (view: View) => void })
     { label: "Elastic IPs", value: 0, view: null },
   ];
   return (
-    <div>
-      <PageHeading title="EC2 Dashboard" description={`You are using the following Amazon EC2 resources in the ${REGION_LABEL} Region:`} />
-      <Card title="Resources" className="mb-4">
-        <dl className="grid grid-cols-2 gap-4 border-t border-[#eef2f7] px-5 py-4 sm:grid-cols-3">
-          {counts.map((item) => (
-            <div key={item.label}>
-              <dt className="text-[12.5px] font-semibold text-[#536780]">{item.label}</dt>
-              <dd className="mt-1 text-[22px] font-bold">
-                {item.view ? (
-                  <button type="button" onClick={() => go(item.view!)} className="text-[#2453d4] hover:underline">
-                    {item.value}
-                  </button>
-                ) : (
-                  <span className="text-[#334a68]">{item.value}</span>
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Launch instance" description="To get started, launch an Amazon EC2 instance, which is a virtual server in the cloud.">
-          <div className="border-t border-[#eef2f7] px-5 py-4">
-            <Button variant="primary" onClick={() => go({ name: "launch" })}>
-              Launch instance
-            </Button>
-            <p className="mt-2 text-[12.5px] text-[#536780]">Your instances will launch in the {REGION_LABEL} Region.</p>
-          </div>
-        </Card>
-        <Card title="Service health">
-          <div className="border-t border-[#eef2f7] px-5 py-4">
-            <KeyValue label="Region">{REGION_LABEL}</KeyValue>
-            <div className="mt-3">
-              <StatusIndicator tone="ok">This service is operating normally (simulated)</StatusIndicator>
-            </div>
-          </div>
-        </Card>
-      </div>
-    </div>
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[{ label: "EC2" }, { label: "Dashboard" }]} />}
+      header={
+        <Header variant="h1" description={`You are using the following Amazon EC2 resources in the ${REGION_LABEL} Region:`}>
+          EC2 Dashboard
+        </Header>
+      }
+    >
+      <SpaceBetween size="l">
+        <Container header={<Header variant="h2">Resources</Header>}>
+          <ColumnLayout columns={3} variant="text-grid">
+            {counts.map((item) => (
+              <div key={item.label}>
+                <Box variant="awsui-key-label">{item.label}</Box>
+                <Box fontSize="display-l" fontWeight="bold">
+                  {item.view ? (
+                    <Button variant="inline-link" onClick={() => go(item.view!)}>
+                      {String(item.value)}
+                    </Button>
+                  ) : (
+                    item.value
+                  )}
+                </Box>
+              </div>
+            ))}
+          </ColumnLayout>
+        </Container>
+        <ColumnLayout columns={2}>
+          <Container
+            header={
+              <Header variant="h2" description="To get started, launch an Amazon EC2 instance, which is a virtual server in the cloud.">
+                Launch instance
+              </Header>
+            }
+          >
+            <SpaceBetween size="s">
+              <Button variant="primary" onClick={() => go({ name: "launch" })}>
+                Launch instance
+              </Button>
+              <Box color="text-body-secondary" fontSize="body-s">
+                Your instances will launch in the {REGION_LABEL} Region.
+              </Box>
+            </SpaceBetween>
+          </Container>
+          <Container header={<Header variant="h2">Service health</Header>}>
+            <SpaceBetween size="m">
+              <Details columns={1} items={[{ label: "Region", value: REGION_LABEL }]} />
+              <Status tone="ok">This service is operating normally (simulated)</Status>
+            </SpaceBetween>
+          </Container>
+        </ColumnLayout>
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
 function statusCheck(instance: Instance): ReactNode {
   if (instance.state === "running") {
-    return <StatusIndicator tone="ok">2/2 checks passed</StatusIndicator>;
+    return <Status tone="ok">2/2 checks passed</Status>;
   }
   if (instance.state === "pending") {
-    return <StatusIndicator tone="pending">Initializing</StatusIndicator>;
+    return <Status tone="pending">Initializing</Status>;
   }
   return "–";
 }
@@ -684,16 +759,16 @@ function alarmStatus(sim: Ec2State, instance: Instance, onOpen: () => void): Rea
   const alarms = instanceAlarms(sim, instance.id);
   if (alarms.length === 0) {
     return (
-      <Button variant="link" onClick={onOpen} disabled={instance.state === "terminated"}>
+      <Button variant="inline-link" onClick={onOpen} disabled={instance.state === "terminated"}>
         View alarms +
       </Button>
     );
   }
   const inAlarm = alarms.filter((alarm) => alarmState(sim, alarm) === "In alarm").length;
   return inAlarm ? (
-    <StatusIndicator tone="error">{`${inAlarm}/${alarms.length} in alarm`}</StatusIndicator>
+    <Status tone="error">{`${inAlarm}/${alarms.length} in alarm`}</Status>
   ) : (
-    <StatusIndicator tone="ok">{`${alarms.length}/${alarms.length} OK`}</StatusIndicator>
+    <Status tone="ok">{`${alarms.length}/${alarms.length} OK`}</Status>
   );
 }
 
@@ -709,89 +784,113 @@ function InstancesView({
   menus: (instance: Instance | undefined) => MenuProps;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
   const chosen = selected[0] ? findInstance(sim, selected[0]) : undefined;
+  const groupNames = (instance: Instance) => instanceGroups(sim, instance).map((group) => group.name);
+  const rows = filterRows(sim.instances, query, (instance) => [instance.name, instance.id, instance.state, instance.type, groupNames(instance).join(" ")]);
+  const launch = (
+    <Button variant="primary" onClick={() => go({ name: "launch" })}>
+      Launch instances
+    </Button>
+  );
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), { label: "Instances" }]} />
-      <DataTable
-        label="Instances"
-        title="Instances"
-        rows={sim.instances}
-        rowKey={(instance) => instance.id}
-        selectable
-        selected={selected}
-        onSelect={setSelected}
-        filterPlaceholder="Find Instance by attribute or tag (case-sensitive)"
-        minWidth={1280}
-        actions={
-          <>
-            <RefreshButton onClick={onRefresh} />
-            <InstanceMenus {...menus(chosen)} />
-            <Button variant="primary" onClick={() => go({ name: "launch" })}>
-              Launch instances
-            </Button>
-          </>
+    <ContentLayout breadcrumbs={<Crumbs items={[ec2Crumb(go), { label: "Instances" }]} />}>
+      <Table
+        variant="full-page"
+        items={rows}
+        trackBy="id"
+        selectionType="single"
+        selectedItems={chosen ? [chosen] : []}
+        onSelectionChange={({ detail }) => setSelected(detail.selectedItems.map((instance) => instance.id))}
+        ariaLabels={{
+          selectionGroupLabel: "Instance selection",
+          itemSelectionLabel: (_, instance) => `Select ${instance.id}`,
+          tableLabel: "Instances",
+        }}
+        header={
+          <Header
+            variant="awsui-h1-sticky"
+            counter={`(${sim.instances.length})`}
+            info={info}
+            actions={
+              <SpaceBetween direction="horizontal" size="xs">
+                <RefreshButton onClick={onRefresh} />
+                <InstanceMenus {...menus(chosen)} />
+                {launch}
+              </SpaceBetween>
+            }
+          >
+            Instances
+          </Header>
         }
-        emptyTitle="No instances"
-        emptyBody="You do not have any instances in this region."
-        emptyAction={
-          <Button variant="primary" onClick={() => go({ name: "launch" })}>
-            Launch instances
-          </Button>
-        }
-        columns={[
-          { header: "Name", cell: (instance) => instance.name || "–", text: (instance) => instance.name },
+        filter={<TableFilter query={query} onChange={setQuery} placeholder="Find Instance by attribute or tag (case-sensitive)" count={rows.length} />}
+        pagination={pagination}
+        columnDefinitions={[
+          { id: "name", header: "Name", isRowHeader: true, cell: (instance) => instance.name || "–" },
           {
+            id: "id",
             header: "Instance ID",
-            cell: (instance) => <RowLink onClick={() => go({ name: "instance", id: instance.id, tab: "details" })}>{instance.id}</RowLink>,
-            text: (instance) => instance.id,
+            cell: (instance) => (
+              <Button variant="inline-link" onClick={() => go({ name: "instance", id: instance.id, tab: "details" })}>
+                {instance.id}
+              </Button>
+            ),
           },
           {
+            id: "state",
             header: "Instance state",
-            cell: (instance) => <StatusIndicator tone={STATE_LABELS[instance.state].tone}>{STATE_LABELS[instance.state].label}</StatusIndicator>,
-            text: (instance) => instance.state,
+            cell: (instance) => <Status tone={STATE_LABELS[instance.state].tone}>{STATE_LABELS[instance.state].label}</Status>,
           },
-          { header: "Instance type", cell: (instance) => instance.type, text: (instance) => instance.type },
-          { header: "Status check", cell: statusCheck },
-          { header: "Alarm status", cell: (instance) => alarmStatus(sim, instance, () => go({ name: "alarms", id: instance.id })) },
-          { header: "Availability Zone", cell: () => AVAILABILITY_ZONE },
-          { header: "Public IPv4 DNS", cell: (instance) => (hasPublicIp(instance) ? publicDns(instance.publicIp) : "–") },
-          { header: "Public IPv4 address", cell: (instance) => (hasPublicIp(instance) ? instance.publicIp : "–") },
-          {
-            header: "Security group name",
-            cell: (instance) => instanceGroups(sim, instance).map((group) => group.name).join(", "),
-            text: (instance) => instanceGroups(sim, instance).map((group) => group.name).join(" "),
-          },
+          { id: "type", header: "Instance type", cell: (instance) => instance.type },
+          { id: "check", header: "Status check", cell: statusCheck },
+          { id: "alarms", header: "Alarm status", cell: (instance) => alarmStatus(sim, instance, () => go({ name: "alarms", id: instance.id })) },
+          { id: "az", header: "Availability Zone", cell: () => AVAILABILITY_ZONE },
+          { id: "dns", header: "Public IPv4 DNS", cell: (instance) => (hasPublicIp(instance) ? publicDns(instance.publicIp) : "–") },
+          { id: "ip", header: "Public IPv4 address", cell: (instance) => (hasPublicIp(instance) ? instance.publicIp : "–") },
+          { id: "groups", header: "Security group name", cell: (instance) => groupNames(instance).join(", ") },
         ]}
+        empty={
+          sim.instances.length === 0 ? (
+            <EmptyState title="No instances" body="You do not have any instances in this region." action={launch} />
+          ) : (
+            <EmptyState title="No matches" body={`No instances match "${query}".`} />
+          )
+        }
       />
-    </div>
+    </ContentLayout>
   );
 }
 
 function InstanceTypesView({ go }: { go: (view: View) => void }) {
+  const [query, setQuery] = useState("");
+  const rows = filterRows(INSTANCE_TYPES, query, (type) => [type.name]);
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), { label: "Instance types" }]} />
-      <DataTable
-        label="Instance types"
-        title="Instance types"
-        description="Prices are simulated On-Demand Linux prices for this lab."
-        rows={INSTANCE_TYPES}
-        rowKey={(type) => type.name}
-        filterPlaceholder="Filter instance types"
-        minWidth={900}
-        columns={[
-          { header: "Instance type", cell: (type) => type.name, text: (type) => type.name },
-          { header: "Free-tier eligible", cell: (type) => (type.freeTier ? "true" : "false") },
-          { header: "vCPUs", cell: (type) => type.vcpus },
-          { header: "Architecture", cell: () => "x86_64" },
-          { header: "Memory (GiB)", cell: (type) => type.memoryGiB },
-          { header: "Storage (GB)", cell: () => "EBS only" },
-          { header: "Network performance", cell: (type) => type.network },
-          { header: "On-Demand Linux pricing (simulated)", cell: (type) => `${type.price.toFixed(4)} USD per Hour` },
+    <ContentLayout breadcrumbs={<Crumbs items={[ec2Crumb(go), { label: "Instance types" }]} />}>
+      <Table
+        variant="full-page"
+        items={rows}
+        trackBy="name"
+        ariaLabels={{ tableLabel: "Instance types" }}
+        header={
+          <Header variant="awsui-h1-sticky" counter={`(${INSTANCE_TYPES.length})`} description="Prices are simulated On-Demand Linux prices for this lab.">
+            Instance types
+          </Header>
+        }
+        filter={<TableFilter query={query} onChange={setQuery} placeholder="Filter instance types" count={rows.length} />}
+        pagination={pagination}
+        columnDefinitions={[
+          { id: "name", header: "Instance type", isRowHeader: true, cell: (type) => type.name },
+          { id: "free", header: "Free-tier eligible", cell: (type) => (type.freeTier ? "true" : "false") },
+          { id: "vcpus", header: "vCPUs", cell: (type) => type.vcpus },
+          { id: "arch", header: "Architecture", cell: () => "x86_64" },
+          { id: "memory", header: "Memory (GiB)", cell: (type) => type.memoryGiB },
+          { id: "storage", header: "Storage (GB)", cell: () => "EBS only" },
+          { id: "network", header: "Network performance", cell: (type) => type.network },
+          { id: "price", header: "On-Demand Linux pricing (simulated)", cell: (type) => `${type.price.toFixed(4)} USD per Hour` },
         ]}
+        empty={<EmptyState title="No matches" body={`No instance types match "${query}".`} />}
       />
-    </div>
+    </ContentLayout>
   );
 }
 
@@ -810,14 +909,6 @@ const QUICK_START = [
 ];
 
 const NO_KEY = "__proceed-without__";
-
-function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
-  return (
-    <Card title={title} description={description}>
-      <div className="space-y-4 border-t border-[#eef2f7] px-5 py-4">{children}</div>
-    </Card>
-  );
-}
 
 function LaunchView({
   sim,
@@ -842,7 +933,6 @@ function LaunchView({
   const [https, setHttps] = useState(false);
   const [http, setHttp] = useState(false);
   const [existing, setExisting] = useState<string[]>([]);
-  const [advanced, setAdvanced] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const ami = findAmi(amiId)!;
@@ -873,271 +963,310 @@ function LaunchView({
   const firewallSummary =
     firewallMode === "create" ? "New security group" : existing.map((id) => findGroup(sim, id)?.name ?? id).join(", ") || "None selected";
 
-  return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), instancesCrumb(go), { label: "Launch an instance" }]} />
-      <PageHeading
-        title="Launch an instance"
-        info
-        description="Amazon EC2 allows you to create virtual machines, or instances, that run on the AWS Cloud. Quickly get started by following the simple steps below."
-      />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 space-y-4">
-          <Section title="Name and tags">
-            <Field id="launch-name" label="Name">
-              <TextInput id="launch-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. My Web Server" autoComplete="off" />
-            </Field>
-            <Button variant="link" disabled>
-              Add additional tags
-            </Button>
-          </Section>
-
-          <Section
-            title="Application and OS Images (Amazon Machine Image)"
-            description="An AMI is a template that contains the software configuration (operating system, application server, and applications) required to launch your instance. Search or Browse for AMIs if you don't see what you are looking for below."
-          >
-            <input
-              type="search"
-              disabled
-              aria-label="Search our full catalog including 1000s of application and OS images"
-              placeholder="Search our full catalog including 1000s of application and OS images"
-              className={`${inputClass} cursor-not-allowed bg-[#f5f7fb]`}
-            />
-            <div>
-              <p className="text-[13px] font-semibold">Quick Start</p>
-              <div role="radiogroup" aria-label="Quick Start" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-                {QUICK_START.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={tile === item.id}
-                    aria-disabled={!item.ami || undefined}
-                    title={item.ami ? undefined : "Not part of this lab"}
-                    onClick={() => item.ami && setAmiId(item.ami)}
-                    className={`rounded-lg border px-2 py-3 text-center text-[12.5px] font-semibold ${
-                      !item.ami
-                        ? "cursor-not-allowed border-[#e4ebf5] text-[#a7b2c2]"
-                        : tile === item.id
-                          ? "border-[#2453d4] bg-[#edf3ff] text-[#1d42b0]"
-                          : "border-[#d7e2f2] bg-white hover:border-[#9db3d9]"
-                    }`}
-                  >
-                    <ServerGlyph className="mx-auto mb-1" />
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Field id="launch-ami" label="Amazon Machine Image (AMI)">
-              <Select
-                id="launch-ami"
-                value={amiId}
-                onChange={setAmiId}
-                options={AMIS.filter((item) => QUICK_START.find((tileItem) => tileItem.ami === item.id)?.id === tile).map((item) => ({
-                  value: item.id,
-                  label: `${item.name} · ${item.id} (64-bit (x86)) · Free tier eligible`,
-                }))}
-              />
-            </Field>
-            <dl className="grid gap-3 sm:grid-cols-3">
-              <KeyValue label="Description">{ami.description}</KeyValue>
-              <KeyValue label="Architecture">64-bit (x86)</KeyValue>
-              <KeyValue label="AMI ID">
-                <span className="font-mono text-[12.5px]">{ami.id}</span>
-              </KeyValue>
-            </dl>
-          </Section>
-
-          <Section title="Instance type">
-            <Field id="launch-type" label="Instance type">
-              <Select
-                id="launch-type"
-                value={type}
-                onChange={setType}
-                options={INSTANCE_TYPES.map((item) => ({ value: item.name, label: `${item.name}${item.freeTier ? " (Free tier eligible)" : ""}` }))}
-              />
-            </Field>
-            <p className="text-[12.5px] leading-5 text-[#536780]">
-              Family: {typeInfo.family} · {typeInfo.vcpus} vCPU · {typeInfo.memoryGiB} GiB Memory · Current generation: true
-              <br />
-              Simulated On-Demand Linux base pricing: {typeInfo.price.toFixed(4)} USD per Hour ({formatMonthly(typeInfo.price)} per month)
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button disabled title="Not part of this lab">
-                Compare instance types
+  const summary = (
+    <aside aria-label="Summary">
+      <Container header={<Header variant="h2">Summary</Header>}>
+        <SpaceBetween size="m">
+          <FormField label="Number of instances">
+            <Input value="1" disabled />
+          </FormField>
+          <Details
+            columns={1}
+            items={[
+              { label: "Software Image (AMI)", value: ami.name },
+              { label: "Virtual server type (instance type)", value: type },
+              { label: "Firewall (security group)", value: firewallSummary },
+              { label: "Storage (volumes)", value: "1 volume(s) - 8 GiB" },
+            ]}
+          />
+          <Alert type="info">
+            Simulated On-Demand price: {formatHourly(typeInfo.price)}, about {formatMonthly(typeInfo.price)} per month (730 hours).
+          </Alert>
+          {error && <Alert type="error">{error}</Alert>}
+          <Box float="right">
+            <SpaceBetween direction="horizontal" size="xs">
+              <Button variant="link" onClick={() => go({ name: "instances" })}>
+                Cancel
               </Button>
-            </div>
-          </Section>
+              <Button variant="primary" onClick={launch}>
+                Launch instance
+              </Button>
+            </SpaceBetween>
+          </Box>
+        </SpaceBetween>
+      </Container>
+    </aside>
+  );
 
-          <Section
-            title="Key pair (login)"
-            description="You can use a key pair to securely connect to your instance. Ensure that you have access to the selected key pair before you launch the instance."
-          >
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <Field id="launch-key" label="Key pair name - required" error={keyError}>
-                  <Select
-                    id="launch-key"
+  return (
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[ec2Crumb(go), instancesCrumb(go), { label: "Launch an instance" }]} />}
+      header={
+        <Header
+          variant="h1"
+          info={info}
+          description="Amazon EC2 allows you to create virtual machines, or instances, that run on the AWS Cloud. Quickly get started by following the simple steps below."
+        >
+          Launch an instance
+        </Header>
+      }
+    >
+      <Form>
+        <Grid gridDefinition={[{ colspan: { default: 12, l: 8 } }, { colspan: { default: 12, l: 4 } }]}>
+          <SpaceBetween size="l">
+            <Container header={<Header variant="h2" info={info}>Name and tags</Header>}>
+              <SpaceBetween size="s">
+                <FormField label="Name">
+                  <Input value={name} onChange={({ detail }) => setName(detail.value)} placeholder="e.g. My Web Server" autoComplete={false} />
+                </FormField>
+                <Button variant="link" disabled disabledReason={NOT_IN_LAB}>
+                  Add additional tags
+                </Button>
+              </SpaceBetween>
+            </Container>
+
+            <Container
+              header={
+                <Header
+                  variant="h2"
+                  info={info}
+                  description="An AMI is a template that contains the software configuration (operating system, application server, and applications) required to launch your instance. Search or Browse for AMIs if you don't see what you are looking for below."
+                >
+                  Application and OS Images (Amazon Machine Image)
+                </Header>
+              }
+            >
+              <SpaceBetween size="l">
+                <Input
+                  type="search"
+                  value=""
+                  disabled
+                  ariaLabel="Search our full catalog including 1000s of application and OS images"
+                  placeholder="Search our full catalog including 1000s of application and OS images"
+                />
+                <FormField label="Quick Start" stretch>
+                  <Tiles
+                    ariaLabel="Quick Start"
+                    columns={4}
+                    value={tile ?? null}
+                    onChange={({ detail }) => {
+                      const item = QUICK_START.find((option) => option.id === detail.value);
+                      if (item?.ami) setAmiId(item.ami);
+                    }}
+                    items={QUICK_START.map((item) => ({
+                      value: item.id,
+                      label: item.label,
+                      disabled: !item.ami,
+                      description: item.ami ? undefined : NOT_IN_LAB,
+                    }))}
+                  />
+                </FormField>
+                <FormField label="Amazon Machine Image (AMI)">
+                  <ValueSelect
+                    value={amiId}
+                    onChange={setAmiId}
+                    options={AMIS.filter((item) => QUICK_START.find((tileItem) => tileItem.ami === item.id)?.id === tile).map((item) => ({
+                      value: item.id,
+                      label: `${item.name} · ${item.id} (64-bit (x86)) · Free tier eligible`,
+                    }))}
+                  />
+                </FormField>
+                <Details
+                  items={[
+                    { label: "Description", value: ami.description },
+                    { label: "Architecture", value: "64-bit (x86)" },
+                    { label: "AMI ID", value: mono(ami.id) },
+                  ]}
+                />
+              </SpaceBetween>
+            </Container>
+
+            <Container header={<Header variant="h2" info={info}>Instance type</Header>}>
+              <SpaceBetween size="m">
+                <FormField
+                  label="Instance type"
+                  description={
+                    <>
+                      Family: {typeInfo.family} · {typeInfo.vcpus} vCPU · {typeInfo.memoryGiB} GiB Memory · Current generation: true
+                      <br />
+                      Simulated On-Demand Linux base pricing: {typeInfo.price.toFixed(4)} USD per Hour ({formatMonthly(typeInfo.price)} per month)
+                    </>
+                  }
+                >
+                  <ValueSelect
+                    value={type}
+                    onChange={setType}
+                    options={INSTANCE_TYPES.map((item) => ({ value: item.name, label: `${item.name}${item.freeTier ? " (Free tier eligible)" : ""}` }))}
+                  />
+                </FormField>
+                <Button disabled disabledReason={NOT_IN_LAB}>
+                  Compare instance types
+                </Button>
+              </SpaceBetween>
+            </Container>
+
+            <Container
+              header={
+                <Header
+                  variant="h2"
+                  info={info}
+                  description="You can use a key pair to securely connect to your instance. Ensure that you have access to the selected key pair before you launch the instance."
+                >
+                  Key pair (login)
+                </Header>
+              }
+            >
+              <SpaceBetween size="m">
+                <FormField
+                  label="Key pair name - required"
+                  errorText={keyError}
+                  secondaryControl={
+                    <Button variant="link" onClick={() => setKeyModal(true)}>
+                      Create new key pair
+                    </Button>
+                  }
+                >
+                  <ValueSelect
                     value={keyName}
+                    placeholder="Select"
                     onChange={(value) => {
                       setKeyName(value);
                       setKeyError(null);
                     }}
                     options={[
-                      { value: "", label: "Select" },
                       ...sim.keyPairs.map((pair) => ({ value: pair.name, label: `${pair.name} (${pair.type.toUpperCase()})` })),
                       { value: NO_KEY, label: "Proceed without a key pair (Not recommended)" },
                     ]}
                   />
-                </Field>
-              </div>
-              <Button variant="link" onClick={() => setKeyModal(true)}>
-                Create new key pair
-              </Button>
-            </div>
-            {keyName === NO_KEY && (
-              <Alert kind="warning">You can connect to your instance without a key pair only by using EC2 Instance Connect or Session Manager.</Alert>
-            )}
-          </Section>
-
-          <Section title="Network settings">
-            <dl className="grid gap-3 sm:grid-cols-3">
-              <KeyValue label="Network">
-                <span className="font-mono text-[12.5px]">{VPC_ID}</span>
-              </KeyValue>
-              <KeyValue label="Subnet">No preference (Default subnet in any availability zone)</KeyValue>
-              <KeyValue label="Auto-assign public IP">Enable</KeyValue>
-            </dl>
-            <RadioCards
-              legend="Firewall (security groups)"
-              name="launch-firewall"
-              value={firewallMode}
-              onChange={setFirewallMode}
-              options={[
-                { value: "create", label: "Create security group" },
-                { value: "existing", label: "Select existing security group" },
-              ]}
-            />
-            <p className="text-[12.5px] text-[#536780]">
-              A security group is a set of firewall rules that control the traffic for your instance. Add rules to allow specific traffic to reach your instance.
-            </p>
-            {firewallMode === "create" ? (
-              <div className="space-y-3">
-                <p className="text-[13px]">We&apos;ll create a new security group called &apos;{wizardName}&apos; with the following rules:</p>
-                <div className="flex flex-wrap items-start gap-3">
-                  <Checkbox label="Allow SSH traffic from" description="Helps you connect to your instance" checked={ssh} onChange={setSsh} />
-                  {ssh && (
-                    <div className="w-full max-w-xs space-y-2">
-                      <Select
-                        id="launch-ssh-source"
-                        value={sshSource}
-                        onChange={(value) => setSshSource(value as SshSource)}
-                        options={[
-                          { value: "anywhere", label: "Anywhere 0.0.0.0/0" },
-                          { value: "custom", label: "Custom" },
-                          { value: "my-ip", label: `My IP ${LEARNER_IP}/32` },
-                        ]}
-                      />
-                      <label htmlFor="launch-ssh-source" className="sr-only">
-                        SSH source
-                      </label>
-                      {sshSource === "custom" && (
-                        <TextInput aria-label="Custom SSH source CIDR" value={sshCidr} onChange={(event) => setSshCidr(event.target.value)} placeholder="203.0.113.0/24" />
-                      )}
-                    </div>
-                  )}
-                </div>
-                <Checkbox
-                  label="Allow HTTPS traffic from the internet"
-                  description="To set up an endpoint, for example when creating a web server"
-                  checked={https}
-                  onChange={setHttps}
-                />
-                <Checkbox
-                  label="Allow HTTP traffic from the internet"
-                  description="To set up an endpoint, for example when creating a web server"
-                  checked={http}
-                  onChange={setHttp}
-                />
-                {openToWorld && (
-                  <Alert kind="warning">
-                    Rules with source of 0.0.0.0/0 allow all IP addresses to access your instance. We recommend setting security group rules to allow access from known IP addresses only.
-                  </Alert>
+                </FormField>
+                {keyName === NO_KEY && (
+                  <Alert type="warning">You can connect to your instance without a key pair only by using EC2 Instance Connect or Session Manager.</Alert>
                 )}
-                {ssh && <p className="text-[12.5px] text-[#536780]">SSH source: {sshSourceCidr(sshSource, sshCidr) || "(enter a CIDR)"}</p>}
-              </div>
-            ) : (
-              <fieldset className="space-y-2">
-                <legend className="text-[13px] font-semibold">Common security groups</legend>
-                {sim.securityGroups.map((group) => (
-                  <Checkbox
-                    key={group.id}
-                    label={`${group.name} ${group.id}`}
-                    description={group.description}
-                    checked={existing.includes(group.id)}
-                    onChange={(on) => setExisting((current) => (on ? [...current, group.id] : current.filter((id) => id !== group.id)))}
+              </SpaceBetween>
+            </Container>
+
+            <Container header={<Header variant="h2" info={info}>Network settings</Header>}>
+              <SpaceBetween size="l">
+                <Details
+                  items={[
+                    { label: "Network", value: mono(VPC_ID) },
+                    { label: "Subnet", value: "No preference (Default subnet in any availability zone)" },
+                    { label: "Auto-assign public IP", value: "Enable" },
+                  ]}
+                />
+                <FormField
+                  label="Firewall (security groups)"
+                  description="A security group is a set of firewall rules that control the traffic for your instance. Add rules to allow specific traffic to reach your instance."
+                  stretch
+                >
+                  <Tiles
+                    ariaLabel="Firewall (security groups)"
+                    columns={2}
+                    value={firewallMode}
+                    onChange={({ detail }) => setFirewallMode(detail.value as "create" | "existing")}
+                    items={[
+                      { value: "create", label: "Create security group" },
+                      { value: "existing", label: "Select existing security group" },
+                    ]}
                   />
-                ))}
-              </fieldset>
-            )}
-          </Section>
+                </FormField>
+                {firewallMode === "create" ? (
+                  <SpaceBetween size="m">
+                    <Box variant="p">We&apos;ll create a new security group called &apos;{wizardName}&apos; with the following rules:</Box>
+                    <SpaceBetween size="xs">
+                      <Checkbox checked={ssh} onChange={({ detail }) => setSsh(detail.checked)} description="Helps you connect to your instance">
+                        Allow SSH traffic from
+                      </Checkbox>
+                      {ssh && (
+                        <SpaceBetween size="xs">
+                          <ValueSelect
+                            ariaLabel="SSH source"
+                            value={sshSource}
+                            onChange={(value) => setSshSource(value as SshSource)}
+                            options={[
+                              { value: "anywhere", label: "Anywhere 0.0.0.0/0" },
+                              { value: "custom", label: "Custom" },
+                              { value: "my-ip", label: `My IP ${LEARNER_IP}/32` },
+                            ]}
+                          />
+                          {sshSource === "custom" && (
+                            <Input
+                              ariaLabel="Custom SSH source CIDR"
+                              value={sshCidr}
+                              onChange={({ detail }) => setSshCidr(detail.value)}
+                              placeholder="203.0.113.0/24"
+                            />
+                          )}
+                        </SpaceBetween>
+                      )}
+                    </SpaceBetween>
+                    <Checkbox
+                      checked={https}
+                      onChange={({ detail }) => setHttps(detail.checked)}
+                      description="To set up an endpoint, for example when creating a web server"
+                    >
+                      Allow HTTPS traffic from the internet
+                    </Checkbox>
+                    <Checkbox
+                      checked={http}
+                      onChange={({ detail }) => setHttp(detail.checked)}
+                      description="To set up an endpoint, for example when creating a web server"
+                    >
+                      Allow HTTP traffic from the internet
+                    </Checkbox>
+                    {openToWorld && (
+                      <Alert type="warning">
+                        Rules with source of 0.0.0.0/0 allow all IP addresses to access your instance. We recommend setting security group rules to allow access from known IP addresses only.
+                      </Alert>
+                    )}
+                    {ssh && (
+                      <Box color="text-body-secondary" fontSize="body-s">
+                        SSH source: {sshSourceCidr(sshSource, sshCidr) || "(enter a CIDR)"}
+                      </Box>
+                    )}
+                  </SpaceBetween>
+                ) : (
+                  <FormField label="Common security groups">
+                    <SpaceBetween size="xs">
+                      {sim.securityGroups.map((group) => (
+                        <Checkbox
+                          key={group.id}
+                          description={group.description}
+                          checked={existing.includes(group.id)}
+                          onChange={({ detail }) =>
+                            setExisting((current) => (detail.checked ? [...current, group.id] : current.filter((id) => id !== group.id)))
+                          }
+                        >
+                          {`${group.name} ${group.id}`}
+                        </Checkbox>
+                      ))}
+                    </SpaceBetween>
+                  </FormField>
+                )}
+              </SpaceBetween>
+            </Container>
 
-          <Section title="Configure storage">
-            <div className="flex flex-wrap items-center gap-2 text-[13px]">
-              <span>1x</span>
-              <input aria-label="Volume size (GiB)" value="8" disabled className={`${inputClass} w-16 bg-[#f5f7fb]`} />
-              <span>GiB</span>
-              <select aria-label="Volume type" disabled className={`${inputClass} w-24 bg-[#f5f7fb]`}>
-                <option>gp3</option>
-              </select>
-              <span>Root volume (Not encrypted)</span>
-            </div>
-            <Alert kind="info">Free tier eligible customers can get up to 30 GB of EBS General Purpose (SSD) or Magnetic storage.</Alert>
-          </Section>
+            <Container header={<Header variant="h2" info={info}>Configure storage</Header>}>
+              <SpaceBetween size="m">
+                <SpaceBetween direction="horizontal" size="xs" alignItems="center">
+                  <Box>1x</Box>
+                  <Input ariaLabel="Volume size (GiB)" value="8" disabled />
+                  <Box>GiB</Box>
+                  <Select ariaLabel="Volume type" disabled onChange={() => undefined} selectedOption={{ value: "gp3", label: "gp3" }} options={[{ value: "gp3", label: "gp3" }]} />
+                  <Box>Root volume (Not encrypted)</Box>
+                </SpaceBetween>
+                <Alert type="info">Free tier eligible customers can get up to 30 GB of EBS General Purpose (SSD) or Magnetic storage.</Alert>
+              </SpaceBetween>
+            </Container>
 
-          <Card>
-            <button
-              type="button"
-              aria-expanded={advanced}
-              onClick={() => setAdvanced((value) => !value)}
-              className="flex w-full items-center gap-2 px-5 py-4 text-left font-[family-name:var(--font-inter)] text-[17px] font-bold"
-            >
-              {advanced ? <ChevronDownIcon /> : <ChevronRightIcon />}
-              Advanced details
-            </button>
-            {advanced && (
-              <p className="border-t border-[#eef2f7] px-5 py-4 text-[13px] text-[#536780]">
-                IAM instance profile, user data, termination protection and other advanced settings keep their defaults in this lab.
-              </p>
-            )}
-          </Card>
-        </div>
+            <ExpandableSection variant="container" headerText="Advanced details">
+              <Box variant="p">IAM instance profile, user data, termination protection and other advanced settings keep their defaults in this lab.</Box>
+            </ExpandableSection>
+          </SpaceBetween>
 
-        <aside aria-label="Summary" className="lg:sticky lg:top-[100px] lg:self-start">
-          <Card title="Summary">
-            <div className="space-y-3 border-t border-[#eef2f7] px-5 py-4 text-[13px]">
-              <Field id="launch-count" label="Number of instances">
-                <TextInput id="launch-count" value="1" disabled className={`${inputClass} bg-[#f5f7fb]`} />
-              </Field>
-              <KeyValue label="Software Image (AMI)">{ami.name}</KeyValue>
-              <KeyValue label="Virtual server type (instance type)">{type}</KeyValue>
-              <KeyValue label="Firewall (security group)">{firewallSummary}</KeyValue>
-              <KeyValue label="Storage (volumes)">1 volume(s) - 8 GiB</KeyValue>
-              <p className="rounded-md bg-[#f5f7fb] px-3 py-2 text-[12.5px] text-[#334a68]">
-                Simulated On-Demand price: {formatHourly(typeInfo.price)}, about {formatMonthly(typeInfo.price)} per month (730 hours).
-              </p>
-              {error && <Alert kind="error">{error}</Alert>}
-              <div className="flex flex-wrap justify-end gap-2 pt-1">
-                <Button onClick={() => go({ name: "instances" })}>Cancel</Button>
-                <Button variant="primary" onClick={launch}>
-                  Launch instance
-                </Button>
-              </div>
-            </div>
-          </Card>
-        </aside>
-      </div>
+          {summary}
+        </Grid>
+      </Form>
       {keyModal && (
         <CreateKeyPairModal
           sim={sim}
@@ -1153,7 +1282,7 @@ function LaunchView({
           }}
         />
       )}
-    </div>
+    </ContentLayout>
   );
 }
 
@@ -1172,89 +1301,92 @@ function CreateKeyPairModal({
   const [error, setError] = useState<string | null>(null);
   return (
     <Modal
-      title="Create key pair"
-      onClose={onClose}
+      visible
+      header="Create key pair"
+      onDismiss={onClose}
+      closeAriaLabel="Close dialog"
       footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              const problem = validateKeyPairName(sim, name) ?? onCreate({ name, type, format });
-              setError(problem);
-            }}
-          >
-            Create key pair
-          </Button>
-        </>
+        <Box float="right">
+          <SpaceBetween direction="horizontal" size="xs">
+            <Button variant="link" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                const problem = validateKeyPairName(sim, name) ?? onCreate({ name, type, format });
+                setError(problem);
+              }}
+            >
+              Create key pair
+            </Button>
+          </SpaceBetween>
+        </Box>
       }
     >
-      <div className="space-y-4">
-        <Field
-          id="key-pair-name"
+      <SpaceBetween size="l">
+        <FormField
           label="Key pair name"
           description="Key pairs allow you to connect to your instance securely. The name can include up to 255 ASCII characters. It can't include leading or trailing spaces."
-          error={error}
+          errorText={error}
         >
-          <TextInput id="key-pair-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Enter key pair name" autoComplete="off" />
-        </Field>
-        <RadioCards
-          legend="Key pair type"
-          name="key-pair-type"
-          value={type}
-          onChange={setType}
-          options={[
-            { value: "rsa", label: "RSA", description: "RSA encrypted private and public key pair" },
-            { value: "ed25519", label: "ED25519", description: "ED25519 encrypted private and public key pair" },
-          ]}
-        />
-        <RadioCards
-          legend="Private key file format"
-          name="key-pair-format"
-          value={format}
-          onChange={setFormat}
-          options={[
-            { value: "pem", label: ".pem", description: "For use with OpenSSH" },
-            { value: "ppk", label: ".ppk", description: "For use with PuTTY" },
-          ]}
-        />
-        <Alert kind="warning">
+          <Input value={name} onChange={({ detail }) => setName(detail.value)} placeholder="Enter key pair name" autoComplete={false} invalid={Boolean(error)} />
+        </FormField>
+        <FormField label="Key pair type">
+          <RadioGroup
+            value={type}
+            onChange={({ detail }) => setType(detail.value as KeyPair["type"])}
+            items={[
+              { value: "rsa", label: "RSA", description: "RSA encrypted private and public key pair" },
+              { value: "ed25519", label: "ED25519", description: "ED25519 encrypted private and public key pair" },
+            ]}
+          />
+        </FormField>
+        <FormField label="Private key file format">
+          <RadioGroup
+            value={format}
+            onChange={({ detail }) => setFormat(detail.value as KeyPair["format"])}
+            items={[
+              { value: "pem", label: ".pem", description: "For use with OpenSSH" },
+              { value: "ppk", label: ".ppk", description: "For use with PuTTY" },
+            ]}
+          />
+        </FormField>
+        <Alert type="warning">
           When prompted, store the private key in a secure and accessible location on your computer. You will need it later to connect to your instance. In this lab no file is downloaded.
         </Alert>
-      </div>
+      </SpaceBetween>
     </Modal>
   );
 }
 
 function LaunchSuccessView({ id, go }: { id: string; go: (view: View) => void }) {
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), instancesCrumb(go), { label: "Launch an instance" }]} />
-      <div className="space-y-4">
-        <Alert kind="success" title="Success">
+    <ContentLayout breadcrumbs={<Crumbs items={[ec2Crumb(go), instancesCrumb(go), { label: "Launch an instance" }]} />}>
+      <SpaceBetween size="l">
+        <Alert type="success" header="Success">
           Successfully initiated launch of instance (
-          <button type="button" className="font-semibold underline" onClick={() => go({ name: "instance", id, tab: "details" })}>
+          <Button variant="inline-link" onClick={() => go({ name: "instance", id, tab: "details" })}>
             {id}
-          </button>
+          </Button>
           )
         </Alert>
-        <Card title="Launch log">
-          <ul className="divide-y divide-[#eef2f7] border-t border-[#eef2f7] text-[13px]">
-            {["Initializing requests", "Creating security groups", "Creating security group rules", "Launch initiation"].map((step) => (
-              <li key={step} className="flex items-center justify-between px-5 py-2.5">
-                {step}
-                <StatusIndicator tone="ok">Succeeded</StatusIndicator>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <div className="flex justify-end">
+        <Container header={<Header variant="h2">Launch log</Header>}>
+          <Details
+            columns={1}
+            items={["Initializing requests", "Creating security groups", "Creating security group rules", "Launch initiation"].map((step) => ({
+              label: step,
+              value: <Status tone="ok">Succeeded</Status>,
+            }))}
+          />
+        </Container>
+        <Box float="right">
           <Button variant="primary" onClick={() => go({ name: "instances" })}>
             View all instances
           </Button>
-        </div>
-      </div>
-    </div>
+        </Box>
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
@@ -1262,25 +1394,28 @@ function LaunchSuccessView({ id, go }: { id: string; go: (view: View) => void })
 /* Instance details                                                       */
 /* ---------------------------------------------------------------------- */
 
-function rulesTable(rules: SecurityGroup["inbound"], label: string, sourceHeader: string) {
+function rulesTable(rules: SecurityGroup["inbound"], label: string, sourceHeader: string, actions?: ReactNode) {
   return (
-    <DataTable
-      label={label}
-      title={label}
-      rows={rules}
-      rowKey={(rule) => rule.id}
-      minWidth={760}
-      emptyTitle="No security group rules found"
-      columns={[
-        { header: "Name", cell: () => "–" },
-        { header: "Security group rule ID", cell: (rule) => <span className="font-mono text-[12.5px]">{rule.id}</span> },
-        { header: "IP version", cell: (rule) => (rule.source.startsWith("sg-") ? "–" : rule.source.includes(":") ? "IPv6" : "IPv4") },
-        { header: "Type", cell: (rule) => RULE_TYPES[rule.type].label },
-        { header: "Protocol", cell: (rule) => RULE_TYPES[rule.type].protocol },
-        { header: "Port range", cell: (rule) => rule.portRange },
-        { header: sourceHeader, cell: (rule) => <span className="font-mono text-[12.5px]">{rule.source}</span> },
-        { header: "Description", cell: (rule) => rule.description || "–" },
+    <Table
+      variant="container"
+      items={rules}
+      ariaLabels={{ tableLabel: label }}
+      header={
+        <Header variant="h2" counter={`(${rules.length})`} actions={actions}>
+          {label}
+        </Header>
+      }
+      columnDefinitions={[
+        { id: "name", header: "Name", cell: () => "–" },
+        { id: "id", header: "Security group rule ID", isRowHeader: true, cell: (rule) => mono(rule.id) },
+        { id: "version", header: "IP version", cell: (rule) => (rule.source.startsWith("sg-") ? "–" : rule.source.includes(":") ? "IPv6" : "IPv4") },
+        { id: "type", header: "Type", cell: (rule) => RULE_TYPES[rule.type].label },
+        { id: "protocol", header: "Protocol", cell: (rule) => RULE_TYPES[rule.type].protocol },
+        { id: "port", header: "Port range", cell: (rule) => rule.portRange },
+        { id: "source", header: sourceHeader, cell: (rule) => mono(rule.source) },
+        { id: "description", header: "Description", cell: (rule) => rule.description || "–" },
       ]}
+      empty={<EmptyState title="No security group rules found" />}
     />
   );
 }
@@ -1313,73 +1448,83 @@ function InstanceDetailView({
   const alarms = instanceAlarms(sim, instance.id);
   const label = STATE_LABELS[instance.state];
   const ip = hasPublicIp(instance) ? instance.publicIp : "–";
+  const running = instance.state === "running";
 
   let body: ReactNode;
   switch (tab) {
     case "details":
       body = (
-        <DetailsCard
-          title="Instance details"
-          items={[
-            { label: "Platform", value: ami?.platform ?? "Linux/UNIX" },
-            { label: "AMI ID", value: <span className="font-mono text-[12.5px]">{instance.amiId}</span> },
-            { label: "AMI name", value: ami?.name ?? "–" },
-            { label: "Launch time", value: formatTime(instance.launchedAt) },
-            { label: "Key pair assigned at launch", value: instance.keyName ?? "–" },
-            { label: "Monitoring", value: "disabled (basic monitoring, 5-minute datapoints)" },
-            { label: "Instance type", value: instance.type },
-            { label: "Simulated On-Demand price", value: `${formatHourly(findType(instance.type)?.price ?? 0)} (${money(monthlyCost(instance.type))}/month)` },
-            { label: "Owner", value: ACCOUNT_ID },
-          ]}
-        />
+        <Container header={<Header variant="h2">Instance details</Header>}>
+          <Details
+            items={[
+              { label: "Platform", value: ami?.platform ?? "Linux/UNIX" },
+              { label: "AMI ID", value: mono(instance.amiId) },
+              { label: "AMI name", value: ami?.name ?? "–" },
+              { label: "Launch time", value: formatTime(instance.launchedAt) },
+              { label: "Key pair assigned at launch", value: instance.keyName ?? "–" },
+              { label: "Monitoring", value: "disabled (basic monitoring, 5-minute datapoints)" },
+              { label: "Instance type", value: instance.type },
+              {
+                label: "Simulated On-Demand price",
+                value: `${formatHourly(findType(instance.type)?.price ?? 0)} (${money(monthlyCost(instance.type))}/month)`,
+              },
+              { label: "Owner", value: ACCOUNT_ID },
+            ]}
+          />
+        </Container>
       );
       break;
     case "status":
       body = (
-        <div className="space-y-4">
-          <DetailsCard
-            title="Status checks"
-            items={[
-              { label: "System status checks", value: instance.state === "running" ? "System reachability check passed" : "–" },
-              { label: "Instance status checks", value: instance.state === "running" ? "Instance reachability check passed" : "–" },
-              { label: "Attached EBS status checks", value: instance.state === "running" ? "Attached EBS reachability check passed" : "–" },
-            ]}
-          />
-          <DataTable
-            label="Alarms"
-            title="Alarms"
-            rows={alarms}
-            rowKey={(alarm) => alarm.name}
-            minWidth={760}
-            actions={
-              <Button onClick={() => go({ name: "alarms", id: instance.id })} disabled={instance.state === "terminated"}>
-                Manage CloudWatch alarms
-              </Button>
+        <SpaceBetween size="l">
+          <Container header={<Header variant="h2">Status checks</Header>}>
+            <Details
+              items={[
+                { label: "System status checks", value: running ? "System reachability check passed" : "–" },
+                { label: "Instance status checks", value: running ? "Instance reachability check passed" : "–" },
+                { label: "Attached EBS status checks", value: running ? "Attached EBS reachability check passed" : "–" },
+              ]}
+            />
+          </Container>
+          <Table
+            variant="container"
+            items={alarms}
+            trackBy="name"
+            ariaLabels={{ tableLabel: "Alarms" }}
+            header={
+              <Header
+                variant="h2"
+                counter={`(${alarms.length})`}
+                actions={
+                  <Button onClick={() => go({ name: "alarms", id: instance.id })} disabled={instance.state === "terminated"}>
+                    Manage CloudWatch alarms
+                  </Button>
+                }
+              >
+                Alarms
+              </Header>
             }
-            emptyTitle="No alarms"
-            emptyBody="There are no CloudWatch alarms for this instance."
-            columns={[
-              { header: "Name", cell: (alarm) => <span className="font-mono text-[12.5px]">{alarm.name}</span> },
+            columnDefinitions={[
+              { id: "name", header: "Name", isRowHeader: true, cell: (alarm) => mono(alarm.name) },
               {
+                id: "state",
                 header: "State",
                 cell: (alarm) => {
                   const value = alarmState(sim, alarm);
-                  return <StatusIndicator tone={value === "OK" ? "ok" : value === "In alarm" ? "error" : "stopped"}>{value}</StatusIndicator>;
+                  return <Status tone={value === "OK" ? "ok" : value === "In alarm" ? "error" : "stopped"}>{value}</Status>;
                 },
               },
-              { header: "Conditions", cell: describeAlarm },
-              { header: "Notification", cell: (alarm) => alarm.topic ?? "–" },
+              { id: "conditions", header: "Conditions", cell: describeAlarm },
+              { id: "topic", header: "Notification", cell: (alarm) => alarm.topic ?? "–" },
               {
+                id: "delete",
                 header: "Delete",
-                cell: (alarm) => (
-                  <button type="button" aria-label={`Delete alarm ${alarm.name}`} onClick={() => onDeleteAlarm(alarm.name)} className="text-[#b52b3a]">
-                    <TrashIcon />
-                  </button>
-                ),
+                cell: (alarm) => <Button variant="icon" iconName="remove" ariaLabel={`Delete alarm ${alarm.name}`} onClick={() => onDeleteAlarm(alarm.name)} />,
               },
             ]}
+            empty={<EmptyState title="No alarms" body="There are no CloudWatch alarms for this instance." />}
           />
-        </div>
+        </SpaceBetween>
       );
       break;
     case "monitoring":
@@ -1395,141 +1540,161 @@ function InstanceDetailView({
       break;
     case "security":
       body = (
-        <div className="space-y-4">
-          <Card title="Security details">
-            <dl className="grid gap-4 border-t border-[#eef2f7] px-5 py-4 sm:grid-cols-3">
-              <KeyValue label="IAM Role">–</KeyValue>
-              <KeyValue label="Owner ID">{ACCOUNT_ID}</KeyValue>
-              <KeyValue label="Launch time">{formatTime(instance.launchedAt)}</KeyValue>
-              <KeyValue label="Security groups">
-                {groups.map((group) => (
-                  <span key={group.id} className="block">
-                    <RowLink onClick={() => go({ name: "security-group", id: group.id, tab: "inbound" })}>
-                      {`${group.id} (${group.name})`}
-                    </RowLink>
-                  </span>
-                ))}
-              </KeyValue>
-            </dl>
-          </Card>
+        <SpaceBetween size="l">
+          <Container header={<Header variant="h2">Security details</Header>}>
+            <Details
+              items={[
+                { label: "IAM Role", value: "–" },
+                { label: "Owner ID", value: ACCOUNT_ID },
+                { label: "Launch time", value: formatTime(instance.launchedAt) },
+                {
+                  label: "Security groups",
+                  value: (
+                    <SpaceBetween size="xxs">
+                      {groups.map((group) => (
+                        <Button key={group.id} variant="inline-link" onClick={() => go({ name: "security-group", id: group.id, tab: "inbound" })}>
+                          {`${group.id} (${group.name})`}
+                        </Button>
+                      ))}
+                    </SpaceBetween>
+                  ),
+                },
+              ]}
+            />
+          </Container>
           {rulesTable(groups.flatMap((group) => group.inbound), "Inbound rules", "Source")}
           {rulesTable(groups.flatMap((group) => group.outbound), "Outbound rules", "Destination")}
-        </div>
+        </SpaceBetween>
       );
       break;
     case "networking":
       body = (
-        <DetailsCard
-          title="Networking details"
-          items={[
-            { label: "Public IPv4 address", value: ip },
-            { label: "Private IPv4 addresses", value: instance.privateIp },
-            { label: "Public IPv4 DNS", value: hasPublicIp(instance) ? publicDns(instance.publicIp) : "–" },
-            { label: "VPC ID", value: VPC_ID },
-            { label: "Subnet ID", value: SUBNET_ID },
-            { label: "Availability Zone", value: AVAILABILITY_ZONE },
-          ]}
-        />
+        <Container header={<Header variant="h2">Networking details</Header>}>
+          <Details
+            items={[
+              { label: "Public IPv4 address", value: ip },
+              { label: "Private IPv4 addresses", value: instance.privateIp },
+              { label: "Public IPv4 DNS", value: hasPublicIp(instance) ? publicDns(instance.publicIp) : "–" },
+              { label: "VPC ID", value: VPC_ID },
+              { label: "Subnet ID", value: SUBNET_ID },
+              { label: "Availability Zone", value: AVAILABILITY_ZONE },
+            ]}
+          />
+        </Container>
       );
       break;
     case "storage":
       body = (
-        <div className="space-y-4">
-          <DetailsCard
-            title="Root device details"
-            items={[
-              { label: "Root device name", value: "/dev/xvda" },
-              { label: "Root device type", value: "EBS" },
-              { label: "EBS optimization", value: "enabled" },
+        <SpaceBetween size="l">
+          <Container header={<Header variant="h2">Root device details</Header>}>
+            <Details
+              items={[
+                { label: "Root device name", value: "/dev/xvda" },
+                { label: "Root device type", value: "EBS" },
+                { label: "EBS optimization", value: "enabled" },
+              ]}
+            />
+          </Container>
+          <Table
+            variant="container"
+            items={[instance]}
+            trackBy="id"
+            ariaLabels={{ tableLabel: "Block devices" }}
+            header={<Header variant="h2">Block devices</Header>}
+            columnDefinitions={[
+              { id: "volume", header: "Volume ID", isRowHeader: true, cell: (item) => mono(`vol-0${item.id.slice(3, 18)}`) },
+              { id: "device", header: "Device name", cell: () => "/dev/xvda" },
+              { id: "size", header: "Volume size (GiB)", cell: () => 8 },
+              { id: "type", header: "Volume type", cell: () => "gp3" },
+              { id: "attachment", header: "Attachment status", cell: (item) => (item.state === "terminated" ? "Detached" : "Attached") },
+              { id: "encrypted", header: "Encrypted", cell: () => "No" },
+              { id: "delete", header: "Delete on termination", cell: () => "Yes" },
             ]}
           />
-          <DataTable
-            label="Block devices"
-            title="Block devices"
-            rows={[instance]}
-            rowKey={(item) => item.id}
-            minWidth={700}
-            columns={[
-              { header: "Volume ID", cell: (item) => <span className="font-mono text-[12.5px]">vol-0{item.id.slice(3, 18)}</span> },
-              { header: "Device name", cell: () => "/dev/xvda" },
-              { header: "Volume size (GiB)", cell: () => 8 },
-              { header: "Volume type", cell: () => "gp3" },
-              { header: "Attachment status", cell: (item) => (item.state === "terminated" ? "Detached" : "Attached") },
-              { header: "Encrypted", cell: () => "No" },
-              { header: "Delete on termination", cell: () => "Yes" },
-            ]}
-          />
-        </div>
+        </SpaceBetween>
       );
       break;
-    case "tags":
+    case "tags": {
+      const tags = instance.name ? [{ key: "Name", value: instance.name }] : [];
       body = (
-        <DataTable
-          label="Tags"
-          title="Tags"
-          rows={instance.name ? [{ key: "Name", value: instance.name }] : []}
-          rowKey={(tag) => tag.key}
-          emptyTitle="No tags"
-          columns={[
-            { header: "Key", cell: (tag) => tag.key },
-            { header: "Value", cell: (tag) => tag.value },
+        <Table
+          variant="container"
+          items={tags}
+          trackBy="key"
+          ariaLabels={{ tableLabel: "Tags" }}
+          header={<Header variant="h2" counter={`(${tags.length})`}>Tags</Header>}
+          columnDefinitions={[
+            { id: "key", header: "Key", isRowHeader: true, cell: (item) => item.key },
+            { id: "value", header: "Value", cell: (item) => item.value },
           ]}
+          empty={<EmptyState title="No tags" />}
         />
       );
       break;
+    }
   }
 
+  const tabs: Array<{ id: InstanceTab; label: string }> = [
+    { id: "details", label: "Details" },
+    { id: "status", label: "Status and alarms" },
+    { id: "monitoring", label: "Monitoring" },
+    { id: "security", label: "Security" },
+    { id: "networking", label: "Networking" },
+    { id: "storage", label: "Storage" },
+    { id: "tags", label: "Tags" },
+  ];
+
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), instancesCrumb(go), { label: instance.id }]} />
-      <PageHeading
-        title={`Instance summary for ${instance.id}${instance.name ? ` (${instance.name})` : ""}`}
-        info
-        description="Updated less than a minute ago"
-        actions={
-          <>
-            <RefreshButton onClick={onRefresh} />
-            <InstanceMenus {...menus} detail />
-          </>
-        }
-      />
-      <DetailsCard
-        title="Instance summary"
-        items={[
-          { label: "Instance ID", value: <span className="font-mono text-[12.5px]">{instance.id}</span> },
-          { label: "Public IPv4 address", value: ip },
-          { label: "Private IPv4 addresses", value: instance.privateIp },
-          { label: "Instance state", value: <StatusIndicator tone={label.tone}>{label.label}</StatusIndicator> },
-          { label: "Public IPv4 DNS", value: hasPublicIp(instance) ? publicDns(instance.publicIp) : "–" },
-          { label: "Instance type", value: instance.type },
-          { label: "VPC ID", value: VPC_ID },
-          { label: "Subnet ID", value: SUBNET_ID },
-          { label: "Security groups", value: groups.map((group) => group.name).join(", ") },
-        ]}
-      />
-      <Tabs
-        label="Instance details"
-        active={tab}
-        onChange={onTab}
-        tabs={[
-          { id: "details", label: "Details" },
-          { id: "status", label: "Status and alarms" },
-          { id: "monitoring", label: "Monitoring" },
-          { id: "security", label: "Security" },
-          { id: "networking", label: "Networking" },
-          { id: "storage", label: "Storage" },
-          { id: "tags", label: "Tags" },
-        ]}
-      />
-      {body}
-    </div>
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[ec2Crumb(go), instancesCrumb(go), { label: instance.id }]} />}
+      header={
+        <Header
+          variant="h1"
+          info={info}
+          description="Updated less than a minute ago"
+          actions={
+            <SpaceBetween direction="horizontal" size="xs">
+              <RefreshButton onClick={onRefresh} />
+              <InstanceMenus {...menus} detail />
+            </SpaceBetween>
+          }
+        >
+          {`Instance summary for ${instance.id}${instance.name ? ` (${instance.name})` : ""}`}
+        </Header>
+      }
+    >
+      <SpaceBetween size="l">
+        <Container header={<Header variant="h2">Instance summary</Header>}>
+          <Details
+            items={[
+              { label: "Instance ID", value: mono(instance.id) },
+              { label: "Public IPv4 address", value: ip },
+              { label: "Private IPv4 addresses", value: instance.privateIp },
+              { label: "Instance state", value: <Status tone={label.tone}>{label.label}</Status> },
+              { label: "Public IPv4 DNS", value: hasPublicIp(instance) ? publicDns(instance.publicIp) : "–" },
+              { label: "Instance type", value: instance.type },
+              { label: "VPC ID", value: VPC_ID },
+              { label: "Subnet ID", value: SUBNET_ID },
+              { label: "Security groups", value: groups.map((group) => group.name).join(", ") },
+            ]}
+          />
+        </Container>
+        <Tabs
+          ariaLabel="Instance details"
+          activeTabId={tab}
+          onChange={({ detail }) => onTab(detail.activeTabId as InstanceTab)}
+          tabs={tabs.map((item) => ({ ...item, content: item.id === tab ? body : null }))}
+        />
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
-function rangeLabels(covered: number): string[] {
+function rangeLabels(covered: number, count: number): string[] {
   const ago = (minutes: number) =>
     minutes === 0 ? "Now" : minutes >= 2880 ? `${Math.round(minutes / 1440)}d ago` : minutes >= 120 ? `${Math.round(minutes / 60)}h ago` : `${minutes}m ago`;
-  return [covered, (covered * 3) / 4, covered / 2, covered / 4, 0].map((value) => ago(Math.round(value)));
+  // One label per datapoint, oldest first.
+  return Array.from({ length: count }, (_, index) => ago(Math.round(covered - (covered * index) / Math.max(count - 1, 1))));
 }
 
 function MetricsPanel({
@@ -1547,61 +1712,60 @@ function MetricsPanel({
   const series = cpuSeries(instance.dataMinutes, range);
   const periodLabel = series.period >= 60 ? `${series.period / 60} hour` : `${series.period} minutes`;
   return (
-    <div className="space-y-4">
-      <Card
-        title="Monitoring"
-        description="Basic monitoring. Datapoints are simulated for this lab: this instance serves a small website."
-        actions={
-          <Button onClick={() => onFastForward(range)} disabled={instance.dataMinutes === 0}>
-            Fast-forward one week (simulated)
-          </Button>
+    <SpaceBetween size="l">
+      <Container
+        header={
+          <Header
+            variant="h2"
+            description="Basic monitoring. Datapoints are simulated for this lab: this instance serves a small website."
+            actions={
+              <Button onClick={() => onFastForward(range)} disabled={instance.dataMinutes === 0}>
+                Fast-forward one week (simulated)
+              </Button>
+            }
+          >
+            Monitoring
+          </Header>
         }
       >
-        <div className="flex flex-wrap items-center gap-2 border-t border-[#eef2f7] px-5 py-3">
-          <span className="text-[12.5px] font-semibold text-[#536780]">Time range</span>
-          <div role="group" aria-label="Time range" className="inline-flex flex-wrap rounded-full border border-[#bfd0e7] bg-white p-0.5">
-            {(Object.keys(METRIC_RANGES) as MetricRange[]).map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={range === item}
-                onClick={() => {
-                  setRange(item);
-                  onViewRange(item);
-                }}
-                className={`h-7 rounded-full px-3 text-[12.5px] font-semibold ${range === item ? "bg-[#2453d4] text-white" : "text-[#4b607a] hover:text-[#142d4e]"}`}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        </div>
-      </Card>
-      {instance.dataMinutes === 0 ? (
-        <Alert kind="info">No datapoints yet. Metrics appear once the instance is running.</Alert>
-      ) : (
-        <MetricChart
-          title="CPU utilization (%)"
-          points={series.points}
-          labels={rangeLabels(series.covered)}
-          max={100}
-          threshold={threshold}
-          summary={
-            series.average === null ? undefined : (
-              <span>
-                Average {series.average}% · Maximum {series.maximum}% · Period: {periodLabel} · Showing{" "}
-                {series.covered >= 1440 ? `${Math.round(series.covered / 1440)} day(s)` : `${Math.round(series.covered / 60)} hour(s)`} of data
-              </span>
-            )
-          }
-        />
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
+        <SpaceBetween size="l">
+          <SegmentedControl
+            label="Time range"
+            selectedId={range}
+            onChange={({ detail }) => {
+              const item = detail.selectedId as MetricRange;
+              setRange(item);
+              onViewRange(item);
+            }}
+            options={(Object.keys(METRIC_RANGES) as MetricRange[]).map((item) => ({ id: item, text: item }))}
+          />
+          {instance.dataMinutes === 0 ? (
+            <Alert type="info">No datapoints yet. Metrics appear once the instance is running.</Alert>
+          ) : (
+            <MetricGraph
+              title="CPU utilization (%)"
+              points={series.points}
+              labels={rangeLabels(series.covered, series.points.length)}
+              max={100}
+              threshold={threshold}
+              summary={
+                series.average === null ? undefined : (
+                  <span>
+                    Average {series.average}% · Maximum {series.maximum}% · Period: {periodLabel} · Showing{" "}
+                    {series.covered >= 1440 ? `${Math.round(series.covered / 1440)} day(s)` : `${Math.round(series.covered / 60)} hour(s)`} of data
+                  </span>
+                )
+              }
+            />
+          )}
+        </SpaceBetween>
+      </Container>
+      <ColumnLayout columns={2}>
         {["Network in (bytes)", "Status check failed (any) (count)"].map((title) => (
-          <Card key={title} title={title} description="Not part of this lab." />
+          <Container key={title} header={<Header variant="h3" description={NOT_IN_LAB + "."}>{title}</Header>} />
         ))}
-      </div>
-    </div>
+      </ColumnLayout>
+    </SpaceBetween>
   );
 }
 
@@ -1616,77 +1780,93 @@ function ChangeTypeView({ instance, go, onApply }: { instance: Instance; go: (vi
   const current = monthlyCost(instance.type);
   const next = monthlyCost(type);
   const back = () => go({ name: "instance", id: instance.id, tab: "details" });
+  const prices = [
+    { id: "current", label: `Current: ${instance.type}`, hour: formatHourly(findType(instance.type)?.price ?? 0), month: money(current) },
+    { id: "new", label: `New: ${type}`, hour: formatHourly(findType(type)?.price ?? 0), month: money(next) },
+    {
+      id: "difference",
+      label: "Monthly difference",
+      hour: "",
+      month: next <= current ? `Saves ${money(current - next)}` : `Costs ${money(next - current)} more`,
+    },
+  ];
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), instancesCrumb(go), { label: instance.id, onClick: back }, { label: "Change instance type" }]} />
-      <PageHeading
-        title="Change instance type"
-        info
-        description="Choose an instance type that meets your needs. The instance must be stopped before you can change its type."
-      />
-      {!stopped && (
-        <div className="mb-4">
-          <Alert kind="error" title="You can't change the instance type right now">
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[ec2Crumb(go), instancesCrumb(go), { label: instance.id, onClick: back }, { label: "Change instance type" }]} />}
+      header={
+        <Header
+          variant="h1"
+          info={info}
+          description="Choose an instance type that meets your needs. The instance must be stopped before you can change its type."
+        >
+          Change instance type
+        </Header>
+      }
+    >
+      <SpaceBetween size="l">
+        {!stopped && (
+          <Alert type="error" header="You can't change the instance type right now">
             {RESIZE_STOPPED_ERROR} The instance is currently {STATE_LABELS[instance.state].label.toLowerCase()}.
           </Alert>
-        </div>
-      )}
-      <Card title="Instance type">
-        <div className="space-y-4 border-t border-[#eef2f7] px-5 py-4">
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <KeyValue label="Instance ID">{instance.id}</KeyValue>
-            <KeyValue label="Current instance type">{instance.type}</KeyValue>
-          </dl>
-          <Field id="new-instance-type" label="New instance type">
-            <Select
-              id="new-instance-type"
-              value={type}
-              disabled={!stopped}
-              onChange={setType}
-              options={INSTANCE_TYPES.map((item) => ({ value: item.name, label: typeLabel(item.name) }))}
-            />
-          </Field>
-          <Checkbox label="EBS-optimized" description="t3 instances are EBS-optimized by default." checked disabled onChange={() => undefined} />
-          <div className="overflow-x-auto">
-            <table aria-label="Simulated price comparison" className="w-full min-w-[480px] text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-[#d7e2f2] text-[12.5px] font-semibold text-[#334a68]">
-                  <th scope="col" className="py-2 pr-3">Simulated On-Demand price</th>
-                  <th scope="col" className="px-3 py-2">Per hour</th>
-                  <th scope="col" className="px-3 py-2">Per month (730 hours)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b border-[#eef2f7]">
-                  <td className="py-2 pr-3">Current: {instance.type}</td>
-                  <td className="px-3 py-2">{formatHourly(findType(instance.type)?.price ?? 0)}</td>
-                  <td className="px-3 py-2">{money(current)}</td>
-                </tr>
-                <tr className="border-b border-[#eef2f7]">
-                  <td className="py-2 pr-3">New: {type}</td>
-                  <td className="px-3 py-2">{formatHourly(findType(type)?.price ?? 0)}</td>
-                  <td className="px-3 py-2">{money(next)}</td>
-                </tr>
-                <tr>
-                  <td className="py-2 pr-3 font-semibold">Monthly difference</td>
-                  <td className="px-3 py-2" />
-                  <td className="px-3 py-2 font-semibold">
-                    {next <= current ? `Saves ${money(current - next)}` : `Costs ${money(next - current)} more`}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          {error && <Alert kind="error">{error}</Alert>}
-          <div className="flex justify-end gap-2">
-            <Button onClick={back}>Cancel</Button>
-            <Button variant="primary" disabled={!stopped} onClick={() => setError(onApply(type))}>
-              Apply
-            </Button>
-          </div>
-        </div>
-      </Card>
-    </div>
+        )}
+        <Form
+          errorText={error}
+          actions={
+            <SpaceBetween direction="horizontal" size="xs">
+              <Button variant="link" onClick={back}>
+                Cancel
+              </Button>
+              <Button variant="primary" disabled={!stopped} onClick={() => setError(onApply(type))}>
+                Apply
+              </Button>
+            </SpaceBetween>
+          }
+        >
+          <Container header={<Header variant="h2">Instance type</Header>}>
+            <SpaceBetween size="l">
+              <Details
+                columns={2}
+                items={[
+                  { label: "Instance ID", value: instance.id },
+                  { label: "Current instance type", value: instance.type },
+                ]}
+              />
+              <FormField label="New instance type">
+                <ValueSelect
+                  value={type}
+                  disabled={!stopped}
+                  onChange={setType}
+                  options={INSTANCE_TYPES.map((item) => ({ value: item.name, label: typeLabel(item.name) }))}
+                />
+              </FormField>
+              <Checkbox checked disabled description="t3 instances are EBS-optimized by default.">
+                EBS-optimized
+              </Checkbox>
+              <Table
+                variant="embedded"
+                items={prices}
+                trackBy="id"
+                ariaLabels={{ tableLabel: "Simulated price comparison" }}
+                columnDefinitions={[
+                  {
+                    id: "label",
+                    header: "Simulated On-Demand price",
+                    isRowHeader: true,
+                    cell: (row) => (row.id === "difference" ? <Box variant="strong">{row.label}</Box> : row.label),
+                  },
+                  { id: "hour", header: "Per hour", cell: (row) => row.hour },
+                  {
+                    id: "month",
+                    header: "Per month (730 hours)",
+                    cell: (row) => (row.id === "difference" ? <Box variant="strong">{row.month}</Box> : row.month),
+                  },
+                ]}
+              />
+            </SpaceBetween>
+          </Container>
+        </Form>
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
@@ -1732,137 +1912,179 @@ function ManageAlarmsView({
   const preview = cpuSeries(instance.dataMinutes, "1d");
   const numeric = Number(threshold);
 
+  function create() {
+    setError(
+      onCreate({
+        instanceId: instance.id,
+        notification,
+        topic: notification && !newTopic && sim.topics.length > 0 ? topic : null,
+        newTopicName: topicName,
+        email,
+        metric,
+        statistic,
+        operator,
+        threshold,
+        periods,
+        periodMinutes: Number(period),
+        name,
+      }),
+    );
+  }
+
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), instancesCrumb(go), { label: instance.id, onClick: back }, { label: "Manage CloudWatch alarms" }]} />
-      <PageHeading title="Manage CloudWatch alarms" info description={`Manage alarms for ${instance.id}${instance.name ? ` (${instance.name})` : ""}.`} />
-      <div className="space-y-4">
-        <Section title="Add or edit alarm">
-          <RadioCards
-            legend="Alarm creation"
-            name="alarm-mode"
-            value="create"
-            onChange={() => undefined}
-            options={[
-              { value: "create", label: "Create an alarm" },
-              { value: "edit", label: "Edit an alarm", disabled: true },
-            ]}
-          />
-        </Section>
-        <Section
-          title="Alarm notification"
-          description="Select an existing Amazon SNS topic, or create a new one, to send a notification when the alarm changes state."
-        >
-          <Toggle label="Alarm notification" checked={notification} onChange={setNotification} />
-          {notification && (
-            <div className="space-y-3">
-              {sim.topics.length > 0 && !newTopic ? (
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="min-w-0 flex-1">
-                    <Field id="alarm-topic" label="SNS topic">
-                      <Select id="alarm-topic" value={topic} onChange={setTopic} options={sim.topics.map((item) => ({ value: item.name, label: `${item.name} (${item.email})` }))} />
-                    </Field>
-                  </div>
-                  <Button variant="link" onClick={() => setNewTopic(true)}>
-                    Create topic
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  <Field id="alarm-topic-name" label="Topic name" description="Up to 256 alphanumeric characters, hyphens (-) and underscores (_).">
-                    <TextInput id="alarm-topic-name" value={topicName} onChange={(event) => setTopicName(event.target.value)} />
-                  </Field>
-                  <Field id="alarm-email" label="Notification recipients" description="Email address that receives the notification. In this lab no email is sent.">
-                    <TextInput id="alarm-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" />
-                  </Field>
-                  {sim.topics.length > 0 && (
-                    <Button variant="link" onClick={() => setNewTopic(false)}>
-                      Select an existing topic
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </Section>
-        <Section title="Alarm action" description="Stop, terminate, reboot or recover the instance when the alarm goes off.">
-          <Checkbox label="Alarm action" description="Not part of this lab. The alarm only sends a notification." checked={false} disabled onChange={() => undefined} />
-        </Section>
-        <Section title="Alarm thresholds" description="Select the metric and the conditions that put the alarm in the ALARM state.">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="alarm-statistic" label="Group samples by">
-              <Select
-                id="alarm-statistic"
-                value={statistic}
-                onChange={(value) => setStatistic(value as AlarmStatistic)}
-                options={["Average", "Minimum", "Maximum", "Sum"].map((value) => ({ value, label: value }))}
+    <ContentLayout
+      breadcrumbs={
+        <Crumbs items={[ec2Crumb(go), instancesCrumb(go), { label: instance.id, onClick: back }, { label: "Manage CloudWatch alarms" }]} />
+      }
+      header={
+        <Header variant="h1" info={info} description={`Manage alarms for ${instance.id}${instance.name ? ` (${instance.name})` : ""}.`}>
+          Manage CloudWatch alarms
+        </Header>
+      }
+    >
+      <Form
+        errorText={error}
+        actions={
+          <SpaceBetween direction="horizontal" size="xs">
+            <Button variant="link" onClick={back}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={create}>
+              Create
+            </Button>
+          </SpaceBetween>
+        }
+      >
+        <SpaceBetween size="l">
+          <Container header={<Header variant="h2">Add or edit alarm</Header>}>
+            <FormField label="Alarm creation">
+              <RadioGroup
+                value="create"
+                items={[
+                  { value: "create", label: "Create an alarm" },
+                  { value: "edit", label: "Edit an alarm", disabled: true },
+                ]}
               />
-            </Field>
-            <Field id="alarm-metric" label="Type of data to sample">
-              <Select
-                id="alarm-metric"
-                value={metric}
-                onChange={(value) => setMetric(value as AlarmMetric)}
-                options={(Object.keys(ALARM_METRICS) as AlarmMetric[]).map((value) => ({ value, label: ALARM_METRICS[value].label }))}
-              />
-            </Field>
-            <Field id="alarm-operator" label="Alarm when">
-              <Select
-                id="alarm-operator"
-                value={operator}
-                onChange={(value) => setOperator(value as AlarmOperator)}
-                options={[">=", ">", "<=", "<"].map((value) => ({ value, label: value }))}
-              />
-            </Field>
-            <Field id="alarm-threshold" label={ALARM_METRICS[metric].unit}>
-              <TextInput id="alarm-threshold" inputMode="decimal" value={threshold} onChange={(event) => setThreshold(event.target.value)} placeholder="80" />
-            </Field>
-            <Field id="alarm-periods" label="Consecutive period">
-              <TextInput id="alarm-periods" inputMode="numeric" value={periods} onChange={(event) => setPeriods(event.target.value)} />
-            </Field>
-            <Field id="alarm-period" label="Period">
-              <Select id="alarm-period" value={period} onChange={setPeriod} options={PERIODS} />
-            </Field>
-          </div>
-          <Field id="alarm-name" label="Alarm name">
-            <TextInput id="alarm-name" value={name} onChange={(event) => setCustomName(event.target.value)} />
-          </Field>
-        </Section>
-        <MetricChart
-          title="Sample metric data: CPU utilization (%)"
-          points={preview.points}
-          threshold={threshold.trim() && Number.isFinite(numeric) ? numeric : undefined}
-          summary="The dashed line is your threshold. Simulated data for the last day."
-        />
-        {error && <Alert kind="error">{error}</Alert>}
-        <div className="flex justify-end gap-2">
-          <Button onClick={back}>Cancel</Button>
-          <Button
-            variant="primary"
-            onClick={() =>
-              setError(
-                onCreate({
-                  instanceId: instance.id,
-                  notification,
-                  topic: notification && !newTopic && sim.topics.length > 0 ? topic : null,
-                  newTopicName: topicName,
-                  email,
-                  metric,
-                  statistic,
-                  operator,
-                  threshold,
-                  periods,
-                  periodMinutes: Number(period),
-                  name,
-                }),
-              )
+            </FormField>
+          </Container>
+
+          <Container
+            header={
+              <Header
+                variant="h2"
+                description="Select an existing Amazon SNS topic, or create a new one, to send a notification when the alarm changes state."
+              >
+                Alarm notification
+              </Header>
             }
           >
-            Create
-          </Button>
-        </div>
-      </div>
-    </div>
+            <SpaceBetween size="l">
+              <Toggle checked={notification} onChange={({ detail }) => setNotification(detail.checked)}>
+                Alarm notification
+              </Toggle>
+              {notification &&
+                (sim.topics.length > 0 && !newTopic ? (
+                  <FormField
+                    label="SNS topic"
+                    secondaryControl={
+                      <Button variant="link" onClick={() => setNewTopic(true)}>
+                        Create topic
+                      </Button>
+                    }
+                  >
+                    <ValueSelect
+                      value={topic}
+                      onChange={setTopic}
+                      options={sim.topics.map((item) => ({ value: item.name, label: `${item.name} (${item.email})` }))}
+                    />
+                  </FormField>
+                ) : (
+                  <SpaceBetween size="l">
+                    <FormField label="Topic name" description="Up to 256 alphanumeric characters, hyphens (-) and underscores (_).">
+                      <Input value={topicName} onChange={({ detail }) => setTopicName(detail.value)} />
+                    </FormField>
+                    <FormField label="Notification recipients" description="Email address that receives the notification. In this lab no email is sent.">
+                      <Input type="email" value={email} onChange={({ detail }) => setEmail(detail.value)} placeholder="name@example.com" />
+                    </FormField>
+                    {sim.topics.length > 0 && (
+                      <Button variant="link" onClick={() => setNewTopic(false)}>
+                        Select an existing topic
+                      </Button>
+                    )}
+                  </SpaceBetween>
+                ))}
+            </SpaceBetween>
+          </Container>
+
+          <Container
+            header={
+              <Header variant="h2" description="Stop, terminate, reboot or recover the instance when the alarm goes off.">
+                Alarm action
+              </Header>
+            }
+          >
+            <Checkbox checked={false} disabled description="Not part of this lab. The alarm only sends a notification.">
+              Alarm action
+            </Checkbox>
+          </Container>
+
+          <Container
+            header={
+              <Header variant="h2" description="Select the metric and the conditions that put the alarm in the ALARM state.">
+                Alarm thresholds
+              </Header>
+            }
+          >
+            <SpaceBetween size="l">
+              <ColumnLayout columns={2}>
+                <FormField label="Group samples by">
+                  <ValueSelect
+                    value={statistic}
+                    onChange={(value) => setStatistic(value as AlarmStatistic)}
+                    options={["Average", "Minimum", "Maximum", "Sum"].map((value) => ({ value, label: value }))}
+                  />
+                </FormField>
+                <FormField label="Type of data to sample">
+                  <ValueSelect
+                    value={metric}
+                    onChange={(value) => setMetric(value as AlarmMetric)}
+                    options={(Object.keys(ALARM_METRICS) as AlarmMetric[]).map((value) => ({ value, label: ALARM_METRICS[value].label }))}
+                  />
+                </FormField>
+                <FormField label="Alarm when">
+                  <ValueSelect
+                    value={operator}
+                    onChange={(value) => setOperator(value as AlarmOperator)}
+                    options={[">=", ">", "<=", "<"].map((value) => ({ value, label: value }))}
+                  />
+                </FormField>
+                <FormField label={ALARM_METRICS[metric].unit}>
+                  <Input inputMode="decimal" value={threshold} onChange={({ detail }) => setThreshold(detail.value)} placeholder="80" />
+                </FormField>
+                <FormField label="Consecutive period">
+                  <Input inputMode="numeric" value={periods} onChange={({ detail }) => setPeriods(detail.value)} />
+                </FormField>
+                <FormField label="Period">
+                  <ValueSelect value={period} onChange={setPeriod} options={PERIODS} />
+                </FormField>
+              </ColumnLayout>
+              <FormField label="Alarm name">
+                <Input value={name} onChange={({ detail }) => setCustomName(detail.value)} />
+              </FormField>
+            </SpaceBetween>
+          </Container>
+
+          <Container>
+            <MetricGraph
+              title="Sample metric data: CPU utilization (%)"
+              points={preview.points}
+              threshold={threshold.trim() && Number.isFinite(numeric) ? numeric : undefined}
+              summary="The dashed line is your threshold. Simulated data for the last day."
+            />
+          </Container>
+        </SpaceBetween>
+      </Form>
+    </ContentLayout>
   );
 }
 
@@ -1870,44 +2092,62 @@ function ManageAlarmsView({
 /* Security groups                                                        */
 /* ---------------------------------------------------------------------- */
 
+const entries = (count: number) => `${count} Permission entr${count === 1 ? "y" : "ies"}`;
+
 function SecurityGroupsView({ sim, go }: { sim: Ec2State; go: (view: View) => void }) {
+  const [query, setQuery] = useState("");
+  const rows = filterRows(sim.securityGroups, query, (group) => [group.id, group.name, group.description]);
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), { label: "Security Groups" }]} />
-      <DataTable
-        label="Security Groups"
-        title="Security Groups"
-        rows={sim.securityGroups}
-        rowKey={(group) => group.id}
-        filterPlaceholder="Find resources by attribute or tag"
-        minWidth={1000}
-        actions={
-          <>
-            <RefreshButton />
-            <Button disabled title="Not part of this lab">
-              Actions
-            </Button>
-            <Button variant="primary" disabled title="Not part of this lab">
-              Create security group
-            </Button>
-          </>
+    <ContentLayout breadcrumbs={<Crumbs items={[ec2Crumb(go), { label: "Security Groups" }]} />}>
+      <Table
+        variant="full-page"
+        items={rows}
+        trackBy="id"
+        ariaLabels={{ tableLabel: "Security Groups" }}
+        header={
+          <Header
+            variant="awsui-h1-sticky"
+            counter={`(${sim.securityGroups.length})`}
+            info={info}
+            actions={
+              <SpaceBetween direction="horizontal" size="xs">
+                <RefreshButton />
+                <Button disabled disabledReason={NOT_IN_LAB}>
+                  Actions
+                </Button>
+                <Button variant="primary" disabled disabledReason={NOT_IN_LAB}>
+                  Create security group
+                </Button>
+              </SpaceBetween>
+            }
+          >
+            Security Groups
+          </Header>
         }
-        columns={[
-          { header: "Name", cell: () => "–" },
+        filter={<TableFilter query={query} onChange={setQuery} placeholder="Find resources by attribute or tag" count={rows.length} />}
+        pagination={pagination}
+        columnDefinitions={[
+          { id: "name", header: "Name", cell: () => "–" },
           {
+            id: "id",
             header: "Security group ID",
-            cell: (group) => <RowLink onClick={() => go({ name: "security-group", id: group.id, tab: "inbound" })}>{group.id}</RowLink>,
-            text: (group) => group.id,
+            isRowHeader: true,
+            cell: (group) => (
+              <Button variant="inline-link" onClick={() => go({ name: "security-group", id: group.id, tab: "inbound" })}>
+                {group.id}
+              </Button>
+            ),
           },
-          { header: "Security group name", cell: (group) => group.name, text: (group) => group.name },
-          { header: "VPC ID", cell: (group) => group.vpcId },
-          { header: "Description", cell: (group) => group.description, text: (group) => group.description },
-          { header: "Owner", cell: () => ACCOUNT_ID },
-          { header: "Inbound rules count", cell: (group) => `${group.inbound.length} Permission entr${group.inbound.length === 1 ? "y" : "ies"}` },
-          { header: "Outbound rules count", cell: (group) => `${group.outbound.length} Permission entr${group.outbound.length === 1 ? "y" : "ies"}` },
+          { id: "group-name", header: "Security group name", cell: (group) => group.name },
+          { id: "vpc", header: "VPC ID", cell: (group) => group.vpcId },
+          { id: "description", header: "Description", cell: (group) => group.description },
+          { id: "owner", header: "Owner", cell: () => ACCOUNT_ID },
+          { id: "inbound", header: "Inbound rules count", cell: (group) => entries(group.inbound.length) },
+          { id: "outbound", header: "Outbound rules count", cell: (group) => entries(group.outbound.length) },
         ]}
+        empty={<EmptyState title="No matches" body={`No security groups match "${query}".`} />}
       />
-    </div>
+    </ContentLayout>
   );
 }
 
@@ -1922,57 +2162,71 @@ function SecurityGroupView({
   go: (view: View) => void;
   onTab: (tab: GroupTab) => void;
 }) {
+  const tabs: Array<{ id: GroupTab; label: string; content: ReactNode }> = [
+    {
+      id: "inbound",
+      label: "Inbound rules",
+      content: rulesTable(
+        group.inbound,
+        "Inbound rules",
+        "Source",
+        <Button onClick={() => go({ name: "edit-inbound", id: group.id })}>Edit inbound rules</Button>,
+      ),
+    },
+    {
+      id: "outbound",
+      label: "Outbound rules",
+      content: rulesTable(
+        group.outbound,
+        "Outbound rules",
+        "Destination",
+        <Button disabled disabledReason={NOT_IN_LAB}>
+          Edit outbound rules
+        </Button>,
+      ),
+    },
+    {
+      id: "tags",
+      label: "Tags",
+      content: (
+        <Container header={<Header variant="h2">Tags</Header>}>
+          <Box textAlign="center" color="text-body-secondary">
+            No tags found.
+          </Box>
+        </Container>
+      ),
+    },
+  ];
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), { label: "Security Groups", onClick: () => go({ name: "security-groups" }) }, { label: group.id }]} />
-      <PageHeading title={`${group.id} - ${group.name}`} />
-      <DetailsCard
-        title="Details"
-        columns={4}
-        items={[
-          { label: "Security group name", value: group.name },
-          { label: "Security group ID", value: <span className="font-mono text-[12.5px]">{group.id}</span> },
-          { label: "Description", value: group.description },
-          { label: "VPC ID", value: group.vpcId },
-          { label: "Owner", value: ACCOUNT_ID },
-          { label: "Inbound rules count", value: `${group.inbound.length} Permission entries` },
-          { label: "Outbound rules count", value: `${group.outbound.length} Permission entries` },
-        ]}
-      />
-      <Tabs
-        label="Security group details"
-        active={tab}
-        onChange={onTab}
-        tabs={[
-          { id: "inbound", label: "Inbound rules" },
-          { id: "outbound", label: "Outbound rules" },
-          { id: "tags", label: "Tags" },
-        ]}
-      />
-      {tab === "inbound" && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <Button onClick={() => go({ name: "edit-inbound", id: group.id })}>Edit inbound rules</Button>
-          </div>
-          {rulesTable(group.inbound, "Inbound rules", "Source")}
-        </div>
-      )}
-      {tab === "outbound" && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <Button disabled title="Not part of this lab">
-              Edit outbound rules
-            </Button>
-          </div>
-          {rulesTable(group.outbound, "Outbound rules", "Destination")}
-        </div>
-      )}
-      {tab === "tags" && (
-        <Card title="Tags">
-          <p className="border-t border-[#eef2f7] px-5 py-6 text-center text-[13px] text-[#536780]">No tags found.</p>
-        </Card>
-      )}
-    </div>
+    <ContentLayout
+      breadcrumbs={
+        <Crumbs items={[ec2Crumb(go), { label: "Security Groups", onClick: () => go({ name: "security-groups" }) }, { label: group.id }]} />
+      }
+      header={<Header variant="h1">{`${group.id} - ${group.name}`}</Header>}
+    >
+      <SpaceBetween size="l">
+        <Container header={<Header variant="h2">Details</Header>}>
+          <Details
+            columns={4}
+            items={[
+              { label: "Security group name", value: group.name },
+              { label: "Security group ID", value: mono(group.id) },
+              { label: "Description", value: group.description },
+              { label: "VPC ID", value: group.vpcId },
+              { label: "Owner", value: ACCOUNT_ID },
+              { label: "Inbound rules count", value: `${group.inbound.length} Permission entries` },
+              { label: "Outbound rules count", value: `${group.outbound.length} Permission entries` },
+            ]}
+          />
+        </Container>
+        <Tabs
+          ariaLabel="Security group details"
+          activeTabId={tab}
+          onChange={({ detail }) => onTab(detail.activeTabId as GroupTab)}
+          tabs={tabs.map((item) => ({ ...item, content: item.id === tab ? item.content : null }))}
+        />
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
@@ -1989,6 +2243,13 @@ const sourceFor = (mode: SourceMode, current: string) =>
 const modeFor = (source: string): SourceMode =>
   source === "0.0.0.0/0" ? "anywhere-ipv4" : source === "::/0" ? "anywhere-ipv6" : source === MY_IP_CIDR ? "my-ip" : "custom";
 
+const SOURCE_MODES = [
+  { value: "custom", label: "Custom" },
+  { value: "anywhere-ipv4", label: "Anywhere-IPv4" },
+  { value: "anywhere-ipv6", label: "Anywhere-IPv6" },
+  { value: "my-ip", label: "My IP" },
+];
+
 function EditInboundView({ group, go, onSave }: { group: SecurityGroup; go: (view: View) => void; onSave: (rules: RuleInput[]) => string | null }) {
   const [rows, setRows] = useState<RuleRow[]>(() =>
     group.inbound.map((rule, index) => ({ ...rule, key: index, mode: modeFor(rule.source) })),
@@ -2000,152 +2261,136 @@ function EditInboundView({ group, go, onSave }: { group: SecurityGroup; go: (vie
   const anywhere = rows.some((row) => row.source.trim() === "0.0.0.0/0" || row.source.trim() === "::/0");
 
   return (
-    <div>
-      <Breadcrumbs
-        items={[
-          ec2Crumb(go),
-          { label: "Security Groups", onClick: () => go({ name: "security-groups" }) },
-          { label: `${group.id} - ${group.name}`, onClick: back },
-          { label: "Edit inbound rules" },
-        ]}
-      />
-      <PageHeading title="Edit inbound rules" info description="Inbound rules control the incoming traffic that's allowed to reach the instance." />
-      <Card title="Inbound rules">
-        <div className="overflow-x-auto border-t border-[#eef2f7]">
-          <table aria-label="Inbound rules" className="w-full min-w-[1040px] text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-[#d7e2f2] text-[12.5px] font-semibold text-[#334a68]">
-                <th scope="col" className="px-4 py-2">Security group rule ID</th>
-                <th scope="col" className="px-2 py-2">Type</th>
-                <th scope="col" className="px-2 py-2">Protocol</th>
-                <th scope="col" className="px-2 py-2">Port range</th>
-                <th scope="col" className="px-2 py-2">Source</th>
-                <th scope="col" className="px-2 py-2">Description - optional</th>
-                <th scope="col" className="px-2 py-2">
-                  <span className="sr-only">Delete</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => {
-                const n = index + 1;
-                const fixedPort = RULE_TYPES[row.type].port;
-                return (
-                  <tr key={row.key} className="border-b border-[#eef2f7] align-top last:border-b-0">
-                    <td className="px-4 py-2.5 font-mono text-[12px] text-[#536780]">{row.id ?? "–"}</td>
-                    <td className="px-2 py-2">
-                      <select
-                        aria-label={`Type, rule ${n}`}
-                        value={row.type}
-                        onChange={(event) => {
-                          const type = event.target.value as RuleType;
-                          update(row.key, { type, portRange: RULE_TYPES[type].port ?? "" });
-                        }}
-                        className={`${inputClass} w-36`}
-                      >
-                        {(Object.keys(RULE_TYPES) as RuleType[]).map((type) => (
-                          <option key={type} value={type}>
-                            {RULE_TYPES[type].label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-2 py-2">
-                      <input aria-label={`Protocol, rule ${n}`} value={RULE_TYPES[row.type].protocol} disabled className={`${inputClass} w-20 bg-[#f5f7fb]`} />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        aria-label={`Port range, rule ${n}`}
+    <ContentLayout
+      breadcrumbs={
+        <Crumbs
+          items={[
+            ec2Crumb(go),
+            { label: "Security Groups", onClick: () => go({ name: "security-groups" }) },
+            { label: `${group.id} - ${group.name}`, onClick: back },
+            { label: "Edit inbound rules" },
+          ]}
+        />
+      }
+      header={
+        <Header variant="h1" info={info} description="Inbound rules control the incoming traffic that's allowed to reach the instance.">
+          Edit inbound rules
+        </Header>
+      }
+    >
+      <Form
+        errorText={error}
+        actions={
+          <SpaceBetween direction="horizontal" size="xs">
+            <Button variant="link" onClick={back}>
+              Cancel
+            </Button>
+            <Button disabled disabledReason={NOT_IN_LAB}>
+              Preview changes
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => setError(onSave(rows.map(({ id, type, portRange, source, description }) => ({ id, type, portRange, source, description }))))}
+            >
+              Save rules
+            </Button>
+          </SpaceBetween>
+        }
+      >
+        <SpaceBetween size="l">
+          <Container header={<Header variant="h2">Inbound rules</Header>}>
+            <AttributeEditor
+              items={rows}
+              addButtonText="Add rule"
+              removeButtonText="Delete"
+              removeButtonAriaLabel={(row) => `Delete rule ${rows.indexOf(row) + 1}`}
+              empty="This security group has no inbound rules."
+              onAddButtonClick={() => {
+                setRows((current) => [...current, { key: nextKey, type: "custom-tcp", portRange: "0", source: "", description: "", mode: "custom" }]);
+                setNextKey((value) => value + 1);
+              }}
+              onRemoveButtonClick={({ detail }) => setRows((current) => current.filter((_, index) => index !== detail.itemIndex))}
+              gridLayout={[{ rows: [[2, 2, 1, 1, 2, 2, 2]], removeButton: { width: "auto" } }]}
+              definition={[
+                { label: "Security group rule ID", control: (row) => <Box color="text-body-secondary">{row.id ?? "–"}</Box> },
+                {
+                  label: "Type",
+                  control: (row, index) => (
+                    <ValueSelect
+                      ariaLabel={`Type, rule ${index + 1}`}
+                      value={row.type}
+                      onChange={(value) => {
+                        const type = value as RuleType;
+                        update(row.key, { type, portRange: RULE_TYPES[type].port ?? "" });
+                      }}
+                      options={(Object.keys(RULE_TYPES) as RuleType[]).map((type) => ({ value: type, label: RULE_TYPES[type].label }))}
+                    />
+                  ),
+                },
+                {
+                  label: "Protocol",
+                  control: (row, index) => <Input ariaLabel={`Protocol, rule ${index + 1}`} value={RULE_TYPES[row.type].protocol} disabled />,
+                },
+                {
+                  label: "Port range",
+                  control: (row, index) => {
+                    const fixedPort = RULE_TYPES[row.type].port;
+                    return (
+                      <Input
+                        ariaLabel={`Port range, rule ${index + 1}`}
                         value={fixedPort ?? row.portRange}
                         disabled={fixedPort !== null}
-                        onChange={(event) => update(row.key, { portRange: event.target.value })}
-                        className={`${inputClass} w-24 ${fixedPort !== null ? "bg-[#f5f7fb]" : ""}`}
+                        onChange={({ detail }) => update(row.key, { portRange: detail.value })}
                       />
-                    </td>
-                    <td className="px-2 py-2">
-                      <div className="flex gap-1.5">
-                        <select
-                          aria-label={`Source type, rule ${n}`}
-                          value={row.mode}
-                          onChange={(event) => {
-                            const mode = event.target.value as SourceMode;
-                            update(row.key, { mode, source: sourceFor(mode, mode === "custom" ? "" : row.source) });
-                          }}
-                          className={`${inputClass} w-36`}
-                        >
-                          <option value="custom">Custom</option>
-                          <option value="anywhere-ipv4">Anywhere-IPv4</option>
-                          <option value="anywhere-ipv6">Anywhere-IPv6</option>
-                          <option value="my-ip">My IP</option>
-                        </select>
-                        <input
-                          aria-label={`Source, rule ${n}`}
-                          value={row.source}
-                          onChange={(event) => update(row.key, { source: event.target.value, mode: modeFor(event.target.value.trim()) })}
-                          placeholder="CIDR block or security group"
-                          className={`${inputClass} w-44 font-mono`}
-                        />
-                      </div>
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        aria-label={`Description, rule ${n}`}
-                        value={row.description}
-                        onChange={(event) => update(row.key, { description: event.target.value })}
-                        className={`${inputClass} w-40`}
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <Button aria-label={`Delete rule ${n}`} onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}>
-                        Delete
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {rows.length === 0 && <p className="px-5 py-6 text-center text-[13px] text-[#536780]">This security group has no inbound rules.</p>}
-        </div>
-        <div className="border-t border-[#eef2f7] px-5 py-3">
-          <Button
-            onClick={() => {
-              setRows((current) => [...current, { key: nextKey, type: "custom-tcp", portRange: "0", source: "", description: "", mode: "custom" }]);
-              setNextKey((value) => value + 1);
-            }}
-          >
-            <PlusIcon width={14} height={14} />
-            Add rule
-          </Button>
-        </div>
-      </Card>
-      {anywhere && (
-        <div className="mt-4">
-          <Alert kind="warning">
-            Rules with source of 0.0.0.0/0 or ::/0 allow all IP addresses to access your instance. We recommend setting security group rules to allow access from known IP addresses only.
-          </Alert>
-        </div>
-      )}
-      {error && (
-        <div className="mt-4">
-          <Alert kind="error">{error}</Alert>
-        </div>
-      )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={back}>
-          Cancel
-        </Button>
-        <Button disabled title="Not part of this lab">
-          Preview changes
-        </Button>
-        <Button
-          variant="primary"
-          onClick={() => setError(onSave(rows.map(({ id, type, portRange, source, description }) => ({ id, type, portRange, source, description }))))}
-        >
-          Save rules
-        </Button>
-      </div>
-    </div>
+                    );
+                  },
+                },
+                {
+                  label: "Source type",
+                  control: (row, index) => (
+                    <ValueSelect
+                      ariaLabel={`Source type, rule ${index + 1}`}
+                      value={row.mode}
+                      onChange={(value) => {
+                        const mode = value as SourceMode;
+                        update(row.key, { mode, source: sourceFor(mode, mode === "custom" ? "" : row.source) });
+                      }}
+                      options={SOURCE_MODES}
+                    />
+                  ),
+                },
+                {
+                  label: "Source",
+                  control: (row, index) => (
+                    <Input
+                      ariaLabel={`Source, rule ${index + 1}`}
+                      value={row.source}
+                      onChange={({ detail }) => update(row.key, { source: detail.value, mode: modeFor(detail.value.trim()) })}
+                      placeholder="CIDR block or security group"
+                    />
+                  ),
+                },
+                {
+                  label: "Description - optional",
+                  control: (row, index) => (
+                    <Input
+                      ariaLabel={`Description, rule ${index + 1}`}
+                      value={row.description}
+                      onChange={({ detail }) => update(row.key, { description: detail.value })}
+                    />
+                  ),
+                },
+              ]}
+            />
+          </Container>
+          {anywhere && (
+            <Alert type="warning">
+              Rules with source of 0.0.0.0/0 or ::/0 allow all IP addresses to access your instance. We recommend setting security group rules to allow access from known IP addresses only.
+            </Alert>
+          )}
+        </SpaceBetween>
+      </Form>
+    </ContentLayout>
   );
 }
 
@@ -2154,37 +2399,52 @@ function EditInboundView({ group, go, onSave }: { group: SecurityGroup; go: (vie
 /* ---------------------------------------------------------------------- */
 
 function KeyPairsView({ sim, go, onCreate }: { sim: Ec2State; go: (view: View) => void; onCreate: () => void }) {
+  const [query, setQuery] = useState("");
+  const rows = filterRows(sim.keyPairs, query, (pair) => [pair.name]);
   return (
-    <div>
-      <Breadcrumbs items={[ec2Crumb(go), { label: "Key pairs" }]} />
-      <DataTable
-        label="Key pairs"
-        title="Key pairs"
-        rows={sim.keyPairs}
-        rowKey={(pair) => pair.id}
-        filterPlaceholder="Filter key pairs"
-        minWidth={800}
-        actions={
-          <>
-            <RefreshButton />
-            <Button disabled title="Not part of this lab">
-              Actions
-            </Button>
-            <Button variant="primary" onClick={onCreate}>
-              Create key pair
-            </Button>
-          </>
+    <ContentLayout breadcrumbs={<Crumbs items={[ec2Crumb(go), { label: "Key pairs" }]} />}>
+      <Table
+        variant="full-page"
+        items={rows}
+        trackBy="id"
+        ariaLabels={{ tableLabel: "Key pairs" }}
+        header={
+          <Header
+            variant="awsui-h1-sticky"
+            counter={`(${sim.keyPairs.length})`}
+            info={info}
+            actions={
+              <SpaceBetween direction="horizontal" size="xs">
+                <RefreshButton />
+                <Button disabled disabledReason={NOT_IN_LAB}>
+                  Actions
+                </Button>
+                <Button variant="primary" onClick={onCreate}>
+                  Create key pair
+                </Button>
+              </SpaceBetween>
+            }
+          >
+            Key pairs
+          </Header>
         }
-        emptyTitle="No key pairs"
-        emptyBody="You don't have any key pairs in this Region."
-        columns={[
-          { header: "Name", cell: (pair) => pair.name, text: (pair) => pair.name },
-          { header: "Type", cell: (pair) => pair.type },
-          { header: "Created", cell: (pair) => formatTime(pair.createdAt) },
-          { header: "Fingerprint", cell: (pair) => <span className="font-mono text-[12px]">{pair.fingerprint}</span> },
-          { header: "ID", cell: (pair) => <span className="font-mono text-[12px]">{pair.id}</span> },
+        filter={<TableFilter query={query} onChange={setQuery} placeholder="Filter key pairs" count={rows.length} />}
+        pagination={pagination}
+        columnDefinitions={[
+          { id: "name", header: "Name", isRowHeader: true, cell: (pair) => pair.name },
+          { id: "type", header: "Type", cell: (pair) => pair.type },
+          { id: "created", header: "Created", cell: (pair) => formatTime(pair.createdAt) },
+          { id: "fingerprint", header: "Fingerprint", cell: (pair) => mono(pair.fingerprint) },
+          { id: "id", header: "ID", cell: (pair) => mono(pair.id) },
         ]}
+        empty={
+          sim.keyPairs.length === 0 ? (
+            <EmptyState title="No key pairs" body="You don't have any key pairs in this Region." />
+          ) : (
+            <EmptyState title="No matches" body={`No key pairs match "${query}".`} />
+          )
+        }
       />
-    </div>
+    </ContentLayout>
   );
 }

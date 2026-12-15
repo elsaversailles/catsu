@@ -1,5 +1,32 @@
 "use client";
 
+import Alert from "@cloudscape-design/components/alert";
+import AttributeEditor from "@cloudscape-design/components/attribute-editor";
+import Box from "@cloudscape-design/components/box";
+import Button from "@cloudscape-design/components/button";
+import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
+import Checkbox from "@cloudscape-design/components/checkbox";
+import Container from "@cloudscape-design/components/container";
+import ContentLayout from "@cloudscape-design/components/content-layout";
+import CopyToClipboard from "@cloudscape-design/components/copy-to-clipboard";
+import Form from "@cloudscape-design/components/form";
+import FormField from "@cloudscape-design/components/form-field";
+import Grid from "@cloudscape-design/components/grid";
+import Header from "@cloudscape-design/components/header";
+import Input from "@cloudscape-design/components/input";
+import Link from "@cloudscape-design/components/link";
+import Modal from "@cloudscape-design/components/modal";
+import Pagination from "@cloudscape-design/components/pagination";
+import RadioGroup from "@cloudscape-design/components/radio-group";
+import SegmentedControl from "@cloudscape-design/components/segmented-control";
+import Select from "@cloudscape-design/components/select";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import Table from "@cloudscape-design/components/table";
+import Tabs from "@cloudscape-design/components/tabs";
+import TextFilter from "@cloudscape-design/components/text-filter";
+import Textarea from "@cloudscape-design/components/textarea";
+import Tiles from "@cloudscape-design/components/tiles";
+import Toggle from "@cloudscape-design/components/toggle";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   activateTables,
@@ -42,31 +69,12 @@ import {
   type ReadFilter,
   type ReadRun,
   type SortOperator,
-  type Table,
+  type Table as DynamoTable,
 } from "@/lib/console/dynamodb-sim";
+import { AwsConsoleFrame } from "./aws/aws-frame";
+import { ConfirmModal, Crumbs, Details, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
-import { ConfirmDialog, Modal } from "./dialogs";
-import { PlusIcon, TableGlyph, TrashIcon } from "./icons";
-import {
-  Checkbox,
-  DataTable,
-  DetailsCard,
-  LabConsoleFrame,
-  nowIso,
-  PageHeading,
-  RadioCards,
-  RefreshButton,
-  RowLink,
-  Select,
-  StatusIndicator,
-  Tabs,
-  textareaClass,
-  Toggle,
-  useConsole,
-  type Column,
-} from "./kit";
-import { Breadcrumbs, FormSection } from "./page-parts";
-import { Alert, Button, Card, Field, inputClass, KeyValue, TextInput } from "./ui";
+import { nowIso, useConsole, type Flash } from "./kit";
 
 type TableTab = "overview" | "indexes" | "monitor" | "global-tables" | "backups" | "exports" | "additional-settings";
 
@@ -94,10 +102,51 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 });
 const formatDate = (iso: string) => `${dateFormat.format(new Date(iso))} (UTC)`;
 const formatBytes = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : `${(bytes / 1024).toFixed(1)} kilobytes`);
-const tableClassLabel = (table: Table) => (table.tableClass === "STANDARD" ? "DynamoDB Standard" : "DynamoDB Standard-IA");
+const tableClassLabel = (table: DynamoTable) => (table.tableClass === "STANDARD" ? "DynamoDB Standard" : "DynamoDB Standard-IA");
 const keyLabel = (key: { name: string; type: KeyType } | null) => (key ? `${key.name} (${KEY_TYPE_LABELS[key.type]})` : "-");
 
-const ddbCrumb = (go: (view: View) => void) => ({ label: "DynamoDB", onClick: () => go({ name: "dashboard" }) });
+const info = <Link variant="info">Info</Link>;
+
+const pagination = (
+  <Pagination
+    currentPageIndex={1}
+    pagesCount={1}
+    ariaLabels={{ nextPageLabel: "Next page", previousPageLabel: "Previous page", pageLabel: (page) => `Page ${page}` }}
+  />
+);
+
+/** A Cloudscape table empty state: a title, a line of text and an optional action. */
+function EmptyState({ title, body, action }: { title: string; body?: ReactNode; action?: ReactNode }) {
+  return (
+    <Box textAlign="center" color="inherit">
+      <SpaceBetween size="m">
+        <div>
+          <Box variant="strong" color="inherit">
+            {title}
+          </Box>
+          {body && (
+            <Box variant="p" color="inherit">
+              {body}
+            </Box>
+          )}
+        </div>
+        {action}
+      </SpaceBetween>
+    </Box>
+  );
+}
+
+/** The Cancel / submit row under every form. */
+function FormButtons({ onCancel, submitLabel }: { onCancel: () => void; submitLabel: string }) {
+  return (
+    <SpaceBetween direction="horizontal" size="xs">
+      <Button formAction="none" variant="link" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button variant="primary">{submitLabel}</Button>
+    </SpaceBetween>
+  );
+}
 
 export function DynamoDbConsole() {
   const [sim, setSim] = useState<DynamoState>(createInitialDynamoState);
@@ -111,10 +160,11 @@ export function DynamoDbConsole() {
       return result.error;
     }
     setSim(result.state);
+    const message: Flash = success ? { kind: "success", message: success } : null;
     if (next) {
-      go(next, success ? { kind: "success", message: success } : null);
+      go(next, message);
     } else {
-      setFlash(success ? { kind: "success", message: success } : null);
+      setFlash(message);
     }
     return null;
   }
@@ -125,6 +175,7 @@ export function DynamoDbConsole() {
     go(next);
   }
 
+  const crumb = { label: "DynamoDB", onClick: () => go({ name: "dashboard" }) };
   const section = view.name;
   const navGroups: NavGroup[] = [
     {
@@ -155,6 +206,14 @@ export function DynamoDbConsole() {
       items: [{ label: "Clusters" }, { label: "Subnet groups" }, { label: "Parameter groups" }, { label: "Events" }],
     },
   ];
+
+  const notFound = (name?: string) => (
+    <ContentLayout breadcrumbs={<Crumbs items={[crumb, { label: "Tables", onClick: () => go({ name: "tables" }) }]} />}>
+      <Alert type="error" header="Requested resource not found" action={<Button onClick={() => go({ name: "tables" })}>Go to tables</Button>}>
+        {name ? `Requested resource not found: Table: ${name} not found` : "Requested resource not found"}
+      </Alert>
+    </ContentLayout>
+  );
 
   let content: ReactNode;
   switch (view.name) {
@@ -199,7 +258,7 @@ export function DynamoDbConsole() {
           onDelete={() => setDialog({ kind: "delete-table", table: table.name })}
         />
       ) : (
-        <Alert kind="error">Requested resource not found: Table: {view.table} not found</Alert>
+        notFound(view.table)
       );
       break;
     }
@@ -218,7 +277,7 @@ export function DynamoDbConsole() {
           }
         />
       ) : (
-        <Alert kind="error">Requested resource not found: Table: {view.table} not found</Alert>
+        notFound(view.table)
       );
       break;
     }
@@ -253,7 +312,7 @@ export function DynamoDbConsole() {
           onCreate={(item) => run(putItem(sim, table.name, item, "create"), "The item has been saved successfully.", { name: "explore", table: table.name })}
         />
       ) : (
-        <Alert kind="error">Requested resource not found</Alert>
+        notFound()
       );
       break;
     }
@@ -263,13 +322,12 @@ export function DynamoDbConsole() {
   }
 
   return (
-    <LabConsoleFrame
+    <AwsConsoleFrame
       labId="nosql-database"
       provider="aws"
       tasks={tasks}
       console={state}
       productLabel="DynamoDB"
-      productIcon={<TableGlyph width={14} height={14} />}
       navTitle="DynamoDB"
       regionLabel={REGION_LABEL}
       navGroups={navGroups}
@@ -278,14 +336,9 @@ export function DynamoDbConsole() {
       {content}
 
       {dialog?.kind === "delete-table" && (
-        <ConfirmDialog
+        <ConfirmModal
           title={`Delete table: ${dialog.table}?`}
-          description={
-            <p>
-              Deleting the table permanently removes all of its items. You can&apos;t undo this. Point-in-time recovery backups are
-              deleted with it.
-            </p>
-          }
+          description="Deleting the table permanently removes all of its items. You can't undo this. Point-in-time recovery backups are deleted with it."
           phrase="confirm"
           confirmLabel="Delete"
           onClose={() => setDialog(null)}
@@ -297,27 +350,33 @@ export function DynamoDbConsole() {
       )}
       {dialog?.kind === "delete-items" && (
         <Modal
-          title={`Delete ${dialog.keys.length} item(s)?`}
-          onClose={() => setDialog(null)}
+          visible
+          header={`Delete ${dialog.keys.length} item(s)?`}
+          closeAriaLabel="Close dialog"
+          onDismiss={() => setDialog(null)}
           footer={
-            <>
-              <Button onClick={() => setDialog(null)}>Cancel</Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  run(deleteItems(sim, dialog.table, dialog.keys), `${dialog.keys.length} item(s) deleted.`, { name: "explore", table: dialog.table });
-                  setDialog(null);
-                }}
-              >
-                Delete
-              </Button>
-            </>
+            <Box float="right">
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button variant="link" onClick={() => setDialog(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    run(deleteItems(sim, dialog.table, dialog.keys), `${dialog.keys.length} item(s) deleted.`, { name: "explore", table: dialog.table });
+                    setDialog(null);
+                  }}
+                >
+                  Delete
+                </Button>
+              </SpaceBetween>
+            </Box>
           }
         >
-          <p className="text-[13.5px] leading-6 text-[#334a68]">The selected items are permanently deleted from {dialog.table}.</p>
+          The selected items are permanently deleted from {dialog.table}.
         </Modal>
       )}
-    </LabConsoleFrame>
+    </AwsConsoleFrame>
   );
 }
 
@@ -325,38 +384,41 @@ export function DynamoDbConsole() {
 /* Dashboard, tables and backups                                          */
 /* ---------------------------------------------------------------------- */
 
-function DashboardView({ sim, go, open }: { sim: DynamoState; go: (view: View) => void; open: (view: View) => void }) {
-  return (
-    <div>
-      <PageHeading title="Dashboard" info />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Create resources" description="Create a table to store and access your data.">
-          <div className="border-t border-[#eef2f7] px-5 py-4">
-            <Button variant="primary" onClick={() => go({ name: "create-table" })}>
-              Create table
-            </Button>
-          </div>
-        </Card>
-        <Card title="Tables" count={sim.tables.length} description={`Tables in ${REGION_LABEL}`}>
-          <ul className="divide-y divide-[#eef2f7] border-t border-[#eef2f7]">
-            {sim.tables.length === 0 && <li className="px-5 py-4 text-[13px] text-[#536780]">No tables yet.</li>}
-            {sim.tables.map((table) => (
-              <li key={table.name} className="flex items-center justify-between gap-3 px-5 py-3">
-                <RowLink onClick={() => open({ name: "table", table: table.name, tab: "overview" })}>{table.name}</RowLink>
-                <TableStatus table={table} />
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card title="Alarms (0)" description="CloudWatch alarms for your tables aren't part of this lab." />
-        <Card title="DAX clusters (0)" description="In-memory caching isn't part of this lab." />
-      </div>
-    </div>
-  );
+function TableStatus({ table }: { table: DynamoTable }) {
+  return table.status === "ACTIVE" ? <Status tone="ok">Active</Status> : <Status tone="pending">Creating</Status>;
 }
 
-function TableStatus({ table }: { table: Table }) {
-  return table.status === "ACTIVE" ? <StatusIndicator tone="ok">Active</StatusIndicator> : <StatusIndicator tone="pending">Creating</StatusIndicator>;
+function DashboardView({ sim, go, open }: { sim: DynamoState; go: (view: View) => void; open: (view: View) => void }) {
+  const half = { colspan: { default: 12, m: 6 } };
+  return (
+    <ContentLayout header={<Header variant="h1" info={info}>Dashboard</Header>}>
+      <Grid gridDefinition={[half, half, half, half]}>
+        <Container header={<Header variant="h2" description="Create a table to store and access your data.">Create resources</Header>}>
+          <Button variant="primary" onClick={() => go({ name: "create-table" })}>
+            Create table
+          </Button>
+        </Container>
+        <Container header={<Header variant="h2" counter={`(${sim.tables.length})`} description={`Tables in ${REGION_LABEL}`}>Tables</Header>}>
+          {sim.tables.length === 0 ? (
+            <Box color="text-body-secondary">No tables yet.</Box>
+          ) : (
+            <SpaceBetween size="s">
+              {sim.tables.map((table) => (
+                <SpaceBetween key={table.name} direction="horizontal" size="m" alignItems="center">
+                  <Button variant="inline-link" onClick={() => open({ name: "table", table: table.name, tab: "overview" })}>
+                    {table.name}
+                  </Button>
+                  <TableStatus table={table} />
+                </SpaceBetween>
+              ))}
+            </SpaceBetween>
+          )}
+        </Container>
+        <Container header={<Header variant="h2" description="CloudWatch alarms for your tables aren't part of this lab.">Alarms (0)</Header>} />
+        <Container header={<Header variant="h2" description="In-memory caching isn't part of this lab.">DAX clusters (0)</Header>} />
+      </Grid>
+    </ContentLayout>
+  );
 }
 
 function TablesView({
@@ -372,96 +434,172 @@ function TablesView({
   onRefresh: () => void;
   onDelete: (table: string) => void;
 }) {
+  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const chosen = selected.filter((name) => findTable(sim, name));
+  const rows = sim.tables.filter((table) => table.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const create = () => go({ name: "create-table" });
+  const capacity = (table: DynamoTable, units: number) => (table.capacityMode === "on-demand" ? "On-demand" : `Provisioned (${units})`);
+
   return (
-    <div>
-      <Breadcrumbs items={[ddbCrumb(go), { label: "Tables" }]} />
-      <DataTable
-        label="Tables"
-        title="Tables"
-        rows={sim.tables}
-        rowKey={(table) => table.name}
-        selectable
-        selected={chosen}
-        onSelect={setSelected}
-        filterPlaceholder="Find tables"
-        minWidth={980}
-        actions={
-          <>
-            <RefreshButton onClick={onRefresh} />
-            <Button disabled={chosen.length === 0} onClick={() => onDelete(chosen[0])}>
-              Delete
-            </Button>
-            <Button variant="primary" onClick={() => go({ name: "create-table" })}>
-              Create table
-            </Button>
-          </>
+    <ContentLayout breadcrumbs={<Crumbs items={[{ label: "DynamoDB", onClick: () => go({ name: "dashboard" }) }, { label: "Tables" }]} />}>
+      <Table
+        variant="full-page"
+        items={rows}
+        trackBy="name"
+        selectionType="single"
+        selectedItems={rows.filter((table) => chosen.includes(table.name))}
+        onSelectionChange={({ detail }) => setSelected(detail.selectedItems.map((table) => table.name))}
+        ariaLabels={{
+          selectionGroupLabel: "Table selection",
+          itemSelectionLabel: (_, table) => `Select ${table.name}`,
+          tableLabel: "Tables",
+        }}
+        header={
+          <Header
+            variant="awsui-h1-sticky"
+            counter={`(${sim.tables.length})`}
+            info={info}
+            actions={
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button iconName="refresh" ariaLabel="Refresh" onClick={onRefresh} />
+                <Button disabled={chosen.length === 0} onClick={() => onDelete(chosen[0])}>
+                  Delete
+                </Button>
+                <Button variant="primary" onClick={create}>
+                  Create table
+                </Button>
+              </SpaceBetween>
+            }
+          >
+            Tables
+          </Header>
         }
-        emptyTitle="No tables"
-        emptyBody="You don't have any tables in this account in this AWS Region."
-        emptyAction={
-          <Button variant="primary" onClick={() => go({ name: "create-table" })}>
-            Create table
-          </Button>
+        filter={
+          <TextFilter
+            filteringText={query}
+            onChange={({ detail }) => setQuery(detail.filteringText)}
+            filteringPlaceholder="Find tables"
+            filteringAriaLabel="Find tables"
+            countText={query ? `${rows.length} match${rows.length === 1 ? "" : "es"}` : undefined}
+          />
         }
-        columns={[
+        pagination={pagination}
+        columnDefinitions={[
           {
+            id: "name",
             header: "Name",
-            text: (table) => table.name,
-            cell: (table) => <RowLink onClick={() => open({ name: "table", table: table.name, tab: "overview" })}>{table.name}</RowLink>,
+            isRowHeader: true,
+            cell: (table) => (
+              <Button variant="inline-link" onClick={() => open({ name: "table", table: table.name, tab: "overview" })}>
+                {table.name}
+              </Button>
+            ),
           },
-          { header: "Status", cell: (table) => <TableStatus table={table} /> },
-          { header: "Partition key", text: (table) => table.partitionKey.name, cell: (table) => `${table.partitionKey.name} (${table.partitionKey.type})` },
-          { header: "Sort key", cell: (table) => (table.sortKey ? `${table.sortKey.name} (${table.sortKey.type})` : "-") },
-          { header: "Indexes", cell: () => 0 },
-          { header: "Read capacity mode", cell: (table) => (table.capacityMode === "on-demand" ? "On-demand" : `Provisioned (${table.readCapacity})`) },
-          { header: "Write capacity mode", cell: (table) => (table.capacityMode === "on-demand" ? "On-demand" : `Provisioned (${table.writeCapacity})`) },
-          { header: "Size", cell: (table) => formatBytes(table.items.reduce((sum, item) => sum + itemSize(item), 0)) },
-          { header: "Table class", cell: tableClassLabel },
+          { id: "status", header: "Status", cell: (table) => <TableStatus table={table} /> },
+          { id: "partition", header: "Partition key", cell: (table) => `${table.partitionKey.name} (${table.partitionKey.type})` },
+          { id: "sort", header: "Sort key", cell: (table) => (table.sortKey ? `${table.sortKey.name} (${table.sortKey.type})` : "-") },
+          { id: "indexes", header: "Indexes", cell: () => 0 },
+          { id: "read", header: "Read capacity mode", cell: (table) => capacity(table, table.readCapacity) },
+          { id: "write", header: "Write capacity mode", cell: (table) => capacity(table, table.writeCapacity) },
+          { id: "size", header: "Size", cell: (table) => formatBytes(table.items.reduce((sum, item) => sum + itemSize(item), 0)) },
+          { id: "class", header: "Table class", cell: tableClassLabel },
         ]}
+        empty={
+          sim.tables.length === 0 ? (
+            <EmptyState
+              title="No tables"
+              body="You don't have any tables in this account in this AWS Region."
+              action={
+                <Button variant="primary" onClick={create}>
+                  Create table
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState title="No matches" body={`No tables match "${query}".`} />
+          )
+        }
       />
-    </div>
+    </ContentLayout>
   );
 }
 
 function BackupsView({ sim, go, open }: { sim: DynamoState; go: (view: View) => void; open: (view: View) => void }) {
   return (
-    <div>
-      <Breadcrumbs items={[ddbCrumb(go), { label: "Backups" }]} />
-      <PageHeading title="Backups" info description="Restore a table from an on-demand backup, or turn on point-in-time recovery for a table on its Backups tab." />
-      <DataTable
-        label="Point-in-time recovery by table"
-        title="Point-in-time recovery"
-        rows={sim.tables}
-        rowKey={(table) => table.name}
-        emptyTitle="No tables"
-        columns={[
-          {
-            header: "Table name",
-            cell: (table) => <RowLink onClick={() => open({ name: "table", table: table.name, tab: "backups" })}>{table.name}</RowLink>,
-          },
-          { header: "Point-in-time recovery", cell: (table) => (table.pitr ? <StatusIndicator tone="ok">On</StatusIndicator> : <StatusIndicator tone="stopped">Off</StatusIndicator>) },
-          { header: "Backup recovery period", cell: (table) => (table.pitr ? `${table.pitr.recoveryPeriodDays} days` : "-") },
-        ]}
-      />
-      <div className="mt-4">
-        <DataTable
-          label="On-demand backups"
-          title="Backups"
-          rows={[] as Array<{ name: string }>}
-          rowKey={(row) => row.name}
-          actions={<Button disabled title="Not part of this lab">Create backup</Button>}
-          emptyTitle="No backups"
-          emptyBody="On-demand backups aren't part of this lab."
-          columns={[
-            { header: "Backup name", cell: (row) => row.name },
-            { header: "Status", cell: () => "-" },
-            { header: "Table name", cell: () => "-" },
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[{ label: "DynamoDB", onClick: () => go({ name: "dashboard" }) }, { label: "Backups" }]} />}
+      header={
+        <Header
+          variant="h1"
+          info={info}
+          description="Restore a table from an on-demand backup, or turn on point-in-time recovery for a table on its Backups tab."
+        >
+          Backups
+        </Header>
+      }
+    >
+      <SpaceBetween size="l">
+        <Table
+          variant="container"
+          items={sim.tables}
+          trackBy="name"
+          ariaLabels={{ tableLabel: "Point-in-time recovery by table" }}
+          header={<Header variant="h2">Point-in-time recovery</Header>}
+          columnDefinitions={[
+            {
+              id: "name",
+              header: "Table name",
+              isRowHeader: true,
+              cell: (table) => (
+                <Button variant="inline-link" onClick={() => open({ name: "table", table: table.name, tab: "backups" })}>
+                  {table.name}
+                </Button>
+              ),
+            },
+            {
+              id: "pitr",
+              header: "Point-in-time recovery",
+              cell: (table) => (table.pitr ? <Status tone="ok">On</Status> : <Status tone="stopped">Off</Status>),
+            },
+            { id: "period", header: "Backup recovery period", cell: (table) => (table.pitr ? `${table.pitr.recoveryPeriodDays} days` : "-") },
           ]}
+          empty={<EmptyState title="No tables" />}
         />
-      </div>
-    </div>
+        <OnDemandBackups thirdColumn="Table name" />
+      </SpaceBetween>
+    </ContentLayout>
+  );
+}
+
+/** The on-demand backups table. On-demand backups aren't part of this lab, so it's always empty. */
+function OnDemandBackups({ thirdColumn, description }: { thirdColumn: string; description?: string }) {
+  return (
+    <Table
+      variant="container"
+      items={[] as Array<{ name: string }>}
+      trackBy="name"
+      ariaLabels={{ tableLabel: "Backups" }}
+      header={
+        <Header
+          variant="h2"
+          description={description}
+          actions={
+            <Button disabled disabledReason={NOT_IN_LAB}>
+              Create backup
+            </Button>
+          }
+        >
+          Backups
+        </Header>
+      }
+      columnDefinitions={[
+        { id: "name", header: "Backup name", isRowHeader: true, cell: (row) => row.name },
+        { id: "status", header: "Status", cell: () => "-" },
+        { id: "third", header: thirdColumn, cell: () => "-" },
+      ]}
+      empty={<EmptyState title="No backups" body="On-demand backups aren't part of this lab." />}
+    />
   );
 }
 
@@ -476,7 +614,6 @@ const KEY_TYPE_OPTIONS = [
 ];
 
 function KeyField({
-  id,
   label,
   description,
   value,
@@ -484,7 +621,6 @@ function KeyField({
   error,
   placeholder,
 }: {
-  id: string;
   label: string;
   description: string;
   value: { name: string; type: KeyType };
@@ -493,32 +629,24 @@ function KeyField({
   placeholder: string;
 }) {
   return (
-    <Field id={id} label={label} description={description} error={error}>
-      <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-        <TextInput
-          id={id}
+    <FormField label={label} description={description} constraintText="1 to 255 characters and case sensitive." errorText={error} stretch>
+      <Grid gridDefinition={[{ colspan: { default: 12, s: 8 } }, { colspan: { default: 12, s: 4 } }]}>
+        <Input
           value={value.name}
-          onChange={(event) => onChange({ ...value, name: event.target.value })}
+          onChange={({ detail }) => onChange({ ...value, name: detail.value })}
           placeholder={placeholder}
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={Boolean(error)}
+          autoComplete={false}
+          spellcheck={false}
+          invalid={Boolean(error)}
         />
-        <select
-          aria-label={`${label} type`}
-          className={`${inputClass} sm:max-w-[140px]`}
-          value={value.type}
-          onChange={(event) => onChange({ ...value, type: event.target.value as KeyType })}
-        >
-          {KEY_TYPE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <p className="mt-1 text-[12px] text-[#536780]">1 to 255 characters and case sensitive.</p>
-    </Field>
+        <Select
+          ariaLabel={`${label} type`}
+          selectedOption={KEY_TYPE_OPTIONS.find((option) => option.value === value.type) ?? null}
+          onChange={({ detail }) => onChange({ ...value, type: detail.selectedOption.value as KeyType })}
+          options={KEY_TYPE_OPTIONS}
+        />
+      </Grid>
+    </FormField>
   );
 }
 
@@ -539,7 +667,7 @@ function CreateTableView({
   const update = (patch: Partial<CreateTableInput>) => setInput((current) => ({ ...current, ...patch }));
   const full: CreateTableInput = { ...input, readCapacity: Number(read), writeCapacity: Number(write) };
   const errors = validateCreateTable(sim, full);
-  const shown = (key: string) => (showErrors ? errors[key] : null);
+  const shown = (key: string) => (showErrors ? errors[key] ?? null : null);
   const cancel = () => go({ name: "tables" });
 
   function submit(event: FormEvent) {
@@ -549,158 +677,187 @@ function CreateTableView({
   }
 
   return (
-    <form onSubmit={submit} noValidate>
-      <Breadcrumbs items={[ddbCrumb(go), { label: "Tables", onClick: cancel }, { label: "Create table" }]} />
-      <PageHeading title="Create table" />
-      <FormSection title="Table details" description="DynamoDB is a schemaless database that requires only a table name and a primary key when you create the table.">
-        <Field
-          id="table-name"
-          label="Table name"
-          description={`This will be used to identify your table. ${TABLE_NAME_RULE.replace("Table name must be b", "B")}`}
-          error={shown("name")}
+    <ContentLayout
+      breadcrumbs={
+        <Crumbs items={[{ label: "DynamoDB", onClick: () => go({ name: "dashboard" }) }, { label: "Tables", onClick: cancel }, { label: "Create table" }]} />
+      }
+      header={<Header variant="h1">Create table</Header>}
+    >
+      <form onSubmit={submit} noValidate>
+        <Form
+          errorText={error && !Object.values(errors).some(Boolean) ? error : undefined}
+          actions={<FormButtons onCancel={cancel} submitLabel="Create table" />}
         >
-          <TextInput
-            id="table-name"
-            value={input.name}
-            onChange={(event) => update({ name: event.target.value })}
-            placeholder="Enter the table name"
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={Boolean(shown("name"))}
-          />
-        </Field>
-        <KeyField
-          id="partition-key"
-          label="Partition key"
-          description="The partition key is part of the table's primary key. It is a hash value that is used to retrieve items from your table and allocate data across hosts for scalability and availability."
-          value={input.partitionKey}
-          onChange={(partitionKey) => update({ partitionKey })}
-          error={shown("partitionKey")}
-          placeholder="Enter the partition key name"
-        />
-        <KeyField
-          id="sort-key"
-          label="Sort key - optional"
-          description="You can use a sort key as the second part of a table's primary key. The sort key allows you to sort or search among all items sharing the same partition key."
-          value={input.sortKey}
-          onChange={(sortKey) => update({ sortKey })}
-          error={shown("sortKey")}
-          placeholder="Enter the sort key name"
-        />
-      </FormSection>
+          <SpaceBetween size="l">
+            <Container
+              header={
+                <Header
+                  variant="h2"
+                  description="DynamoDB is a schemaless database that requires only a table name and a primary key when you create the table."
+                >
+                  Table details
+                </Header>
+              }
+            >
+              <SpaceBetween size="l">
+                <FormField
+                  label="Table name"
+                  description={`This will be used to identify your table. ${TABLE_NAME_RULE.replace("Table name must be b", "B")}`}
+                  errorText={shown("name")}
+                >
+                  <Input
+                    value={input.name}
+                    onChange={({ detail }) => update({ name: detail.value })}
+                    placeholder="Enter the table name"
+                    autoComplete={false}
+                    spellcheck={false}
+                    invalid={Boolean(shown("name"))}
+                  />
+                </FormField>
+                <KeyField
+                  label="Partition key"
+                  description="The partition key is part of the table's primary key. It is a hash value that is used to retrieve items from your table and allocate data across hosts for scalability and availability."
+                  value={input.partitionKey}
+                  onChange={(partitionKey) => update({ partitionKey })}
+                  error={shown("partitionKey")}
+                  placeholder="Enter the partition key name"
+                />
+                <KeyField
+                  label="Sort key - optional"
+                  description="You can use a sort key as the second part of a table's primary key. The sort key allows you to sort or search among all items sharing the same partition key."
+                  value={input.sortKey}
+                  onChange={(sortKey) => update({ sortKey })}
+                  error={shown("sortKey")}
+                  placeholder="Enter the sort key name"
+                />
+              </SpaceBetween>
+            </Container>
 
-      <FormSection title="Table settings">
-        <RadioCards
-          legend="Table settings"
-          name="table-settings"
-          value={input.settings}
-          onChange={(settings) => update({ settings })}
-          options={[
-            {
-              value: "default",
-              label: "Default settings",
-              description: "The fastest way to create your table. You can modify most of these settings after your table has been created. To modify these settings now, choose 'Customize settings'.",
-            },
-            {
-              value: "customize",
-              label: "Customize settings",
-              description: "Use these advanced features to make DynamoDB work better for your needs.",
-            },
-          ]}
-        />
-        {input.settings === "default" && <DefaultSettingsTable />}
-      </FormSection>
+            <Container header={<Header variant="h2">Table settings</Header>}>
+              <SpaceBetween size="l">
+                <Tiles
+                  ariaLabel="Table settings"
+                  value={input.settings}
+                  onChange={({ detail }) => update({ settings: detail.value as CreateTableInput["settings"] })}
+                  items={[
+                    {
+                      value: "default",
+                      label: "Default settings",
+                      description:
+                        "The fastest way to create your table. You can modify most of these settings after your table has been created. To modify these settings now, choose 'Customize settings'.",
+                    },
+                    {
+                      value: "customize",
+                      label: "Customize settings",
+                      description: "Use these advanced features to make DynamoDB work better for your needs.",
+                    },
+                  ]}
+                />
+                {input.settings === "default" && <DefaultSettingsTable />}
+              </SpaceBetween>
+            </Container>
 
-      {input.settings === "customize" && (
-        <>
-          <FormSection title="Table class" description="Choose a table class that optimizes for your table's storage and access needs.">
-            <RadioCards
-              legend="Table class"
-              name="table-class"
-              value={input.tableClass}
-              onChange={(tableClass) => update({ tableClass })}
-              options={[
-                {
-                  value: "STANDARD",
-                  label: "DynamoDB Standard",
-                  description: "The default general-purpose table class. Recommended for the vast majority of tables that store frequently accessed data, with throughput (reads and writes) as the dominant table cost.",
-                },
-                {
-                  value: "STANDARD_INFREQUENT_ACCESS",
-                  label: "DynamoDB Standard-IA",
-                  description: "Recommended for tables that store data that is infrequently accessed, with storage as the dominant table cost.",
-                },
-              ]}
-            />
-          </FormSection>
-          <FormSection title="Read/write capacity settings">
-            <RadioCards
-              legend="Capacity mode"
-              name="capacity-mode"
-              value={input.capacityMode}
-              onChange={(capacityMode) => update({ capacityMode })}
-              options={[
-                {
-                  value: "on-demand",
-                  label: "On-demand",
-                  description: "Simplify billing by paying for the actual reads and writes your application performs.",
-                },
-                {
-                  value: "provisioned",
-                  label: "Provisioned",
-                  description: "Manage and optimize your costs by allocating read/write capacity in advance.",
-                },
-              ]}
-            />
-            {input.capacityMode === "provisioned" && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="read-capacity" label="Read capacity units" description="Provisioned capacity units for reads, from 1 to 40,000." error={shown("readCapacity")}>
-                  <TextInput id="read-capacity" type="number" min={1} value={read} onChange={(event) => setRead(event.target.value)} />
-                </Field>
-                <Field id="write-capacity" label="Write capacity units" description="Provisioned capacity units for writes, from 1 to 40,000." error={shown("writeCapacity")}>
-                  <TextInput id="write-capacity" type="number" min={1} value={write} onChange={(event) => setWrite(event.target.value)} />
-                </Field>
-              </div>
+            {input.settings === "customize" && (
+              <>
+                <Container
+                  header={
+                    <Header variant="h2" description="Choose a table class that optimizes for your table's storage and access needs.">
+                      Table class
+                    </Header>
+                  }
+                >
+                  <Tiles
+                    ariaLabel="Table class"
+                    value={input.tableClass}
+                    onChange={({ detail }) => update({ tableClass: detail.value as CreateTableInput["tableClass"] })}
+                    items={[
+                      {
+                        value: "STANDARD",
+                        label: "DynamoDB Standard",
+                        description:
+                          "The default general-purpose table class. Recommended for the vast majority of tables that store frequently accessed data, with throughput (reads and writes) as the dominant table cost.",
+                      },
+                      {
+                        value: "STANDARD_INFREQUENT_ACCESS",
+                        label: "DynamoDB Standard-IA",
+                        description: "Recommended for tables that store data that is infrequently accessed, with storage as the dominant table cost.",
+                      },
+                    ]}
+                  />
+                </Container>
+                <Container header={<Header variant="h2">Read/write capacity settings</Header>}>
+                  <SpaceBetween size="l">
+                    <Tiles
+                      ariaLabel="Capacity mode"
+                      value={input.capacityMode}
+                      onChange={({ detail }) => update({ capacityMode: detail.value as CreateTableInput["capacityMode"] })}
+                      items={[
+                        {
+                          value: "on-demand",
+                          label: "On-demand",
+                          description: "Simplify billing by paying for the actual reads and writes your application performs.",
+                        },
+                        {
+                          value: "provisioned",
+                          label: "Provisioned",
+                          description: "Manage and optimize your costs by allocating read/write capacity in advance.",
+                        },
+                      ]}
+                    />
+                    {input.capacityMode === "provisioned" && (
+                      <Grid gridDefinition={[{ colspan: { default: 12, s: 6 } }, { colspan: { default: 12, s: 6 } }]}>
+                        <FormField
+                          label="Read capacity units"
+                          description="Provisioned capacity units for reads, from 1 to 40,000."
+                          errorText={shown("readCapacity")}
+                        >
+                          <Input type="number" value={read} onChange={({ detail }) => setRead(detail.value)} invalid={Boolean(shown("readCapacity"))} />
+                        </FormField>
+                        <FormField
+                          label="Write capacity units"
+                          description="Provisioned capacity units for writes, from 1 to 40,000."
+                          errorText={shown("writeCapacity")}
+                        >
+                          <Input type="number" value={write} onChange={({ detail }) => setWrite(detail.value)} invalid={Boolean(shown("writeCapacity"))} />
+                        </FormField>
+                      </Grid>
+                    )}
+                  </SpaceBetween>
+                </Container>
+                <Container
+                  header={
+                    <Header
+                      variant="h2"
+                      description="All user data stored in DynamoDB is fully encrypted at rest. By default, DynamoDB manages the encryption key, and you are not charged any fee for using it."
+                    >
+                      Encryption at rest
+                    </Header>
+                  }
+                >
+                  <Tiles
+                    ariaLabel="Encryption key management"
+                    value="owned"
+                    columns={1}
+                    items={[
+                      { value: "owned", label: "Owned by Amazon DynamoDB", description: "The AWS owned key is used. Default." },
+                      { value: "aws-managed", label: "AWS managed key", description: "Key alias: aws/dynamodb.", disabled: true },
+                      { value: "customer", label: "Stored in your account, and owned and managed by you", description: "A customer managed key.", disabled: true },
+                    ]}
+                  />
+                </Container>
+              </>
             )}
-          </FormSection>
-          <FormSection title="Encryption at rest" description="All user data stored in DynamoDB is fully encrypted at rest. By default, DynamoDB manages the encryption key, and you are not charged any fee for using it.">
-            <RadioCards
-              legend="Encryption key management"
-              name="encryption"
-              value="owned"
-              onChange={() => undefined}
-              columns={1}
-              options={[
-                { value: "owned", label: "Owned by Amazon DynamoDB", description: "The AWS owned key is used. Default." },
-                { value: "aws-managed", label: "AWS managed key", description: "Key alias: aws/dynamodb.", disabled: true },
-                { value: "customer", label: "Stored in your account, and owned and managed by you", description: "A customer managed key.", disabled: true },
-              ]}
-            />
-          </FormSection>
-        </>
-      )}
 
-      <TagsSection tags={input.tags} onChange={(tags) => update({ tags })} error={shown("tags")} />
-
-      {error && !Object.values(errors).some(Boolean) && (
-        <div className="mt-4">
-          <Alert kind="error">{error}</Alert>
-        </div>
-      )}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button variant="ghost" onClick={cancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary">
-          Create table
-        </Button>
-      </div>
-    </form>
+            <TagsSection tags={input.tags} onChange={(tags) => update({ tags })} error={shown("tags")} />
+          </SpaceBetween>
+        </Form>
+      </form>
+    </ContentLayout>
   );
 }
 
 function DefaultSettingsTable() {
-  const rows: Array<[string, string, string]> = [
+  const rows = [
     ["Table class", "DynamoDB Standard", "Yes"],
     ["Capacity mode", "On-demand", "Yes"],
     ["Maximum read request units", "-", "Yes"],
@@ -710,32 +867,24 @@ function DefaultSettingsTable() {
     ["Encryption key management", "Owned by Amazon DynamoDB", "Yes"],
     ["Deletion protection", "Off", "Yes"],
     ["Resource-based policy", "Not active", "Yes"],
-  ];
+  ].map(([setting, value, editable]) => ({ setting, value, editable }));
   return (
-    <div>
-      <h3 className="text-[13.5px] font-semibold">Default table settings</h3>
-      <p className="text-[12.5px] text-[#536780]">These are the default settings for your new table. You can change some of these settings after creating the table.</p>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-[#d7e2f2]">
-        <table aria-label="Default table settings" className="w-full min-w-[480px] text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-[#d7e2f2] text-[12.5px] font-semibold text-[#334a68]">
-              <th scope="col" className="px-3 py-2">Setting</th>
-              <th scope="col" className="px-3 py-2">Value</th>
-              <th scope="col" className="px-3 py-2">Editable after creation</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(([setting, value, editable]) => (
-              <tr key={setting} className="border-b border-[#eef2f7] last:border-b-0">
-                <td className="px-3 py-2">{setting}</td>
-                <td className="px-3 py-2 text-[#334a68]">{value}</td>
-                <td className="px-3 py-2 text-[#334a68]">{editable}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <Table
+      variant="embedded"
+      items={rows}
+      trackBy="setting"
+      ariaLabels={{ tableLabel: "Default table settings" }}
+      header={
+        <Header variant="h3" description="These are the default settings for your new table. You can change some of these settings after creating the table.">
+          Default table settings
+        </Header>
+      }
+      columnDefinitions={[
+        { id: "setting", header: "Setting", isRowHeader: true, cell: (row) => row.setting },
+        { id: "value", header: "Value", cell: (row) => row.value },
+        { id: "editable", header: "Editable after creation", cell: (row) => row.editable },
+      ]}
+    />
   );
 }
 
@@ -751,27 +900,39 @@ function TagsSection({
   const set = (index: number, patch: Partial<{ key: string; value: string }>) =>
     onChange(tags.map((tag, position) => (position === index ? { ...tag, ...patch } : tag)));
   return (
-    <FormSection title="Tags" description="Tags are pairs of keys and optional values, that you can assign to AWS resources. You can use tags to control access to your resources or track your AWS spending.">
-      {tags.length === 0 && <p className="text-[13px] text-[#536780]">No tags are associated with the resource.</p>}
-      {tags.map((tag, index) => (
-        <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-          <Field id={`tag-key-${index}`} label="Key">
-            <TextInput id={`tag-key-${index}`} value={tag.key} onChange={(event) => set(index, { key: event.target.value })} placeholder="Enter key" />
-          </Field>
-          <Field id={`tag-value-${index}`} label="Value - optional">
-            <TextInput id={`tag-value-${index}`} value={tag.value} onChange={(event) => set(index, { value: event.target.value })} placeholder="Enter value" />
-          </Field>
-          <Button onClick={() => onChange(tags.filter((_, position) => position !== index))}>Remove</Button>
-        </div>
-      ))}
-      {error && <p className="text-[12.5px] text-[#b52b3a]">{error}</p>}
-      <div>
-        <Button disabled={tags.length >= 50} onClick={() => onChange([...tags, { key: "", value: "" }])}>
-          Add new tag
-        </Button>
-        <p className="mt-1 text-[12px] text-[#536780]">You can add {50 - tags.length} more tags.</p>
-      </div>
-    </FormSection>
+    <Container
+      header={
+        <Header
+          variant="h2"
+          description="Tags are pairs of keys and optional values, that you can assign to AWS resources. You can use tags to control access to your resources or track your AWS spending."
+        >
+          Tags
+        </Header>
+      }
+    >
+      <FormField errorText={error} stretch>
+        <AttributeEditor
+          items={tags}
+          addButtonText="Add new tag"
+          removeButtonText="Remove"
+          disableAddButton={tags.length >= 50}
+          onAddButtonClick={() => onChange([...tags, { key: "", value: "" }])}
+          onRemoveButtonClick={({ detail }) => onChange(tags.filter((_, position) => position !== detail.itemIndex))}
+          empty="No tags are associated with the resource."
+          additionalInfo={`You can add ${50 - tags.length} more tags.`}
+          definition={[
+            {
+              label: "Key",
+              control: (tag, index) => <Input value={tag.key} onChange={({ detail }) => set(index, { key: detail.value })} placeholder="Enter key" />,
+            },
+            {
+              label: "Value - optional",
+              control: (tag, index) => <Input value={tag.value} onChange={({ detail }) => set(index, { value: detail.value })} placeholder="Enter value" />,
+            },
+          ]}
+        />
+      </FormField>
+    </Container>
   );
 }
 
@@ -787,7 +948,7 @@ function TableDetailView({
   onTab,
   onDelete,
 }: {
-  table: Table;
+  table: DynamoTable;
   tab: TableTab;
   go: (view: View) => void;
   open: (view: View) => void;
@@ -795,124 +956,139 @@ function TableDetailView({
   onDelete: () => void;
 }) {
   const size = table.items.reduce((sum, item) => sum + itemSize(item), 0);
+  const overview = (
+    <SpaceBetween size="l">
+      <Container header={<Header variant="h2">General information</Header>}>
+        <Details
+          items={[
+            { label: "Partition key", value: keyLabel(table.partitionKey) },
+            { label: "Sort key", value: keyLabel(table.sortKey) },
+            { label: "Capacity mode", value: table.capacityMode === "on-demand" ? "On-demand" : "Provisioned" },
+            { label: "Table status", value: <TableStatus table={table} /> },
+            { label: "Point-in-time recovery (PITR)", value: table.pitr ? "On" : "Off" },
+            { label: "Table class", value: tableClassLabel(table) },
+            { label: "Creation date", value: formatDate(table.createdAt) },
+            { label: "Encryption", value: "Owned by Amazon DynamoDB" },
+            {
+              label: "Amazon Resource Name (ARN)",
+              value: (
+                <CopyToClipboard
+                  variant="inline"
+                  textToCopy={tableArn(table.name)}
+                  copyButtonAriaLabel="Copy ARN"
+                  copySuccessText="ARN copied"
+                  copyErrorText="ARN couldn't be copied"
+                />
+              ),
+            },
+          ]}
+        />
+      </Container>
+      <Container header={<Header variant="h2">Items summary</Header>}>
+        <Details
+          items={[
+            { label: "Item count", value: table.items.length },
+            { label: "Table size", value: formatBytes(size) },
+            { label: "Average item size", value: formatBytes(table.items.length ? Math.round(size / table.items.length) : 0) },
+          ]}
+        />
+      </Container>
+      {table.capacityMode === "provisioned" && (
+        <Container header={<Header variant="h2">Capacity</Header>}>
+          <Details
+            items={[
+              { label: "Read capacity units", value: table.readCapacity },
+              { label: "Write capacity units", value: table.writeCapacity },
+            ]}
+          />
+        </Container>
+      )}
+    </SpaceBetween>
+  );
+
   return (
-    <div>
-      <Breadcrumbs items={[ddbCrumb(go), { label: "Tables", onClick: () => go({ name: "tables" }) }, { label: table.name }]} />
-      <PageHeading
-        title={table.name}
-        actions={
-          <>
-            <Button onClick={onDelete}>Delete table</Button>
-            <Button variant="primary" onClick={() => open({ name: "explore", table: table.name })}>
-              Explore table items
-            </Button>
-          </>
-        }
-      />
+    <ContentLayout
+      breadcrumbs={
+        <Crumbs
+          items={[
+            { label: "DynamoDB", onClick: () => go({ name: "dashboard" }) },
+            { label: "Tables", onClick: () => go({ name: "tables" }) },
+            { label: table.name },
+          ]}
+        />
+      }
+      header={
+        <Header
+          variant="h1"
+          actions={
+            <SpaceBetween direction="horizontal" size="xs">
+              <Button onClick={onDelete}>Delete table</Button>
+              <Button variant="primary" onClick={() => open({ name: "explore", table: table.name })}>
+                Explore table items
+              </Button>
+            </SpaceBetween>
+          }
+        >
+          {table.name}
+        </Header>
+      }
+    >
       <Tabs
-        label="Table details"
-        active={tab}
-        onChange={onTab}
+        ariaLabel="Table details"
+        activeTabId={tab}
+        onChange={({ detail }) => onTab(detail.activeTabId as TableTab)}
         tabs={[
-          { id: "overview", label: "Overview" },
-          { id: "indexes", label: "Indexes", disabled: true },
-          { id: "monitor", label: "Monitor", disabled: true },
-          { id: "global-tables", label: "Global tables", disabled: true },
-          { id: "backups", label: "Backups" },
-          { id: "exports", label: "Exports and streams", disabled: true },
-          { id: "additional-settings", label: "Additional settings", disabled: true },
+          { id: "overview", label: "Overview", content: overview },
+          { id: "indexes", label: "Indexes", disabled: true, disabledReason: NOT_IN_LAB },
+          { id: "monitor", label: "Monitor", disabled: true, disabledReason: NOT_IN_LAB },
+          { id: "global-tables", label: "Global tables", disabled: true, disabledReason: NOT_IN_LAB },
+          { id: "backups", label: "Backups", content: <BackupsTab table={table} onEdit={() => go({ name: "edit-pitr", table: table.name })} /> },
+          { id: "exports", label: "Exports and streams", disabled: true, disabledReason: NOT_IN_LAB },
+          { id: "additional-settings", label: "Additional settings", disabled: true, disabledReason: NOT_IN_LAB },
         ]}
       />
-      {tab === "backups" ? (
-        <BackupsTab table={table} onEdit={() => go({ name: "edit-pitr", table: table.name })} />
-      ) : (
-        <>
-          <DetailsCard
-            title="General information"
-            items={[
-              { label: "Partition key", value: keyLabel(table.partitionKey) },
-              { label: "Sort key", value: keyLabel(table.sortKey) },
-              { label: "Capacity mode", value: table.capacityMode === "on-demand" ? "On-demand" : "Provisioned" },
-              { label: "Table status", value: <TableStatus table={table} /> },
-              { label: "Point-in-time recovery (PITR)", value: table.pitr ? "On" : "Off" },
-              { label: "Table class", value: tableClassLabel(table) },
-              { label: "Creation date", value: formatDate(table.createdAt) },
-              { label: "Encryption", value: "Owned by Amazon DynamoDB" },
-              { label: "Amazon Resource Name (ARN)", value: <span className="break-all font-mono text-[12.5px]">{tableArn(table.name)}</span> },
-            ]}
-          />
-          <DetailsCard
-            title="Items summary"
-            items={[
-              { label: "Item count", value: table.items.length },
-              { label: "Table size", value: formatBytes(size) },
-              { label: "Average item size", value: formatBytes(table.items.length ? Math.round(size / table.items.length) : 0) },
-            ]}
-          />
-          {table.capacityMode === "provisioned" && (
-            <DetailsCard
-              title="Capacity"
-              items={[
-                { label: "Read capacity units", value: table.readCapacity },
-                { label: "Write capacity units", value: table.writeCapacity },
-              ]}
-            />
-          )}
-        </>
-      )}
-    </div>
+    </ContentLayout>
   );
 }
 
-function BackupsTab({ table, onEdit }: { table: Table; onEdit: () => void }) {
+function BackupsTab({ table, onEdit }: { table: DynamoTable; onEdit: () => void }) {
   return (
-    <>
-      <Card
-        title="Point-in-time recovery (PITR)"
-        description="Point-in-time recovery helps protect your DynamoDB tables from accidental write or delete operations. With PITR, you can restore a table to any second within the backup recovery period."
-        actions={
-          <>
-            <Button disabled title="Not part of this lab">
-              Restore
-            </Button>
-            <Button onClick={onEdit}>Edit</Button>
-          </>
+    <SpaceBetween size="l">
+      <Container
+        header={
+          <Header
+            variant="h2"
+            info={info}
+            description="Point-in-time recovery helps protect your DynamoDB tables from accidental write or delete operations. With PITR, you can restore a table to any second within the backup recovery period."
+            actions={
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button disabled disabledReason={NOT_IN_LAB}>
+                  Restore
+                </Button>
+                <Button onClick={onEdit}>Edit</Button>
+              </SpaceBetween>
+            }
+          >
+            Point-in-time recovery (PITR)
+          </Header>
         }
-        className="mb-4"
       >
-        <dl className="grid gap-4 border-t border-[#eef2f7] px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
-          <KeyValue label="Status">
-            {table.pitr ? <StatusIndicator tone="ok">On</StatusIndicator> : <StatusIndicator tone="stopped">Off</StatusIndicator>}
-          </KeyValue>
-          {table.pitr && (
-            <>
-              <KeyValue label="Backup recovery period">{table.pitr.recoveryPeriodDays} days</KeyValue>
-              <KeyValue label="Earliest restorable time">{formatDate(table.pitr.enabledAt)}</KeyValue>
-              <KeyValue label="Latest restorable time">{formatDate(table.pitr.enabledAt)}</KeyValue>
-            </>
-          )}
-        </dl>
-      </Card>
-      <DataTable
-        label="Backups"
-        title="Backups"
-        description="On-demand backups of this table."
-        rows={[] as Array<{ name: string }>}
-        rowKey={(row) => row.name}
-        actions={
-          <Button disabled title="Not part of this lab">
-            Create backup
-          </Button>
-        }
-        emptyTitle="No backups"
-        emptyBody="On-demand backups aren't part of this lab."
-        columns={[
-          { header: "Backup name", cell: (row) => row.name },
-          { header: "Status", cell: () => "-" },
-          { header: "Creation time", cell: () => "-" },
-        ]}
-      />
-    </>
+        <Details
+          columns={4}
+          items={[
+            { label: "Status", value: table.pitr ? <Status tone="ok">On</Status> : <Status tone="stopped">Off</Status> },
+            ...(table.pitr
+              ? [
+                  { label: "Backup recovery period", value: `${table.pitr.recoveryPeriodDays} days` },
+                  { label: "Earliest restorable time", value: formatDate(table.pitr.enabledAt) },
+                  { label: "Latest restorable time", value: formatDate(table.pitr.enabledAt) },
+                ]
+              : []),
+          ]}
+        />
+      </Container>
+      <OnDemandBackups thirdColumn="Creation time" description="On-demand backups of this table." />
+    </SpaceBetween>
   );
 }
 
@@ -921,7 +1097,7 @@ function EditPitrView({
   go,
   onSave,
 }: {
-  table: Table;
+  table: DynamoTable;
   go: (view: View) => void;
   onSave: (input: { enabled: boolean; recoveryPeriodDays: number }) => string | null;
 }) {
@@ -930,47 +1106,54 @@ function EditPitrView({
   const [error, setError] = useState<string | null>(null);
   const cancel = () => go({ name: "table", table: table.name, tab: "backups" });
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        setError(onSave({ enabled, recoveryPeriodDays: Number(days) }));
-      }}
-    >
-      <Breadcrumbs
-        items={[ddbCrumb(go), { label: "Tables", onClick: () => go({ name: "tables" }) }, { label: table.name, onClick: cancel }, { label: "Edit point-in-time recovery" }]}
-      />
-      <PageHeading title="Edit point-in-time recovery" info />
-      <FormSection title="Point-in-time recovery settings">
-        <Checkbox
-          label="Turn on point-in-time recovery"
-          description="Continuous backups let you restore the table to any second in the backup recovery period. Billed per GB of table data (simulated)."
-          checked={enabled}
-          onChange={setEnabled}
+    <ContentLayout
+      breadcrumbs={
+        <Crumbs
+          items={[
+            { label: "DynamoDB", onClick: () => go({ name: "dashboard" }) },
+            { label: "Tables", onClick: () => go({ name: "tables" }) },
+            { label: table.name, onClick: cancel },
+            { label: "Edit point-in-time recovery" },
+          ]}
         />
-        {enabled && (
-          <Field id="recovery-period" label="Backup recovery period" description="The number of days of backups to keep, between 1 and 35. The default is 35 days.">
-            <div className="flex max-w-[200px] items-center gap-2">
-              <TextInput id="recovery-period" type="number" min={1} max={35} value={days} onChange={(event) => setDays(event.target.value)} />
-              <span className="text-[13px] text-[#536780]">days</span>
-            </div>
-          </Field>
-        )}
-      </FormSection>
-      {error && (
-        <div className="mt-4">
-          <Alert kind="error">{error}</Alert>
-        </div>
-      )}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button variant="ghost" onClick={cancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary">
-          Save changes
-        </Button>
-      </div>
-    </form>
+      }
+      header={
+        <Header variant="h1" info={info}>
+          Edit point-in-time recovery
+        </Header>
+      }
+    >
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          setError(onSave({ enabled, recoveryPeriodDays: Number(days) }));
+        }}
+      >
+        <Form errorText={error} actions={<FormButtons onCancel={cancel} submitLabel="Save changes" />}>
+          <Container header={<Header variant="h2">Point-in-time recovery settings</Header>}>
+            <SpaceBetween size="l">
+              <Checkbox
+                checked={enabled}
+                onChange={({ detail }) => setEnabled(detail.checked)}
+                description="Continuous backups let you restore the table to any second in the backup recovery period. Billed per GB of table data (simulated)."
+              >
+                Turn on point-in-time recovery
+              </Checkbox>
+              {enabled && (
+                <FormField
+                  label="Backup recovery period"
+                  description="The number of days of backups to keep, between 1 and 35. The default is 35 days."
+                  constraintText="Days"
+                >
+                  <Input type="number" value={days} onChange={({ detail }) => setDays(detail.value)} />
+                </FormField>
+              )}
+            </SpaceBetween>
+          </Container>
+        </Form>
+      </form>
+    </ContentLayout>
   );
 }
 
@@ -978,38 +1161,13 @@ function EditPitrView({
 /* Explore items                                                          */
 /* ---------------------------------------------------------------------- */
 
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: Array<{ value: T; label: string }>;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full border border-[#bfd0e7] bg-white p-0.5">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={`h-7 rounded-full px-3.5 text-[12.5px] font-semibold ${
-            value === option.value ? "bg-[#2453d4] text-white" : "text-[#4b607a] hover:text-[#142d4e]"
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const emptyFilter = (): ReadFilter => ({ attribute: "", type: "S", condition: "=", value: "" });
+
+const FILTER_TYPE_OPTIONS = [
+  { value: "S", label: "String" },
+  { value: "N", label: "Number" },
+  { value: "BOOL", label: "Boolean" },
+];
 
 function ExploreView({
   sim,
@@ -1020,7 +1178,7 @@ function ExploreView({
   onDelete,
 }: {
   sim: DynamoState;
-  table: Table | null;
+  table: DynamoTable | null;
   go: (view: View) => void;
   open: (view: View) => void;
   onRun: (table: string, request: Parameters<typeof readItems>[2]) => { error: string | null; run: ReadRun | null };
@@ -1036,6 +1194,7 @@ function ExploreView({
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState<ReadRun | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [itemFilter, setItemFilter] = useState("");
 
   const tables = sim.tables.filter((item) => item.name.toLowerCase().includes(tableFilter.trim().toLowerCase()));
 
@@ -1071,201 +1230,275 @@ function ExploreView({
   const items = shown ? shown.items : table ? sortedItems(table) : [];
   const keyNames = table ? [table.partitionKey.name, ...(table.sortKey ? [table.sortKey.name] : [])] : [];
   const otherNames = [...new Set(items.flatMap((item) => Object.keys(item)))].filter((name) => !keyNames.includes(name)).sort();
-  const columns: Column<Item>[] = [...keyNames, ...otherNames].map((name) => ({
-    header: name,
-    text: (item) => displayValue(item[name]),
-    cell: (item) => (item[name] ? <span className={keyNames.includes(name) ? "font-medium text-[#142d4e]" : ""}>{displayValue(item[name])}</span> : <span className="text-[#a7b2c2]">-</span>),
-  }));
+  const names = [...keyNames, ...otherNames];
+  const needle = itemFilter.trim().toLowerCase();
+  const visibleItems = needle ? items.filter((item) => names.some((name) => item[name] && displayValue(item[name]).toLowerCase().includes(needle))) : items;
+  const selectedItems = table ? visibleItems.filter((item) => selected.includes(itemKey(table, item))) : [];
+
+  const tablesPanel = (
+    <Container header={<Header variant="h2" counter={`(${sim.tables.length})`}>Tables</Header>}>
+      <SpaceBetween size="s">
+        <TextFilter
+          filteringText={tableFilter}
+          onChange={({ detail }) => setTableFilter(detail.filteringText)}
+          filteringPlaceholder="Find tables by table name"
+          filteringAriaLabel="Find tables"
+        />
+        {sim.tables.length === 0 ? (
+          <Box color="text-body-secondary">No tables</Box>
+        ) : (
+          <RadioGroup
+            ariaLabel="Tables"
+            value={table?.name ?? null}
+            onChange={({ detail }) => open({ name: "explore", table: detail.value })}
+            items={tables.map((item) => ({ value: item.name, label: item.name }))}
+          />
+        )}
+      </SpaceBetween>
+    </Container>
+  );
+
+  const crumbs = (
+    <Crumbs
+      items={[{ label: "DynamoDB", onClick: () => go({ name: "dashboard" }) }, { label: "Explore items" }, ...(table ? [{ label: table.name }] : [])]}
+    />
+  );
+
+  if (!table) {
+    return (
+      <ContentLayout breadcrumbs={crumbs} header={<Header variant="h1">Explore items</Header>}>
+        <Grid gridDefinition={[{ colspan: { default: 12, l: 3 } }, { colspan: { default: 12, l: 9 } }]}>
+          {tablesPanel}
+          <Container header={<Header variant="h2">No table selected</Header>}>
+            <SpaceBetween size="m">
+              <Box color="text-body-secondary">Create a table first, then come back to add and read items.</Box>
+              <Button variant="primary" onClick={() => go({ name: "create-table" })}>
+                Create table
+              </Button>
+            </SpaceBetween>
+          </Container>
+        </Grid>
+      </ContentLayout>
+    );
+  }
+
+  const sortKey = table.sortKey;
 
   return (
-    <div>
-      <Breadcrumbs items={[ddbCrumb(go), { label: "Explore items" }, ...(table ? [{ label: table.name }] : [])]} />
-      <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <Card title="Tables" count={sim.tables.length}>
-          <div className="border-t border-[#eef2f7] px-4 py-3">
-            <input
-              type="search"
-              aria-label="Find tables"
-              placeholder="Find tables by table name"
-              value={tableFilter}
-              onChange={(event) => setTableFilter(event.target.value)}
-              className={inputClass}
-            />
-            <ul className="mt-3 space-y-1">
-              {tables.map((item) => (
-                <li key={item.name}>
-                  <label className="flex items-center gap-2 text-[13px]">
-                    <input
-                      type="radio"
-                      name="explore-table"
-                      checked={item.name === table?.name}
-                      onChange={() => open({ name: "explore", table: item.name })}
-                      className="size-4 accent-[#2453d4]"
-                    />
-                    {item.name}
-                  </label>
-                </li>
-              ))}
-              {sim.tables.length === 0 && <li className="text-[12.5px] text-[#536780]">No tables</li>}
-            </ul>
-          </div>
-        </Card>
-
-        <div className="min-w-0">
-          {!table ? (
-            <Card title="No table selected">
-              <div className="border-t border-[#eef2f7] px-5 py-4">
-                <p className="text-[13px] text-[#536780]">Create a table first, then come back to add and read items.</p>
-                <Button variant="primary" className="mt-3" onClick={() => go({ name: "create-table" })}>
-                  Create table
-                </Button>
-              </div>
-            </Card>
-          ) : (
-            <>
-              <PageHeading title={table.name} description="Explore items in the table. Choose Scan to read every item, or Query to read the items for one partition key value." />
-              <form onSubmit={runRequest} noValidate>
-                <Card title="Scan or query items">
-                  <div className="space-y-4 border-t border-[#eef2f7] px-5 py-4">
-                    <Segmented
-                      label="Scan or query"
-                      value={mode}
-                      onChange={(next) => {
-                        setMode(next);
-                        setError(null);
-                      }}
-                      options={[
-                        { value: "scan", label: "Scan" },
-                        { value: "query", label: "Query" },
-                      ]}
-                    />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field id="read-source" label="Select a table or index">
-                        <Select id="read-source" value={table.name} onChange={() => undefined} options={[{ value: table.name, label: `Table - ${table.name}` }]} />
-                      </Field>
-                      <Field id="projection" label="Select attribute projection">
-                        <Select id="projection" value="all" disabled onChange={() => undefined} options={[{ value: "all", label: "All attributes" }]} />
-                      </Field>
-                    </div>
-                    {mode === "query" && (
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <Field id="partition-value" label={`${table.partitionKey.name} (Partition key)`}>
-                          <TextInput
-                            id="partition-value"
-                            value={partitionValue}
-                            onChange={(event) => setPartitionValue(event.target.value)}
-                            placeholder="Enter partition key value"
-                            autoComplete="off"
-                          />
-                        </Field>
-                        {table.sortKey && (
-                          <fieldset>
-                            <legend className="text-[13px] font-semibold">{table.sortKey.name} (Sort key) - optional</legend>
-                            <div className="mt-1.5 flex flex-wrap gap-2 sm:flex-nowrap">
-                              <select aria-label="Sort key condition" className={`${inputClass} sm:max-w-[190px]`} value={operator} onChange={(event) => setOperator(event.target.value as SortOperator)}>
-                                {SORT_OPERATORS.map((option) => (
-                                  <option key={option.value} value={option.value}>
-                                    {option.label}
-                                  </option>
-                                ))}
-                              </select>
-                              <input aria-label="Sort key value" className={inputClass} value={sortValue} onChange={(event) => setSortValue(event.target.value)} placeholder="Enter sort key value" />
-                              {operator === "between" && (
-                                <input aria-label="Sort key upper value" className={inputClass} value={sortValue2} onChange={(event) => setSortValue2(event.target.value)} placeholder="and" />
-                              )}
-                            </div>
-                          </fieldset>
-                        )}
-                      </div>
-                    )}
-                    <fieldset>
-                      <legend className="text-[13px] font-semibold">Filters - optional</legend>
-                      <div className="mt-1.5 space-y-2">
-                        {filters.map((filter, index) => (
-                          <div key={index} className="grid items-center gap-2 sm:grid-cols-[1fr_110px_150px_1fr_auto]">
-                            <input aria-label={`Filter ${index + 1} attribute name`} className={inputClass} value={filter.attribute} onChange={(event) => setFilter(index, { attribute: event.target.value })} placeholder="Enter attribute name" />
-                            <select aria-label={`Filter ${index + 1} type`} className={inputClass} value={filter.type} onChange={(event) => setFilter(index, { type: event.target.value as ReadFilter["type"] })}>
-                              <option value="S">String</option>
-                              <option value="N">Number</option>
-                              <option value="BOOL">Boolean</option>
-                            </select>
-                            <select aria-label={`Filter ${index + 1} condition`} className={inputClass} value={filter.condition} onChange={(event) => setFilter(index, { condition: event.target.value as FilterCondition })}>
-                              {FILTER_CONDITIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
-                            <input aria-label={`Filter ${index + 1} value`} className={inputClass} value={filter.value} disabled={filter.condition === "exists"} onChange={(event) => setFilter(index, { value: event.target.value })} placeholder="Enter attribute value" />
-                            <Button onClick={() => setFilters((current) => current.filter((_, position) => position !== index))}>Remove</Button>
-                          </div>
-                        ))}
-                        <Button onClick={() => setFilters((current) => [...current, emptyFilter()])}>
-                          <PlusIcon width={14} height={14} />
-                          Add filter
-                        </Button>
-                      </div>
-                    </fieldset>
-                    {error && <Alert kind="error">{error}</Alert>}
-                    <div className="flex gap-2">
-                      <Button type="submit" variant="primary">
-                        Run
-                      </Button>
-                      <Button variant="ghost" onClick={reset}>
-                        Reset
-                      </Button>
-                    </div>
-                  </div>
-                </Card>
-              </form>
-
-              {shown && (
-                <div className="mt-4 space-y-2">
-                  <Alert kind="success">
-                    Completed · Items returned: {shown.returned} · Items scanned: {shown.scanned} · Efficiency: {efficiency(shown)}% · RCUs consumed:{" "}
-                    {shown.rcu}
-                  </Alert>
-                  <Alert kind="info" title="Read cost at scale (simulated)">
-                    {shown.mode === "scan"
-                      ? `A scan reads every item, then applies filters. If ${table.name} held ${AT_SCALE_ITEMS.toLocaleString("en-US")} items of this size, this scan would read all of them and consume about ${rcuAtScale(table, shown).toLocaleString("en-US")} RCUs.`
-                      : `A query reads only the items with this partition key value. Even with ${AT_SCALE_ITEMS.toLocaleString("en-US")} items in ${table.name}, this query would still read ${shown.scanned} item(s) and consume about ${rcuAtScale(table, shown)} RCUs.`}
-                  </Alert>
-                </div>
-              )}
-
-              <div className="mt-4">
-                <DataTable
-                  label="Items returned"
-                  title="Items returned"
-                  rows={items}
-                  rowKey={(item) => itemKey(table, item)}
-                  selectable
-                  multiSelect
-                  selected={selected}
-                  onSelect={setSelected}
-                  filterPlaceholder="Find items"
-                  minWidth={560}
-                  actions={
-                    <>
-                      <Button disabled={selected.length === 0} onClick={() => onDelete(selected)}>
-                        <TrashIcon width={14} height={14} />
-                        Delete items
-                      </Button>
-                      <Button variant="primary" onClick={() => go({ name: "create-item", table: table.name })}>
-                        Create item
-                      </Button>
-                    </>
-                  }
-                  emptyTitle="The query did not return any results"
-                  emptyBody={shown ? "Try a different partition key value or remove filters." : "This table has no items yet. Choose Create item to add one."}
-                  columns={columns}
+    <ContentLayout
+      breadcrumbs={crumbs}
+      header={
+        <Header variant="h1" description="Explore items in the table. Choose Scan to read every item, or Query to read the items for one partition key value.">
+          {table.name}
+        </Header>
+      }
+    >
+      <Grid gridDefinition={[{ colspan: { default: 12, l: 3 } }, { colspan: { default: 12, l: 9 } }]}>
+        {tablesPanel}
+        <SpaceBetween size="l">
+          <form onSubmit={runRequest} noValidate>
+            <Container header={<Header variant="h2">Scan or query items</Header>}>
+              <SpaceBetween size="l">
+                <SegmentedControl
+                  label="Scan or query"
+                  selectedId={mode}
+                  onChange={({ detail }) => {
+                    setMode(detail.selectedId as "scan" | "query");
+                    setError(null);
+                  }}
+                  options={[
+                    { id: "scan", text: "Scan" },
+                    { id: "query", text: "Query" },
+                  ]}
                 />
-              </div>
-            </>
+                <Grid gridDefinition={[{ colspan: { default: 12, s: 6 } }, { colspan: { default: 12, s: 6 } }]}>
+                  <FormField label="Select a table or index">
+                    <Select
+                      selectedOption={{ value: table.name, label: `Table - ${table.name}` }}
+                      options={[{ value: table.name, label: `Table - ${table.name}` }]}
+                      onChange={() => undefined}
+                    />
+                  </FormField>
+                  <FormField label="Select attribute projection">
+                    <Select disabled selectedOption={{ value: "all", label: "All attributes" }} options={[{ value: "all", label: "All attributes" }]} onChange={() => undefined} />
+                  </FormField>
+                </Grid>
+                {mode === "query" && (
+                  <Grid gridDefinition={[{ colspan: { default: 12, s: 6 } }, { colspan: { default: 12, s: 6 } }]}>
+                    <FormField label={`${table.partitionKey.name} (Partition key)`}>
+                      <Input
+                        value={partitionValue}
+                        onChange={({ detail }) => setPartitionValue(detail.value)}
+                        placeholder="Enter partition key value"
+                        autoComplete={false}
+                      />
+                    </FormField>
+                    {sortKey ? (
+                      <FormField label={`${sortKey.name} (Sort key) - optional`} stretch>
+                        <SpaceBetween size="xs">
+                          <Select
+                            ariaLabel="Sort key condition"
+                            selectedOption={SORT_OPERATORS.find((option) => option.value === operator) ?? null}
+                            onChange={({ detail }) => setOperator(detail.selectedOption.value as SortOperator)}
+                            options={SORT_OPERATORS}
+                          />
+                          <Input ariaLabel="Sort key value" value={sortValue} onChange={({ detail }) => setSortValue(detail.value)} placeholder="Enter sort key value" />
+                          {operator === "between" && (
+                            <Input ariaLabel="Sort key upper value" value={sortValue2} onChange={({ detail }) => setSortValue2(detail.value)} placeholder="and" />
+                          )}
+                        </SpaceBetween>
+                      </FormField>
+                    ) : (
+                      <div />
+                    )}
+                  </Grid>
+                )}
+                <FormField label="Filters - optional" stretch>
+                  <AttributeEditor
+                    items={filters}
+                    addButtonText="Add filter"
+                    removeButtonText="Remove"
+                    onAddButtonClick={() => setFilters((current) => [...current, emptyFilter()])}
+                    onRemoveButtonClick={({ detail }) => setFilters((current) => current.filter((_, position) => position !== detail.itemIndex))}
+                    definition={[
+                      {
+                        label: "Attribute name",
+                        control: (filter, index) => (
+                          <Input
+                            ariaLabel={`Filter ${index + 1} attribute name`}
+                            value={filter.attribute}
+                            onChange={({ detail }) => setFilter(index, { attribute: detail.value })}
+                            placeholder="Enter attribute name"
+                          />
+                        ),
+                      },
+                      {
+                        label: "Type",
+                        control: (filter, index) => (
+                          <Select
+                            ariaLabel={`Filter ${index + 1} type`}
+                            selectedOption={FILTER_TYPE_OPTIONS.find((option) => option.value === filter.type) ?? null}
+                            onChange={({ detail }) => setFilter(index, { type: detail.selectedOption.value as ReadFilter["type"] })}
+                            options={FILTER_TYPE_OPTIONS}
+                          />
+                        ),
+                      },
+                      {
+                        label: "Condition",
+                        control: (filter, index) => (
+                          <Select
+                            ariaLabel={`Filter ${index + 1} condition`}
+                            selectedOption={FILTER_CONDITIONS.find((option) => option.value === filter.condition) ?? null}
+                            onChange={({ detail }) => setFilter(index, { condition: detail.selectedOption.value as FilterCondition })}
+                            options={FILTER_CONDITIONS}
+                          />
+                        ),
+                      },
+                      {
+                        label: "Value",
+                        control: (filter, index) => (
+                          <Input
+                            ariaLabel={`Filter ${index + 1} value`}
+                            value={filter.value}
+                            disabled={filter.condition === "exists"}
+                            onChange={({ detail }) => setFilter(index, { value: detail.value })}
+                            placeholder="Enter attribute value"
+                          />
+                        ),
+                      },
+                    ]}
+                  />
+                </FormField>
+                {error && <Alert type="error">{error}</Alert>}
+                <SpaceBetween direction="horizontal" size="xs">
+                  <Button variant="primary">Run</Button>
+                  <Button formAction="none" variant="link" onClick={reset}>
+                    Reset
+                  </Button>
+                </SpaceBetween>
+              </SpaceBetween>
+            </Container>
+          </form>
+
+          {shown && (
+            <SpaceBetween size="s">
+              <Alert type="success">
+                Completed · Items returned: {shown.returned} · Items scanned: {shown.scanned} · Efficiency: {efficiency(shown)}% · RCUs consumed:{" "}
+                {shown.rcu}
+              </Alert>
+              <Alert type="info" header="Read cost at scale (simulated)">
+                {shown.mode === "scan"
+                  ? `A scan reads every item, then applies filters. If ${table.name} held ${AT_SCALE_ITEMS.toLocaleString("en-US")} items of this size, this scan would read all of them and consume about ${rcuAtScale(table, shown).toLocaleString("en-US")} RCUs.`
+                  : `A query reads only the items with this partition key value. Even with ${AT_SCALE_ITEMS.toLocaleString("en-US")} items in ${table.name}, this query would still read ${shown.scanned} item(s) and consume about ${rcuAtScale(table, shown)} RCUs.`}
+              </Alert>
+            </SpaceBetween>
           )}
-        </div>
-      </div>
-    </div>
+
+          <Table
+            variant="container"
+            items={visibleItems}
+            trackBy={(item) => itemKey(table, item)}
+            selectionType="multi"
+            selectedItems={selectedItems}
+            onSelectionChange={({ detail }) => setSelected(detail.selectedItems.map((item) => itemKey(table, item)))}
+            ariaLabels={{
+              selectionGroupLabel: "Item selection",
+              allItemsSelectionLabel: () => "Select all items",
+              itemSelectionLabel: (_, item) => `Select item ${itemKey(table, item)}`,
+              tableLabel: "Items returned",
+            }}
+            header={
+              <Header
+                variant="h2"
+                counter={`(${items.length})`}
+                actions={
+                  <SpaceBetween direction="horizontal" size="xs">
+                    <Button iconName="remove" disabled={selected.length === 0} onClick={() => onDelete(selected)}>
+                      Delete items
+                    </Button>
+                    <Button variant="primary" onClick={() => go({ name: "create-item", table: table.name })}>
+                      Create item
+                    </Button>
+                  </SpaceBetween>
+                }
+              >
+                Items returned
+              </Header>
+            }
+            filter={
+              <TextFilter
+                filteringText={itemFilter}
+                onChange={({ detail }) => setItemFilter(detail.filteringText)}
+                filteringPlaceholder="Find items"
+                filteringAriaLabel="Find items"
+              />
+            }
+            pagination={pagination}
+            columnDefinitions={names.map((name, index) => ({
+              id: name,
+              header: name,
+              isRowHeader: index === 0,
+              cell: (item: Item) =>
+                item[name] ? (
+                  keyNames.includes(name) ? (
+                    <Box variant="strong">{displayValue(item[name])}</Box>
+                  ) : (
+                    displayValue(item[name])
+                  )
+                ) : (
+                  <Box color="text-status-inactive">-</Box>
+                ),
+            }))}
+            empty={
+              <EmptyState
+                title="The query did not return any results"
+                body={shown ? "Try a different partition key value or remove filters." : "This table has no items yet. Choose Create item to add one."}
+              />
+            }
+          />
+        </SpaceBetween>
+      </Grid>
+    </ContentLayout>
   );
 }
 
@@ -1294,7 +1527,6 @@ const ROW_TYPE_LABELS: Record<RowType, string> = {
 };
 
 const ADD_OPTIONS: Array<{ value: string; label: string; disabled?: boolean }> = [
-  { value: "", label: "Add new attribute" },
   { value: "S", label: "String" },
   { value: "N", label: "Number" },
   { value: "B", label: "Binary", disabled: true },
@@ -1305,6 +1537,11 @@ const ADD_OPTIONS: Array<{ value: string; label: string; disabled?: boolean }> =
   { value: "BS", label: "Binary set", disabled: true },
   { value: "L", label: "List" },
   { value: "M", label: "Map" },
+];
+
+const BOOL_OPTIONS = [
+  { value: "true", label: "True" },
+  { value: "false", label: "False" },
 ];
 
 function rowsToItem(rows: AttributeRow[]): { ok: true; item: Item } | { ok: false; error: string } {
@@ -1364,7 +1601,7 @@ function rowsToItem(rows: AttributeRow[]): { ok: true; item: Item } | { ok: fals
   return { ok: true, item };
 }
 
-function itemToRows(item: Item, table: Table, startId: number): AttributeRow[] {
+function itemToRows(item: Item, table: DynamoTable, startId: number): AttributeRow[] {
   const keyNames = [table.partitionKey.name, table.sortKey?.name].filter(Boolean) as string[];
   const keys: AttributeRow[] = keyNames.map((name, index) => {
     const value = item[name];
@@ -1390,7 +1627,7 @@ function itemToRows(item: Item, table: Table, startId: number): AttributeRow[] {
   return [...keys, ...others];
 }
 
-function CreateItemView({ table, go, onCreate }: { table: Table; go: (view: View) => void; onCreate: (item: Item) => string | null }) {
+function CreateItemView({ table, go, onCreate }: { table: DynamoTable; go: (view: View) => void; onCreate: (item: Item) => string | null }) {
   const [rows, setRows] = useState<AttributeRow[]>(() => itemToRows({}, table, 2));
   const [nextId, setNextId] = useState(100);
   const [mode, setMode] = useState<"form" | "json">("form");
@@ -1446,118 +1683,136 @@ function CreateItemView({ table, go, onCreate }: { table: Table; go: (view: View
     setError(result.ok ? onCreate(result.item) : result.error);
   }
 
-  return (
-    <form onSubmit={submit} noValidate>
-      <Breadcrumbs items={[ddbCrumb(go), { label: "Explore items", onClick: cancel }, { label: table.name, onClick: cancel }, { label: "Create item" }]} />
-      <PageHeading
-        title="Create item"
-        description="You can add, remove, or edit the attributes of an item. You can nest attributes inside other attributes up to 32 levels deep."
-        actions={
-          <Segmented
-            label="Editor view"
-            value={mode}
-            onChange={switchMode}
-            options={[
-              { value: "form", label: "Form" },
-              { value: "json", label: "JSON view" },
-            ]}
-          />
-        }
+  function valueControl(row: AttributeRow, position: number) {
+    const label = row.key ? `${row.name} value` : `Attribute ${position} value`;
+    if (row.type === "BOOL") {
+      return (
+        <Select
+          ariaLabel={label}
+          selectedOption={BOOL_OPTIONS.find((option) => option.value === row.value) ?? null}
+          onChange={({ detail }) => setRow(row.id, { value: detail.selectedOption.value ?? "false" })}
+          options={BOOL_OPTIONS}
+        />
+      );
+    }
+    if (row.type === "NULL") {
+      return <Box variant="code">null</Box>;
+    }
+    return (
+      <Input
+        ariaLabel={label}
+        value={row.value}
+        onChange={({ detail }) => setRow(row.id, { value: detail.value })}
+        placeholder={row.type === "L" ? '["Croissant", "Baguette"]' : row.type === "M" ? '{"size": "large"}' : "Enter value"}
       />
-      {mode === "form" ? (
-        <Card
-          title="Attributes"
+    );
+  }
+
+  return (
+    <ContentLayout
+      breadcrumbs={
+        <Crumbs
+          items={[
+            { label: "DynamoDB", onClick: () => go({ name: "dashboard" }) },
+            { label: "Explore items", onClick: cancel },
+            { label: table.name, onClick: cancel },
+            { label: "Create item" },
+          ]}
+        />
+      }
+      header={
+        <Header
+          variant="h1"
+          description="You can add, remove, or edit the attributes of an item. You can nest attributes inside other attributes up to 32 levels deep."
           actions={
-            <select aria-label="Add new attribute" className={`${inputClass} w-auto`} value="" onChange={(event) => addRow(event.target.value)}>
-              {ADD_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value} disabled={option.disabled}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            <SegmentedControl
+              label="Editor view"
+              selectedId={mode}
+              onChange={({ detail }) => switchMode(detail.selectedId as "form" | "json")}
+              options={[
+                { id: "form", text: "Form" },
+                { id: "json", text: "JSON view" },
+              ]}
+            />
           }
         >
-          <div className="overflow-x-auto border-t border-[#eef2f7]">
-            <table aria-label="Item attributes" className="w-full min-w-[620px] text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-[#d7e2f2] text-[12.5px] font-semibold text-[#334a68]">
-                  <th scope="col" className="px-4 py-2">Attribute name</th>
-                  <th scope="col" className="px-3 py-2">Value</th>
-                  <th scope="col" className="px-3 py-2">Type</th>
-                  <th scope="col" className="px-3 py-2">
-                    <span className="sr-only">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => {
-                  const position = index + 1;
-                  const valueLabel = row.key ? `${row.name} value` : `Attribute ${position} value`;
-                  return (
-                    <tr key={row.id} className="border-b border-[#eef2f7] align-top last:border-b-0">
-                      <td className="px-4 py-2">
-                        {row.key ? (
-                          <div>
-                            <p className="font-semibold">{row.name}</p>
-                            <p className="text-[12px] text-[#536780]">{row.key}</p>
-                          </div>
-                        ) : (
-                          <input aria-label={`Attribute ${position} name`} className={inputClass} value={row.name} onChange={(event) => setRow(row.id, { name: event.target.value })} placeholder="Enter attribute name" />
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
-                        {row.type === "BOOL" ? (
-                          <select aria-label={valueLabel} className={inputClass} value={row.value} onChange={(event) => setRow(row.id, { value: event.target.value })}>
-                            <option value="true">True</option>
-                            <option value="false">False</option>
-                          </select>
-                        ) : row.type === "NULL" ? (
-                          <span className="font-mono text-[12.5px] text-[#536780]">null</span>
-                        ) : (
-                          <input
-                            aria-label={valueLabel}
-                            className={`${inputClass} ${row.type === "L" || row.type === "M" ? "font-mono" : ""}`}
-                            value={row.value}
-                            onChange={(event) => setRow(row.id, { value: event.target.value })}
-                            placeholder={row.type === "L" ? '["Croissant", "Baguette"]' : row.type === "M" ? '{"size": "large"}' : "Enter value"}
-                          />
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 pt-3.5 text-[#334a68]">{ROW_TYPE_LABELS[row.type]}</td>
-                      <td className="px-3 py-2">
-                        {!row.key && (
-                          <Button aria-label={`Remove attribute ${row.name || position}`} onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}>
-                            Remove
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      ) : (
-        <Card title="Attributes" actions={<Toggle label="View DynamoDB JSON" checked={dynamodbJson} onChange={toggleDynamodbJson} onLabel="On" offLabel="Off" />}>
-          <div className="border-t border-[#eef2f7] px-5 py-4">
-            <textarea aria-label="Item JSON" rows={14} spellCheck={false} className={textareaClass} value={json} onChange={(event) => setJson(event.target.value)} />
-          </div>
-        </Card>
-      )}
-      {error && (
-        <div className="mt-4">
-          <Alert kind="error">{error}</Alert>
-        </div>
-      )}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button variant="ghost" onClick={cancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary">
           Create item
-        </Button>
-      </div>
-    </form>
+        </Header>
+      }
+    >
+      <form onSubmit={submit} noValidate>
+        <Form errorText={error} actions={<FormButtons onCancel={cancel} submitLabel="Create item" />}>
+          {mode === "form" ? (
+            <Container header={<Header variant="h2">Attributes</Header>}>
+              <AttributeEditor
+                items={rows}
+                hideAddButton
+                addButtonText="Add new attribute"
+                additionalActions={
+                  <ButtonDropdown
+                    items={ADD_OPTIONS.map((option) => ({
+                      id: option.value,
+                      text: option.label,
+                      disabled: option.disabled,
+                      disabledReason: option.disabled ? NOT_IN_LAB : undefined,
+                    }))}
+                    onItemClick={({ detail }) => addRow(detail.id)}
+                  >
+                    Add new attribute
+                  </ButtonDropdown>
+                }
+                removeButtonText="Remove"
+                isItemRemovable={(row) => !row.key}
+                removeButtonAriaLabel={(row) => `Remove attribute ${row.name || rows.indexOf(row) + 1}`}
+                onRemoveButtonClick={({ detail }) => {
+                  const removed = rows[detail.itemIndex];
+                  setRows((current) => current.filter((item) => item.id !== removed?.id));
+                }}
+                definition={[
+                  {
+                    label: "Attribute name",
+                    control: (row, index) =>
+                      row.key ? (
+                        <div>
+                          <Box variant="strong">{row.name}</Box>
+                          <Box variant="small" color="text-body-secondary" display="block">
+                            {row.key}
+                          </Box>
+                        </div>
+                      ) : (
+                        <Input
+                          ariaLabel={`Attribute ${index + 1} name`}
+                          value={row.name}
+                          onChange={({ detail }) => setRow(row.id, { name: detail.value })}
+                          placeholder="Enter attribute name"
+                        />
+                      ),
+                  },
+                  { label: "Value", control: (row, index) => valueControl(row, index + 1) },
+                  { label: "Type", control: (row) => <Box padding={{ top: "xxs" }}>{ROW_TYPE_LABELS[row.type]}</Box> },
+                ]}
+              />
+            </Container>
+          ) : (
+            <Container
+              header={
+                <Header
+                  variant="h2"
+                  actions={
+                    <Toggle checked={dynamodbJson} onChange={({ detail }) => toggleDynamodbJson(detail.checked)}>
+                      View DynamoDB JSON
+                    </Toggle>
+                  }
+                >
+                  Attributes
+                </Header>
+              }
+            >
+              <Textarea ariaLabel="Item JSON" rows={14} spellcheck={false} value={json} onChange={({ detail }) => setJson(detail.value)} />
+            </Container>
+          )}
+        </Form>
+      </form>
+    </ContentLayout>
   );
 }

@@ -1,6 +1,31 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import Alert from "@cloudscape-design/components/alert";
+import AttributeEditor from "@cloudscape-design/components/attribute-editor";
+import Badge from "@cloudscape-design/components/badge";
+import BarChart from "@cloudscape-design/components/bar-chart";
+import Box from "@cloudscape-design/components/box";
+import Button from "@cloudscape-design/components/button";
+import Checkbox from "@cloudscape-design/components/checkbox";
+import ColumnLayout from "@cloudscape-design/components/column-layout";
+import Container from "@cloudscape-design/components/container";
+import ContentLayout from "@cloudscape-design/components/content-layout";
+import Form from "@cloudscape-design/components/form";
+import FormField from "@cloudscape-design/components/form-field";
+import Grid from "@cloudscape-design/components/grid";
+import Header from "@cloudscape-design/components/header";
+import Input from "@cloudscape-design/components/input";
+import Link from "@cloudscape-design/components/link";
+import Modal from "@cloudscape-design/components/modal";
+import Pagination from "@cloudscape-design/components/pagination";
+import Select, { type SelectProps } from "@cloudscape-design/components/select";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import Table from "@cloudscape-design/components/table";
+import Tabs from "@cloudscape-design/components/tabs";
+import TextFilter from "@cloudscape-design/components/text-filter";
+import Tiles from "@cloudscape-design/components/tiles";
+import Wizard from "@cloudscape-design/components/wizard";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   ACCOUNT_ID,
   alertAmount,
@@ -55,27 +80,10 @@ import {
   type TagChanges,
   type ThresholdType,
 } from "@/lib/console/budgets-sim";
+import { AwsConsoleFrame } from "./aws/aws-frame";
+import { ConfirmModal, Crumbs, Details, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
-import { ConfirmDialog, Modal } from "./dialogs";
-import { PlusIcon, TagIcon, TrashIcon, WalletGlyph } from "./icons";
-import {
-  AwsWizard,
-  Checkbox,
-  DataTable,
-  DetailsCard,
-  LabConsoleFrame,
-  nowIso,
-  PageHeading,
-  RadioCards,
-  RefreshButton,
-  RowLink,
-  Select,
-  StatusIndicator,
-  Tabs,
-  useConsole,
-} from "./kit";
-import { Breadcrumbs, FormSection } from "./page-parts";
-import { Alert, Button, Card, Field, KeyValue, StatusPill, TextInput } from "./ui";
+import { nowIso, useConsole } from "./kit";
 
 type View =
   | { name: "home" }
@@ -101,6 +109,39 @@ const START_MONTHS = [
 const monthLabel = (id: string) => START_MONTHS.find((month) => month.value === id)?.label ?? id;
 
 const billingCrumb = (go: (view: View) => void) => ({ label: "Billing and Cost Management", onClick: () => go({ name: "home" }) });
+
+const info = <Link variant="info">Info</Link>;
+
+/** The option for `value`, for a Cloudscape Select. */
+function pick(options: SelectProps.Option[], value: string | null | undefined): SelectProps.Option | null {
+  return options.find((option) => option.value === value) ?? null;
+}
+
+const pagination = (
+  <Pagination
+    currentPageIndex={1}
+    pagesCount={1}
+    ariaLabels={{ nextPageLabel: "Next page", previousPageLabel: "Previous page", pageLabel: (page) => `Page ${page}` }}
+  />
+);
+
+function EmptyState({ title, body, action }: { title: string; body: ReactNode; action?: ReactNode }) {
+  return (
+    <Box textAlign="center" color="inherit">
+      <SpaceBetween size="m">
+        <div>
+          <Box variant="strong" color="inherit">
+            {title}
+          </Box>
+          <Box variant="p" color="inherit">
+            {body}
+          </Box>
+        </div>
+        {action}
+      </SpaceBetween>
+    </Box>
+  );
+}
 
 export function BillingConsole() {
   const [sim, setSim] = useState<BudgetsState>(createInitialBudgetsState);
@@ -166,6 +207,12 @@ export function BillingConsole() {
     },
   ];
 
+  const missing = (
+    <Alert type="error" header="Budget not found" action={<Button onClick={() => go({ name: "budgets" })}>Go to budgets</Button>}>
+      The budget no longer exists.
+    </Alert>
+  );
+
   let content: ReactNode;
   switch (view.name) {
     case "home":
@@ -188,13 +235,9 @@ export function BillingConsole() {
     case "budget": {
       const budget = findBudget(sim, view.budget);
       content = budget ? (
-        <BudgetDetailView
-          budget={budget}
-          go={go}
-          onDelete={() => setDialog({ kind: "delete-budget", budget: budget.name })}
-        />
+        <BudgetDetailView budget={budget} go={go} onDelete={() => setDialog({ kind: "delete-budget", budget: budget.name })} />
       ) : (
-        <Alert kind="error">The budget no longer exists.</Alert>
+        missing
       );
       break;
     }
@@ -214,7 +257,7 @@ export function BillingConsole() {
           }
         />
       ) : (
-        <Alert kind="error">The budget no longer exists.</Alert>
+        missing
       );
       break;
     }
@@ -233,14 +276,7 @@ export function BillingConsole() {
       content = <CostExplorerView sim={sim} onChange={(params) => run(setReportParameters(sim, params))} go={go} />;
       break;
     case "tag-editor":
-      content = (
-        <TagEditorView
-          sim={sim}
-          search={search}
-          onSearch={setSearch}
-          onManage={(ids) => go({ name: "manage-tags", ids })}
-        />
-      );
+      content = <TagEditorView sim={sim} search={search} onSearch={setSearch} onManage={(ids) => go({ name: "manage-tags", ids })} />;
       break;
     case "manage-tags":
       content = (
@@ -262,13 +298,12 @@ export function BillingConsole() {
   }
 
   return (
-    <LabConsoleFrame
+    <AwsConsoleFrame
       labId="budget-alerts"
       provider="aws"
       tasks={tasks}
       console={state}
       productLabel="Billing and Cost Management"
-      productIcon={<WalletGlyph width={14} height={14} />}
       navTitle="Billing and Cost Management"
       regionLabel="Global"
       navGroups={navGroups}
@@ -277,9 +312,9 @@ export function BillingConsole() {
       {content}
 
       {dialog?.kind === "delete-budget" && (
-        <ConfirmDialog
+        <ConfirmModal
           title={`Delete ${dialog.budget}?`}
-          description={<p>Deleting the budget also deletes its alerts. Spending isn&apos;t affected.</p>}
+          description="Deleting the budget also deletes its alerts. Spending isn't affected."
           phrase="delete"
           confirmLabel="Delete budget"
           onClose={() => setDialog(null)}
@@ -291,40 +326,47 @@ export function BillingConsole() {
       )}
       {dialog?.kind === "activate" && (
         <Modal
-          title="Activate cost allocation tags"
-          onClose={() => setDialog(null)}
+          visible
+          header="Activate cost allocation tags"
+          onDismiss={() => setDialog(null)}
+          closeAriaLabel="Close dialog"
           footer={
-            <>
-              <Button onClick={() => setDialog(null)}>Cancel</Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  run(
-                    setCostTagsActive(sim, dialog.keys, true, nowIso()),
-                    `Activated ${dialog.keys.join(", ")}. In this simulation the tag is ready in Cost Explorer right away.`,
-                  );
-                  setDialog(null);
-                }}
-              >
-                Activate
-              </Button>
-            </>
+            <Box float="right">
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button variant="link" onClick={() => setDialog(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    run(
+                      setCostTagsActive(sim, dialog.keys, true, nowIso()),
+                      `Activated ${dialog.keys.join(", ")}. In this simulation the tag is ready in Cost Explorer right away.`,
+                    );
+                    setDialog(null);
+                  }}
+                >
+                  Activate
+                </Button>
+              </SpaceBetween>
+            </Box>
           }
         >
-          <div className="space-y-2 text-[13.5px] leading-6 text-[#334a68]">
-            <p>
-              Activate {dialog.keys.length} tag key{dialog.keys.length === 1 ? "" : "s"}:{" "}
-              <span className="font-semibold">{dialog.keys.join(", ")}</span>
-            </p>
-            <p>
-              It can take up to 24 hours for tags to activate and appear in Cost Explorer and your cost and usage reports.
-              Tags only label costs from the time they&apos;re activated.
-            </p>
-            <p className="text-[12.5px] text-[#536780]">In this simulation, activation happens immediately.</p>
-          </div>
+          <SpaceBetween size="s">
+            <Box variant="p">
+              Activate {dialog.keys.length} tag key{dialog.keys.length === 1 ? "" : "s"}: <Box variant="strong">{dialog.keys.join(", ")}</Box>
+            </Box>
+            <Box variant="p">
+              It can take up to 24 hours for tags to activate and appear in Cost Explorer and your cost and usage reports. Tags
+              only label costs from the time they&apos;re activated.
+            </Box>
+            <Box variant="small" color="text-body-secondary">
+              In this simulation, activation happens immediately.
+            </Box>
+          </SpaceBetween>
         </Modal>
       )}
-    </LabConsoleFrame>
+    </AwsConsoleFrame>
   );
 }
 
@@ -340,69 +382,83 @@ function HomeView({ sim, go }: { sim: BudgetsState; go: (view: View) => void }) 
     return sum + total;
   }, 0);
   const services = costByService();
+  const large = (value: number) => <Box variant="h2" tagOverride="span">{formatUsd(value)}</Box>;
   return (
-    <div>
-      <PageHeading title="Home" description={`Simulated costs for account ${ACCOUNT_ID}. Data through ${TODAY_LABEL}.`} />
-      <Card title="Cost summary" description="Simulated costs, in US dollars" className="mb-4">
-        <dl className="grid grid-cols-2 gap-4 border-t border-[#eef2f7] px-5 py-4 lg:grid-cols-4">
-          <KeyValue label="Month-to-date cost">
-            <span className="text-[22px] font-bold">{formatUsd(monthToDate())}</span>
-          </KeyValue>
-          <KeyValue label="Last month's cost for same time period">
-            <span className="text-[22px] font-bold">{formatUsd(lastMonthSamePeriod)}</span>
-          </KeyValue>
-          <KeyValue label="Total forecasted cost for current month">
-            <span className="text-[22px] font-bold">{formatUsd(forecastMonth())}</span>
-          </KeyValue>
-          <KeyValue label="Last month's total cost">
-            <span className="text-[22px] font-bold">{formatUsd(monthToDate(lastMonth))}</span>
-          </KeyValue>
-        </dl>
-      </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card
-          title="Cost breakdown"
-          description={`Month to date by service (${CURRENT_MONTH.label}, simulated)`}
-          actions={<Button onClick={() => go({ name: "cost-explorer" })}>Analyze your costs in Cost Explorer</Button>}
-        >
-          <ul className="divide-y divide-[#eef2f7] border-t border-[#eef2f7]">
-            {services.map((item) => (
-              <li key={item.service} className="flex justify-between px-5 py-2.5 text-[13px]">
-                <span>{item.service}</span>
-                <span className="font-mono">{formatUsd(item.cost)}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card
-          title="Budgets"
-          description="Track spending against an amount and get alerts."
-          actions={<Button onClick={() => go({ name: "budgets" })}>View all budgets</Button>}
-        >
-          <div className="border-t border-[#eef2f7] px-5 py-4 text-[13px] text-[#334a68]">
+    <ContentLayout
+      header={
+        <Header variant="h1" description={`Simulated costs for account ${ACCOUNT_ID}. Data through ${TODAY_LABEL}.`}>
+          Home
+        </Header>
+      }
+    >
+      <SpaceBetween size="l">
+        <Container header={<Header variant="h2" description="Simulated costs, in US dollars">Cost summary</Header>}>
+          <Details
+            columns={4}
+            items={[
+              { label: "Month-to-date cost", value: large(monthToDate()) },
+              { label: "Last month's cost for same time period", value: large(lastMonthSamePeriod) },
+              { label: "Total forecasted cost for current month", value: large(forecastMonth()) },
+              { label: "Last month's total cost", value: large(monthToDate(lastMonth)) },
+            ]}
+          />
+        </Container>
+        <ColumnLayout columns={2}>
+          <Table
+            variant="container"
+            items={services}
+            trackBy="service"
+            ariaLabels={{ tableLabel: "Cost breakdown" }}
+            header={
+              <Header
+                variant="h2"
+                description={`Month to date by service (${CURRENT_MONTH.label}, simulated)`}
+                actions={<Button onClick={() => go({ name: "cost-explorer" })}>Analyze your costs in Cost Explorer</Button>}
+              >
+                Cost breakdown
+              </Header>
+            }
+            columnDefinitions={[
+              { id: "service", header: "Service", isRowHeader: true, cell: (item) => item.service },
+              { id: "cost", header: "Cost", cell: (item) => formatUsd(item.cost) },
+            ]}
+          />
+          <Container
+            header={
+              <Header
+                variant="h2"
+                description="Track spending against an amount and get alerts."
+                actions={<Button onClick={() => go({ name: "budgets" })}>View all budgets</Button>}
+              >
+                Budgets
+              </Header>
+            }
+          >
             {sim.budgets.length === 0 ? (
-              <>
-                <p>You don&apos;t have any budgets. Nothing warns the team if spending grows.</p>
-                <Button variant="primary" className="mt-3" onClick={() => go({ name: "create-budget" })}>
+              <SpaceBetween size="s">
+                <Box variant="p">You don&apos;t have any budgets. Nothing warns the team if spending grows.</Box>
+                <Button variant="primary" onClick={() => go({ name: "create-budget" })}>
                   Create a budget
                 </Button>
-              </>
+              </SpaceBetween>
             ) : (
-              <ul className="space-y-1.5">
+              <SpaceBetween size="xs">
                 {sim.budgets.map((budget) => (
-                  <li key={budget.name} className="flex justify-between gap-3">
-                    <RowLink onClick={() => go({ name: "budget", budget: budget.name })}>{budget.name}</RowLink>
-                    <span>
+                  <SpaceBetween key={budget.name} direction="horizontal" size="m">
+                    <Button variant="inline-link" onClick={() => go({ name: "budget", budget: budget.name })}>
+                      {budget.name}
+                    </Button>
+                    <Box variant="span">
                       {formatUsd(amountUsed(budget))} of {formatUsd(budget.amount)}
-                    </span>
-                  </li>
+                    </Box>
+                  </SpaceBetween>
                 ))}
-              </ul>
+              </SpaceBetween>
             )}
-          </div>
-        </Card>
-      </div>
-    </div>
+          </Container>
+        </ColumnLayout>
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
@@ -413,13 +469,9 @@ function HomeView({ sim, go }: { sim: BudgetsState; go: (view: View) => void }) 
 function thresholdStatus(budget: Budget): ReactNode {
   const exceeded = budget.alerts.filter((alert) => alertExceeded(budget, alert)).length;
   if (budget.alerts.length === 0) {
-    return <span className="text-[#536780]">-</span>;
+    return <Box color="text-status-inactive">-</Box>;
   }
-  return exceeded ? (
-    <StatusIndicator tone="error">Exceeded ({exceeded})</StatusIndicator>
-  ) : (
-    <StatusIndicator tone="ok">OK</StatusIndicator>
-  );
+  return exceeded ? <Status tone="error">Exceeded ({exceeded})</Status> : <Status tone="ok">OK</Status>;
 }
 
 function BudgetsView({
@@ -432,122 +484,202 @@ function BudgetsView({
   onDelete: (budget: string) => void;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const rows = sim.budgets.filter((budget) => budget.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const selectedItems = sim.budgets.filter((budget) => selected.includes(budget.name));
+  const create = () => go({ name: "create-budget" });
+
   return (
-    <div>
-      <Breadcrumbs items={[billingCrumb(go), { label: "Budgets" }]} />
-      <PageHeading title="Budgets" info description="Set custom budgets to track your costs and usage, and get alerts when you exceed or are forecasted to exceed your thresholds." />
-      <DataTable
-        label="Budgets"
-        title="Budgets"
-        rows={sim.budgets}
-        rowKey={(budget) => budget.name}
-        selectable
-        selected={selected}
-        onSelect={setSelected}
-        filterPlaceholder="Find budgets by name"
-        minWidth={900}
-        actions={
-          <>
-            <RefreshButton />
-            <Button disabled={selected.length === 0} onClick={() => onDelete(selected[0])}>
-              Delete
-            </Button>
-            <Button variant="primary" onClick={() => go({ name: "create-budget" })}>
-              Create budget
-            </Button>
-          </>
-        }
-        emptyTitle="No budgets"
-        emptyBody="You don't have any budgets yet. Create a budget to get alerts before costs grow."
-        emptyAction={
-          <Button variant="primary" onClick={() => go({ name: "create-budget" })}>
-            Create budget
-          </Button>
-        }
-        columns={[
-          { header: "Name", text: (budget) => budget.name, cell: (budget) => <RowLink onClick={() => go({ name: "budget", budget: budget.name })}>{budget.name}</RowLink> },
-          { header: "Thresholds", cell: thresholdStatus },
-          { header: "Budget", cell: (budget) => formatUsd(budget.amount) },
-          { header: "Amount used", cell: (budget) => formatUsd(amountUsed(budget)) },
-          { header: "Forecasted amount", cell: (budget) => formatUsd(forecastedAmount(budget)) },
-          { header: "Current vs. budgeted", cell: (budget) => percent(amountUsed(budget), budget.amount) },
-          { header: "Forecasted vs. budgeted", cell: (budget) => percent(forecastedAmount(budget), budget.amount) },
-        ]}
-      />
-      <p className="mt-2 text-[12px] text-[#536780]">Amounts are simulated.</p>
-    </div>
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[billingCrumb(go), { label: "Budgets" }]} />}
+      header={
+        <Header
+          variant="h1"
+          info={info}
+          description="Set custom budgets to track your costs and usage, and get alerts when you exceed or are forecasted to exceed your thresholds."
+        >
+          Budgets
+        </Header>
+      }
+    >
+      <SpaceBetween size="xs">
+        <Table
+          variant="container"
+          items={rows}
+          trackBy="name"
+          selectionType="single"
+          selectedItems={selectedItems}
+          onSelectionChange={({ detail }) => setSelected(detail.selectedItems.map((budget) => budget.name))}
+          ariaLabels={{
+            selectionGroupLabel: "Budget selection",
+            itemSelectionLabel: (_, budget) => `Select ${budget.name}`,
+            tableLabel: "Budgets",
+          }}
+          header={
+            <Header
+              variant="h2"
+              counter={`(${sim.budgets.length})`}
+              actions={
+                <SpaceBetween direction="horizontal" size="xs">
+                  <Button iconName="refresh" ariaLabel="Refresh budgets" onClick={() => setQuery((value) => value)} />
+                  <Button disabled={selected.length === 0} onClick={() => onDelete(selected[0])}>
+                    Delete
+                  </Button>
+                  <Button variant="primary" onClick={create}>
+                    Create budget
+                  </Button>
+                </SpaceBetween>
+              }
+            >
+              Budgets
+            </Header>
+          }
+          filter={
+            <TextFilter
+              filteringText={query}
+              onChange={({ detail }) => setQuery(detail.filteringText)}
+              filteringPlaceholder="Find budgets by name"
+              filteringAriaLabel="Find budgets by name"
+              countText={query ? `${rows.length} match${rows.length === 1 ? "" : "es"}` : undefined}
+            />
+          }
+          pagination={pagination}
+          columnDefinitions={[
+            {
+              id: "name",
+              header: "Name",
+              isRowHeader: true,
+              cell: (budget) => (
+                <Button variant="inline-link" onClick={() => go({ name: "budget", budget: budget.name })}>
+                  {budget.name}
+                </Button>
+              ),
+            },
+            { id: "thresholds", header: "Thresholds", cell: thresholdStatus },
+            { id: "budget", header: "Budget", cell: (budget) => formatUsd(budget.amount) },
+            { id: "used", header: "Amount used", cell: (budget) => formatUsd(amountUsed(budget)) },
+            { id: "forecast", header: "Forecasted amount", cell: (budget) => formatUsd(forecastedAmount(budget)) },
+            { id: "current-vs", header: "Current vs. budgeted", cell: (budget) => percent(amountUsed(budget), budget.amount) },
+            { id: "forecast-vs", header: "Forecasted vs. budgeted", cell: (budget) => percent(forecastedAmount(budget), budget.amount) },
+          ]}
+          empty={
+            sim.budgets.length === 0 ? (
+              <EmptyState
+                title="No budgets"
+                body="You don't have any budgets yet. Create a budget to get alerts before costs grow."
+                action={
+                  <Button variant="primary" onClick={create}>
+                    Create budget
+                  </Button>
+                }
+              />
+            ) : (
+              <Box textAlign="center" color="inherit">
+                No budgets match &quot;{query}&quot;.
+              </Box>
+            )
+          }
+        />
+        <Box variant="small" color="text-body-secondary">
+          Amounts are simulated.
+        </Box>
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
 function BudgetDetailView({ budget, go, onDelete }: { budget: Budget; go: (view: View) => void; onDelete: () => void }) {
-  const [tab, setTab] = useState<"alerts" | "history" | "actions">("alerts");
+  const [tab, setTab] = useState("alerts");
   const used = amountUsed(budget);
   const forecast = forecastedAmount(budget);
+  const edit = () => go({ name: "edit-budget", budget: budget.name });
   return (
-    <div>
-      <Breadcrumbs items={[billingCrumb(go), { label: "Budgets", onClick: () => go({ name: "budgets" }) }, { label: budget.name }]} />
-      <PageHeading
-        title={budget.name}
-        actions={
-          <>
-            <Button onClick={onDelete}>Delete</Button>
-            <Button variant="primary" onClick={() => go({ name: "edit-budget", budget: budget.name })}>
-              Edit
-            </Button>
-          </>
-        }
-      />
-      <DetailsCard
-        title="Details"
-        columns={4}
-        items={[
-          { label: "Budget type", value: "Cost budget" },
-          { label: "Period", value: budget.period },
-          { label: "Renewal type", value: budget.renewal === "Recurring" ? "Recurring budget" : "Expiring budget" },
-          { label: "Start month", value: monthLabel(budget.startMonth) },
-          { label: "Budgeted amount", value: formatUsd(budget.amount) },
-          { label: "Amount used (simulated)", value: `${formatUsd(used)} (${percent(used, budget.amount)})` },
-          { label: "Forecasted amount (simulated)", value: `${formatUsd(forecast)} (${percent(forecast, budget.amount)})` },
-          { label: "Budget scope", value: "All AWS services" },
-        ]}
-      />
-      <Tabs
-        label="Budget details"
-        active={tab}
-        onChange={setTab}
-        tabs={[
-          { id: "alerts", label: "Alerts" },
-          { id: "history", label: "Budget history", disabled: true },
-          { id: "actions", label: "Budget actions", disabled: true },
-        ]}
-      />
-      <DataTable
-        label="Alerts"
-        title="Alerts"
-        description="Alerts send an email when actual or forecasted spend passes a threshold. A budget doesn't stop spending."
-        rows={budget.alerts.map((alert, index) => ({ ...alert, index }))}
-        rowKey={(alert) => String(alert.index)}
-        actions={<Button onClick={() => go({ name: "edit-budget", budget: budget.name })}>Edit</Button>}
-        emptyTitle="No alerts"
-        emptyBody="This budget doesn't send any alerts. Edit the budget to add an alert threshold."
-        columns={[
-          {
-            header: "Threshold",
-            cell: (alert) =>
-              alert.thresholdType === "PERCENTAGE"
-                ? `${alert.threshold}% of budgeted amount (${formatUsd(alertAmount(budget, alert))})`
-                : `${formatUsd(alert.threshold)} absolute value`,
-          },
-          { header: "Trigger", cell: (alert) => (alert.trigger === "ACTUAL" ? "Actual" : "Forecasted") },
-          {
-            header: "Status",
-            cell: (alert) =>
-              alertExceeded(budget, alert) ? <StatusIndicator tone="error">Exceeded</StatusIndicator> : <StatusIndicator tone="ok">OK</StatusIndicator>,
-          },
-          { header: "Email recipients", cell: (alert) => alert.emails.join(", ") },
-        ]}
-      />
-    </div>
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[billingCrumb(go), { label: "Budgets", onClick: () => go({ name: "budgets" }) }, { label: budget.name }]} />}
+      header={
+        <Header
+          variant="h1"
+          actions={
+            <SpaceBetween direction="horizontal" size="xs">
+              <Button onClick={onDelete}>Delete</Button>
+              <Button variant="primary" onClick={edit}>
+                Edit
+              </Button>
+            </SpaceBetween>
+          }
+        >
+          {budget.name}
+        </Header>
+      }
+    >
+      <SpaceBetween size="l">
+        <Container header={<Header variant="h2">Details</Header>}>
+          <Details
+            columns={4}
+            items={[
+              { label: "Budget type", value: "Cost budget" },
+              { label: "Period", value: budget.period },
+              { label: "Renewal type", value: budget.renewal === "Recurring" ? "Recurring budget" : "Expiring budget" },
+              { label: "Start month", value: monthLabel(budget.startMonth) },
+              { label: "Budgeted amount", value: formatUsd(budget.amount) },
+              { label: "Amount used (simulated)", value: `${formatUsd(used)} (${percent(used, budget.amount)})` },
+              { label: "Forecasted amount (simulated)", value: `${formatUsd(forecast)} (${percent(forecast, budget.amount)})` },
+              { label: "Budget scope", value: "All AWS services" },
+            ]}
+          />
+        </Container>
+        <Tabs
+          ariaLabel="Budget details"
+          activeTabId={tab}
+          onChange={({ detail }) => setTab(detail.activeTabId)}
+          tabs={[
+            {
+              id: "alerts",
+              label: "Alerts",
+              content: (
+                <Table
+                  variant="container"
+                  items={budget.alerts.map((alert, index) => ({ ...alert, index }))}
+                  trackBy={(alert) => String(alert.index)}
+                  ariaLabels={{ tableLabel: "Alerts" }}
+                  header={
+                    <Header
+                      variant="h2"
+                      counter={`(${budget.alerts.length})`}
+                      description="Alerts send an email when actual or forecasted spend passes a threshold. A budget doesn't stop spending."
+                      actions={<Button onClick={edit}>Edit</Button>}
+                    >
+                      Alerts
+                    </Header>
+                  }
+                  columnDefinitions={[
+                    {
+                      id: "threshold",
+                      header: "Threshold",
+                      cell: (alert) =>
+                        alert.thresholdType === "PERCENTAGE"
+                          ? `${alert.threshold}% of budgeted amount (${formatUsd(alertAmount(budget, alert))})`
+                          : `${formatUsd(alert.threshold)} absolute value`,
+                    },
+                    { id: "trigger", header: "Trigger", cell: (alert) => (alert.trigger === "ACTUAL" ? "Actual" : "Forecasted") },
+                    {
+                      id: "status",
+                      header: "Status",
+                      cell: (alert) =>
+                        alertExceeded(budget, alert) ? <Status tone="error">Exceeded</Status> : <Status tone="ok">OK</Status>,
+                    },
+                    { id: "emails", header: "Email recipients", cell: (alert) => alert.emails.join(", ") },
+                  ]}
+                  empty={<EmptyState title="No alerts" body="This budget doesn't send any alerts. Edit the budget to add an alert threshold." />}
+                />
+              ),
+            },
+            { id: "history", label: "Budget history", disabled: true, disabledReason: NOT_IN_LAB },
+            { id: "actions", label: "Budget actions", disabled: true, disabledReason: NOT_IN_LAB },
+          ]}
+        />
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
@@ -575,11 +707,15 @@ function toAlerts(drafts: AlertDraft[]): { alerts: BudgetAlert[]; error: string 
   return { alerts, error: validateAlerts(alerts) };
 }
 
-const budgetTypeOptions = [
+const budgetTypeItems = [
   {
     value: "cost",
-    label: "Cost budget",
-    badge: "Recommended",
+    label: (
+      <SpaceBetween direction="horizontal" size="xs">
+        <span>Cost budget</span>
+        <Badge color="green">Recommended</Badge>
+      </SpaceBetween>
+    ),
     description: "Monitor your costs against a specified dollar amount and receive alerts when your user-defined thresholds are met.",
   },
   { value: "usage", label: "Usage budget", description: "Monitor your usage of one or more specified usage types or usage type groups.", disabled: true },
@@ -587,16 +723,18 @@ const budgetTypeOptions = [
   { value: "reservation", label: "Reservation budget", description: "Track the utilization or coverage of your reservations.", disabled: true },
 ];
 
-function BudgetSetupCard({ value, onChange }: { value: "template" | "customize"; onChange: (value: "template" | "customize") => void }) {
+type Setup = "template" | "customize";
+
+function BudgetSetupCard({ value, onChange }: { value: Setup; onChange: (value: Setup) => void }) {
   return (
-    <Card title="Budget setup">
-      <div className="border-t border-[#eef2f7] px-5 py-4">
-        <RadioCards
-          legend="Choose an option"
-          name="budget-setup"
+    <Container header={<Header variant="h2">Budget setup</Header>}>
+      <FormField label="Choose an option" stretch>
+        <Tiles
           value={value}
-          onChange={onChange}
-          options={[
+          onChange={({ detail }) => onChange(detail.value as Setup)}
+          ariaLabel="Choose an option"
+          columns={2}
+          items={[
             {
               value: "template",
               label: "Use a template (simplified)",
@@ -605,12 +743,13 @@ function BudgetSetupCard({ value, onChange }: { value: "template" | "customize";
             {
               value: "customize",
               label: "Customize (advanced)",
-              description: "Customize a budget to set parameters specific to your use case. You can customize the time period, the start month, and specific accounts.",
+              description:
+                "Customize a budget to set parameters specific to your use case. You can customize the time period, the start month, and specific accounts.",
             },
           ]}
         />
-      </div>
-    </Card>
+      </FormField>
+    </Container>
   );
 }
 
@@ -623,7 +762,7 @@ function CreateBudgetView({
   go: (view: View) => void;
   onCreate: (input: BudgetInput) => string | null;
 }) {
-  const [setup, setSetup] = useState<"template" | "customize">("template");
+  const [setup, setSetup] = useState<Setup>("template");
   if (setup === "customize") {
     return <BudgetWizard sim={sim} go={go} onSubmit={onCreate} onSetup={setSetup} />;
   }
@@ -639,7 +778,7 @@ function TemplateForm({
   sim: BudgetsState;
   go: (view: View) => void;
   onCreate: (input: BudgetInput) => string | null;
-  onSetup: (value: "template" | "customize") => void;
+  onSetup: (value: Setup) => void;
 }) {
   const [template, setTemplate] = useState<"zero" | "monthly">("monthly");
   const [monthlyName, setMonthlyName] = useState("My Monthly Cost Budget");
@@ -656,123 +795,146 @@ function TemplateForm({
   const cancel = () => go({ name: "budgets" });
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        setShowErrors(true);
-        if (nameError || amountError || emailError) {
-          return;
-        }
-        setError(
-          onCreate({
-            name,
-            period: "Monthly",
-            renewal: "Recurring",
-            startMonth: CURRENT_MONTH.id,
-            amount: template === "monthly" ? amount : "1",
-            alerts: template === "monthly" ? monthlyTemplateAlerts(recipients) : zeroSpendAlerts(recipients),
-            template: template === "monthly" ? "Monthly cost budget" : "Zero spend budget",
-          }),
-        );
-      }}
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[billingCrumb(go), { label: "Budgets", onClick: cancel }, { label: "Create budget" }]} />}
+      header={
+        <Header variant="h1" info={info}>
+          Choose budget type
+        </Header>
+      }
     >
-      <Breadcrumbs items={[billingCrumb(go), { label: "Budgets", onClick: cancel }, { label: "Create budget" }]} />
-      <PageHeading title="Choose budget type" info />
-      <div className="space-y-4">
-        <BudgetSetupCard value="template" onChange={onSetup} />
-        <Card title="Templates - new" description="Choose a template that best matches your use case.">
-          <div className="border-t border-[#eef2f7] px-5 py-4">
-            <RadioCards
-              legend="Templates"
-              name="budget-template"
-              value={template}
-              onChange={(value) => setTemplate(value as "zero" | "monthly")}
-              options={[
-                { value: "zero", label: "Zero spend budget", description: "Create a budget that notifies you once your spending exceeds $0.01, which is above the AWS Free Tier limits." },
-                { value: "monthly", label: "Monthly cost budget", description: "Create a monthly budget that notifies you if you exceed, or are forecasted to exceed, the budget amount." },
-                { value: "sp" as "zero", label: "Daily Savings Plans coverage budget", description: "Create a coverage budget for your Savings Plans that notifies you when you fall below the defined target.", disabled: true },
-                { value: "ri" as "zero", label: "Daily reservation utilization budget", description: "Create a utilization budget for your reservations that notifies you when you fall below the defined target.", disabled: true },
-              ]}
-            />
-          </div>
-        </Card>
-        <FormSection title={template === "monthly" ? "Monthly cost budget - Template" : "Zero spend budget - Template"}>
-          <Field
-            id="template-name"
-            label="Budget name"
-            description="Provide a descriptive name for this budget. Names must be unique within an account."
-            error={showErrors ? nameError : null}
-          >
-            <TextInput
-              id="template-name"
-              value={name}
-              onChange={(event) => (template === "monthly" ? setMonthlyName : setZeroName)(event.target.value)}
-              aria-invalid={Boolean(showErrors && nameError)}
-            />
-          </Field>
-          {template === "monthly" && (
-            <Field id="template-amount" label="Enter your budgeted amount ($)" error={showErrors ? amountError : null}>
-              <TextInput
-                id="template-amount"
-                inputMode="decimal"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                placeholder="50.00"
-                aria-invalid={Boolean(showErrors && amountError)}
-              />
-            </Field>
-          )}
-          <Field
-            id="template-emails"
-            label="Email recipients"
-            description="Specify the email recipients you want to notify when the threshold has exceeded. Separate email addresses with commas."
-            error={showErrors ? emailError : null}
-          >
-            <TextInput
-              id="template-emails"
-              type="email"
-              value={emails}
-              onChange={(event) => setEmails(event.target.value)}
-              placeholder="team@example.com"
-              aria-invalid={Boolean(showErrors && emailError)}
-            />
-          </Field>
-          <Alert kind="info">
-            {template === "monthly" ? (
-              <>
-                You will be notified via email when:
-                <ol className="mt-1 list-decimal pl-5">
-                  <li>your actual spend reaches 85%</li>
-                  <li>your actual spend reaches 100%</li>
-                  <li>your forecasted spend is expected to reach 100%</li>
-                </ol>
-              </>
-            ) : (
-              "You will be notified via email when any spend above $0.01 is incurred."
-            )}
-          </Alert>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <KeyValue label="Budget scope">All AWS services</KeyValue>
-            <KeyValue label="Period">Monthly</KeyValue>
-            <KeyValue label="Start month">{monthLabel(CURRENT_MONTH.id)}</KeyValue>
-          </dl>
-        </FormSection>
-      </div>
-      {error && (
-        <div className="mt-4">
-          <Alert kind="error">{error}</Alert>
-        </div>
-      )}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button variant="ghost" onClick={cancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary">
-          Create budget
-        </Button>
-      </div>
-    </form>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          setShowErrors(true);
+          if (nameError || amountError || emailError) {
+            return;
+          }
+          setError(
+            onCreate({
+              name,
+              period: "Monthly",
+              renewal: "Recurring",
+              startMonth: CURRENT_MONTH.id,
+              amount: template === "monthly" ? amount : "1",
+              alerts: template === "monthly" ? monthlyTemplateAlerts(recipients) : zeroSpendAlerts(recipients),
+              template: template === "monthly" ? "Monthly cost budget" : "Zero spend budget",
+            }),
+          );
+        }}
+      >
+        <Form
+          errorText={error}
+          actions={
+            <SpaceBetween direction="horizontal" size="xs">
+              <Button formAction="none" variant="link" onClick={cancel}>
+                Cancel
+              </Button>
+              <Button variant="primary">Create budget</Button>
+            </SpaceBetween>
+          }
+        >
+          <SpaceBetween size="l">
+            <BudgetSetupCard value="template" onChange={onSetup} />
+            <Container header={<Header variant="h2" description="Choose a template that best matches your use case.">Templates - new</Header>}>
+              <FormField label="Templates" stretch>
+                <Tiles
+                  value={template}
+                  onChange={({ detail }) => setTemplate(detail.value as "zero" | "monthly")}
+                  ariaLabel="Templates"
+                  columns={2}
+                  items={[
+                    {
+                      value: "zero",
+                      label: "Zero spend budget",
+                      description: "Create a budget that notifies you once your spending exceeds $0.01, which is above the AWS Free Tier limits.",
+                    },
+                    {
+                      value: "monthly",
+                      label: "Monthly cost budget",
+                      description: "Create a monthly budget that notifies you if you exceed, or are forecasted to exceed, the budget amount.",
+                    },
+                    {
+                      value: "sp",
+                      label: "Daily Savings Plans coverage budget",
+                      description: "Create a coverage budget for your Savings Plans that notifies you when you fall below the defined target.",
+                      disabled: true,
+                    },
+                    {
+                      value: "ri",
+                      label: "Daily reservation utilization budget",
+                      description: "Create a utilization budget for your reservations that notifies you when you fall below the defined target.",
+                      disabled: true,
+                    },
+                  ]}
+                />
+              </FormField>
+            </Container>
+            <Container header={<Header variant="h2">{template === "monthly" ? "Monthly cost budget - Template" : "Zero spend budget - Template"}</Header>}>
+              <SpaceBetween size="l">
+                <FormField
+                  label="Budget name"
+                  description="Provide a descriptive name for this budget. Names must be unique within an account."
+                  errorText={showErrors ? nameError : null}
+                >
+                  <Input
+                    value={name}
+                    onChange={({ detail }) => (template === "monthly" ? setMonthlyName : setZeroName)(detail.value)}
+                    invalid={Boolean(showErrors && nameError)}
+                  />
+                </FormField>
+                {template === "monthly" && (
+                  <FormField label="Enter your budgeted amount ($)" errorText={showErrors ? amountError : null}>
+                    <Input
+                      inputMode="decimal"
+                      value={amount}
+                      onChange={({ detail }) => setAmount(detail.value)}
+                      placeholder="50.00"
+                      invalid={Boolean(showErrors && amountError)}
+                    />
+                  </FormField>
+                )}
+                <FormField
+                  label="Email recipients"
+                  description="Specify the email recipients you want to notify when the threshold has exceeded. Separate email addresses with commas."
+                  errorText={showErrors ? emailError : null}
+                >
+                  <Input
+                    type="email"
+                    value={emails}
+                    onChange={({ detail }) => setEmails(detail.value)}
+                    placeholder="team@example.com"
+                    invalid={Boolean(showErrors && emailError)}
+                  />
+                </FormField>
+                <Alert type="info">
+                  {template === "monthly" ? (
+                    <>
+                      You will be notified via email when:
+                      <ol>
+                        <li>your actual spend reaches 85%</li>
+                        <li>your actual spend reaches 100%</li>
+                        <li>your forecasted spend is expected to reach 100%</li>
+                      </ol>
+                    </>
+                  ) : (
+                    "You will be notified via email when any spend above $0.01 is incurred."
+                  )}
+                </Alert>
+                <Details
+                  items={[
+                    { label: "Budget scope", value: "All AWS services" },
+                    { label: "Period", value: "Monthly" },
+                    { label: "Start month", value: monthLabel(CURRENT_MONTH.id) },
+                  ]}
+                />
+              </SpaceBetween>
+            </Container>
+          </SpaceBetween>
+        </Form>
+      </form>
+    </ContentLayout>
   );
 }
 
@@ -786,6 +948,16 @@ const newAlert = (id: number, patch: Partial<AlertDraft> = {}): AlertDraft => ({
   ...patch,
 });
 
+const PERIOD_OPTIONS = ["Daily", "Monthly", "Quarterly", "Annually"].map((value) => ({ value, label: value }));
+const THRESHOLD_TYPE_OPTIONS = [
+  { value: "PERCENTAGE", label: "% of budgeted amount" },
+  { value: "ABSOLUTE_VALUE", label: "Absolute value" },
+];
+const TRIGGER_OPTIONS = [
+  { value: "ACTUAL", label: "Actual" },
+  { value: "FORECASTED", label: "Forecasted" },
+];
+
 /** The "Customize (advanced)" flow, also used to edit a budget. */
 function BudgetWizard({
   sim,
@@ -798,12 +970,9 @@ function BudgetWizard({
   go: (view: View) => void;
   existing?: Budget;
   onSubmit: (input: BudgetInput) => string | null;
-  onSetup?: (value: "template" | "customize") => void;
+  onSetup?: (value: Setup) => void;
 }) {
   const editing = Boolean(existing);
-  const steps = editing
-    ? ["Set your budget", "Configure alerts", "Attach actions - optional", "Review"]
-    : ["Choose budget type", "Set your budget", "Configure alerts", "Attach actions - optional", "Review"];
   const offset = editing ? 1 : 0;
   const [step, setStep] = useState(0);
   const [name, setName] = useState(existing?.name ?? "");
@@ -816,8 +985,8 @@ function BudgetWizard({
       ? existing.alerts.map((alert, index) => newAlert(index + 1, { ...alert, threshold: String(alert.threshold), emails: alert.emails.join(", ") }))
       : [],
   );
+  const [stepError, setStepError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const logical = step + offset;
   const cancel = () => go(existing ? { name: "budget", budget: existing.name } : { name: "budgets" });
   const parsedAmount = parseAmount(amount) ?? 0;
 
@@ -845,106 +1014,116 @@ function BudgetWizard({
   const updateAlert = (id: number, patch: Partial<AlertDraft>) =>
     setAlerts((current) => current.map((alert) => (alert.id === id ? { ...alert, ...patch } : alert)));
 
-  return (
-    <AwsWizard
-      title={editing ? "Edit budget" : "Create budget"}
-      steps={steps}
-      step={step}
-      onStep={setStep}
-      onCancel={cancel}
-      submitLabel={editing ? "Save" : "Create budget"}
-      validate={validate}
-      error={error}
-      onSubmit={() => setError(onSubmit(input()))}
-      breadcrumbs={[
-        billingCrumb(go),
-        { label: "Budgets", onClick: () => go({ name: "budgets" }) },
-        ...(existing ? [{ label: existing.name, onClick: cancel }, { label: "Edit budget" }] : [{ label: "Create budget" }]),
-      ]}
-    >
-      {logical === 0 && (
-        <>
+  const allSteps = [
+    {
+      title: "Choose budget type",
+      content: (
+        <SpaceBetween size="l">
           {onSetup && <BudgetSetupCard value="customize" onChange={onSetup} />}
-          <Card title="Budget types">
-            <div className="border-t border-[#eef2f7] px-5 py-4">
-              <RadioCards legend="Budget type" name="budget-type" value="cost" onChange={() => undefined} columns={2} options={budgetTypeOptions} />
-            </div>
-          </Card>
-        </>
-      )}
-      {logical === 1 && (
-        <>
-          <FormSection title="Details">
-            <Field
-              id="budget-name"
+          <Container header={<Header variant="h2">Budget types</Header>}>
+            <FormField label="Budget type" stretch>
+              <Tiles value="cost" onChange={() => undefined} ariaLabel="Budget type" columns={2} items={budgetTypeItems} />
+            </FormField>
+          </Container>
+        </SpaceBetween>
+      ),
+    },
+    {
+      title: "Set your budget",
+      content: (
+        <SpaceBetween size="l">
+          <Container header={<Header variant="h2">Details</Header>}>
+            <FormField
               label="Budget name"
               description="Provide a descriptive name for this budget. Names must be unique within an account. Up to 100 characters; : and \ aren't allowed."
             >
-              <TextInput id="budget-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Monthly team budget" autoComplete="off" />
-            </Field>
-          </FormSection>
-          <FormSection title="Set budget amount">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="budget-period" label="Period">
-                <Select
-                  id="budget-period"
-                  value={period}
-                  onChange={(value) => setPeriod(value as BudgetPeriod)}
-                  options={["Daily", "Monthly", "Quarterly", "Annually"].map((value) => ({ value, label: value }))}
+              <Input value={name} onChange={({ detail }) => setName(detail.value)} placeholder="Monthly team budget" autoComplete={false} />
+            </FormField>
+          </Container>
+          <Container header={<Header variant="h2">Set budget amount</Header>}>
+            <SpaceBetween size="l">
+              <ColumnLayout columns={2}>
+                <FormField label="Period">
+                  <Select
+                    selectedOption={pick(PERIOD_OPTIONS, period)}
+                    onChange={({ detail }) => setPeriod(detail.selectedOption.value as BudgetPeriod)}
+                    options={PERIOD_OPTIONS}
+                  />
+                </FormField>
+                <FormField label="Start month">
+                  <Select
+                    selectedOption={pick(START_MONTHS, startMonth)}
+                    onChange={({ detail }) => setStartMonth(detail.selectedOption.value ?? CURRENT_MONTH.id)}
+                    options={START_MONTHS}
+                  />
+                </FormField>
+              </ColumnLayout>
+              <FormField label="Renewal type" stretch>
+                <Tiles
+                  value={renewal}
+                  onChange={({ detail }) => setRenewal(detail.value as "Recurring" | "Expiring")}
+                  ariaLabel="Renewal type"
+                  columns={2}
+                  items={[
+                    { value: "Recurring", label: "Recurring budget", description: "A recurring budget renews on the first day of every billing period." },
+                    { value: "Expiring", label: "Expiring budget", description: "An expiring budget stops on the last day of the selected period." },
+                  ]}
                 />
-              </Field>
-              <Field id="budget-start" label="Start month">
-                <Select id="budget-start" value={startMonth} onChange={setStartMonth} options={START_MONTHS} />
-              </Field>
-            </div>
-            <RadioCards
-              legend="Renewal type"
-              name="renewal"
-              value={renewal}
-              onChange={setRenewal}
-              options={[
-                { value: "Recurring", label: "Recurring budget", description: "A recurring budget renews on the first day of every billing period." },
-                { value: "Expiring", label: "Expiring budget", description: "An expiring budget stops on the last day of the selected period." },
-              ]}
-            />
-            <RadioCards
-              legend="Budgeting method"
-              name="method"
-              value="Fixed"
-              onChange={() => undefined}
-              columns={3}
-              options={[
-                { value: "Fixed", label: "Fixed", description: "Create a budget to monitor the same amount every budgeting period." },
-                { value: "Planned", label: "Planned", description: "Set different amounts for each period.", disabled: true },
-                { value: "Auto", label: "Auto-adjusting", description: "Base the amount on past spending.", disabled: true },
-              ]}
-            />
-            <Field id="budget-amount" label="Enter your budgeted amount ($)" description={`Last month's cost (simulated): ${formatUsd(monthToDate(MONTHS[MONTHS.length - 2]))}`}>
-              <TextInput id="budget-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="50.00" />
-            </Field>
-          </FormSection>
-          <FormSection title="Budget scope">
-            <RadioCards
-              legend="Scope options"
-              name="scope"
-              value="all"
-              onChange={() => undefined}
-              columns={1}
-              options={[
-                { value: "all", label: "All AWS services (Recommended)", description: "Track any cost incurred from any service for this account as part of the budget scope." },
-                { value: "filter", label: "Filter specific AWS cost dimensions", description: "Choose specific dimensions to budget against, like services or tags.", disabled: true },
-              ]}
-            />
-          </FormSection>
-        </>
-      )}
-      {logical === 2 && (
-        <>
-          <p className="text-[13px] text-[#536780]">
-            Configure the thresholds for when to receive alerts. You can add up to 5 alert thresholds.
-          </p>
+              </FormField>
+              <FormField label="Budgeting method" stretch>
+                <Tiles
+                  value="Fixed"
+                  onChange={() => undefined}
+                  ariaLabel="Budgeting method"
+                  columns={3}
+                  items={[
+                    { value: "Fixed", label: "Fixed", description: "Create a budget to monitor the same amount every budgeting period." },
+                    { value: "Planned", label: "Planned", description: "Set different amounts for each period.", disabled: true },
+                    { value: "Auto", label: "Auto-adjusting", description: "Base the amount on past spending.", disabled: true },
+                  ]}
+                />
+              </FormField>
+              <FormField
+                label="Enter your budgeted amount ($)"
+                description={`Last month's cost (simulated): ${formatUsd(monthToDate(MONTHS[MONTHS.length - 2]))}`}
+              >
+                <Input inputMode="decimal" value={amount} onChange={({ detail }) => setAmount(detail.value)} placeholder="50.00" />
+              </FormField>
+            </SpaceBetween>
+          </Container>
+          <Container header={<Header variant="h2">Budget scope</Header>}>
+            <FormField label="Scope options" stretch>
+              <Tiles
+                value="all"
+                onChange={() => undefined}
+                ariaLabel="Scope options"
+                columns={1}
+                items={[
+                  {
+                    value: "all",
+                    label: "All AWS services (Recommended)",
+                    description: "Track any cost incurred from any service for this account as part of the budget scope.",
+                  },
+                  {
+                    value: "filter",
+                    label: "Filter specific AWS cost dimensions",
+                    description: "Choose specific dimensions to budget against, like services or tags.",
+                    disabled: true,
+                  },
+                ]}
+              />
+            </FormField>
+          </Container>
+        </SpaceBetween>
+      ),
+    },
+    {
+      title: "Configure alerts",
+      description: "Configure the thresholds for when to receive alerts. You can add up to 5 alert thresholds.",
+      content: (
+        <SpaceBetween size="l">
           {alerts.length === 0 && (
-            <Alert kind="info">This budget has no alerts. Without an alert, nobody is told when spending passes the budget.</Alert>
+            <Alert type="info">This budget has no alerts. Without an alert, nobody is told when spending passes the budget.</Alert>
           )}
           {alerts.map((alert, index) => (
             <AlertThresholdCard
@@ -956,57 +1135,123 @@ function BudgetWizard({
               onRemove={() => setAlerts((current) => current.filter((item) => item.id !== alert.id))}
             />
           ))}
-          <Button onClick={() => setAlerts((current) => [...current, newAlert(nextId(current))])} disabled={alerts.length >= 5}>
-            <PlusIcon width={14} height={14} />
+          <Button iconName="add-plus" onClick={() => setAlerts((current) => [...current, newAlert(nextId(current))])} disabled={alerts.length >= 5}>
             Add an alert threshold
           </Button>
-        </>
-      )}
-      {logical === 3 && (
-        <Card title="Actions - optional" description="Configure actions that run for you when an alert threshold is exceeded, such as applying an IAM policy or stopping EC2 instances.">
-          <div className="space-y-3 border-t border-[#eef2f7] px-5 py-4 text-[13px] text-[#536780]">
-            <p>Budget actions aren&apos;t part of this lab.</p>
-            <Button disabled>Add action</Button>
-          </div>
-        </Card>
-      )}
-      {logical === 4 && (
-        <>
-          <DetailsCard
-            title="Step 1: Budget type"
-            columns={2}
-            items={[{ label: "Budget type", value: "Cost budget" }]}
-          />
-          <DetailsCard
-            title="Step 2: Set your budget"
-            columns={3}
-            items={[
-              { label: "Budget name", value: name.trim() },
-              { label: "Period", value: period },
-              { label: "Renewal type", value: renewal === "Recurring" ? "Recurring budget" : "Expiring budget" },
-              { label: "Start month", value: monthLabel(startMonth) },
-              { label: "Budgeting method", value: "Fixed" },
-              { label: "Budgeted amount", value: formatUsd(parsedAmount) },
-              { label: "Budget scope", value: "All AWS services" },
-            ]}
-          />
-          <Card title="Step 3: Configure alerts" count={alerts.length} className="mb-4">
-            <ul className="divide-y divide-[#eef2f7] border-t border-[#eef2f7] text-[13px]">
-              {alerts.length === 0 && <li className="px-5 py-3 text-[#536780]">No alerts</li>}
+        </SpaceBetween>
+      ),
+    },
+    {
+      title: "Attach actions - optional",
+      content: (
+        <Container
+          header={
+            <Header
+              variant="h2"
+              description="Configure actions that run for you when an alert threshold is exceeded, such as applying an IAM policy or stopping EC2 instances."
+            >
+              Actions - optional
+            </Header>
+          }
+        >
+          <SpaceBetween size="s">
+            <Box color="text-body-secondary">Budget actions aren&apos;t part of this lab.</Box>
+            <Button disabled disabledReason={NOT_IN_LAB}>
+              Add action
+            </Button>
+          </SpaceBetween>
+        </Container>
+      ),
+    },
+    {
+      title: "Review",
+      content: (
+        <SpaceBetween size="l">
+          <Container header={<Header variant="h2">Step 1: Budget type</Header>}>
+            <Details columns={2} items={[{ label: "Budget type", value: "Cost budget" }]} />
+          </Container>
+          <Container header={<Header variant="h2">Step 2: Set your budget</Header>}>
+            <Details
+              items={[
+                { label: "Budget name", value: name.trim() },
+                { label: "Period", value: period },
+                { label: "Renewal type", value: renewal === "Recurring" ? "Recurring budget" : "Expiring budget" },
+                { label: "Start month", value: monthLabel(startMonth) },
+                { label: "Budgeting method", value: "Fixed" },
+                { label: "Budgeted amount", value: formatUsd(parsedAmount) },
+                { label: "Budget scope", value: "All AWS services" },
+              ]}
+            />
+          </Container>
+          <Container header={<Header variant="h2" counter={`(${alerts.length})`}>Step 3: Configure alerts</Header>}>
+            <SpaceBetween size="xs">
+              {alerts.length === 0 && <Box color="text-body-secondary">No alerts</Box>}
               {toAlerts(alerts).alerts.map((alert, index) => (
-                <li key={index} className="px-5 py-2.5">
-                  <span className="font-semibold">Alert #{index + 1}:</span> {alert.trigger === "ACTUAL" ? "Actual" : "Forecasted"} cost &gt;{" "}
+                <Box key={index} variant="p">
+                  <Box variant="strong">Alert #{index + 1}:</Box> {alert.trigger === "ACTUAL" ? "Actual" : "Forecasted"} cost &gt;{" "}
                   {alert.thresholdType === "PERCENTAGE" ? `${alert.threshold}% (${formatUsd((parsedAmount * alert.threshold) / 100)})` : formatUsd(alert.threshold)}
                   {" · "}
                   {alert.emails.join(", ")}
-                </li>
+                </Box>
               ))}
-            </ul>
-          </Card>
-          <DetailsCard title="Step 4: Attach actions" columns={2} items={[{ label: "Actions", value: "None" }]} />
-        </>
-      )}
-    </AwsWizard>
+            </SpaceBetween>
+          </Container>
+          <Container header={<Header variant="h2">Step 4: Attach actions</Header>}>
+            <Details columns={2} items={[{ label: "Actions", value: "None" }]} />
+          </Container>
+        </SpaceBetween>
+      ),
+    },
+  ];
+  const steps = allSteps.slice(offset);
+  const last = step === steps.length - 1;
+  const shownError = stepError ?? (last ? error : null);
+
+  return (
+    <ContentLayout
+      breadcrumbs={
+        <Crumbs
+          items={[
+            billingCrumb(go),
+            { label: "Budgets", onClick: () => go({ name: "budgets" }) },
+            ...(existing ? [{ label: existing.name, onClick: cancel }, { label: "Edit budget" }] : [{ label: "Create budget" }]),
+          ]}
+        />
+      }
+    >
+      <Wizard
+        activeStepIndex={step}
+        onNavigate={({ detail }) => {
+          const target = detail.requestedStepIndex;
+          const problem = target > step ? validate(step) : null;
+          setStepError(problem);
+          if (!problem) {
+            setStep(target);
+            window.scrollTo?.({ top: 0 });
+          }
+        }}
+        onCancel={cancel}
+        onSubmit={() => {
+          const problem = validate(step);
+          setStepError(problem);
+          if (!problem) {
+            setError(onSubmit(input()));
+          }
+        }}
+        submitButtonText={editing ? "Save" : "Create budget"}
+        i18nStrings={{
+          stepNumberLabel: (number) => `Step ${number}`,
+          collapsedStepsLabel: (number, count) => `Step ${number} of ${count}`,
+          navigationAriaLabel: "Steps",
+          errorIconAriaLabel: "Error",
+          cancelButton: "Cancel",
+          previousButton: "Previous",
+          nextButton: "Next",
+          optional: "optional",
+        }}
+        steps={steps.map((item, index) => ({ ...item, errorText: index === step ? shownError : undefined }))}
+      />
+    </ContentLayout>
   );
 }
 
@@ -1023,82 +1268,69 @@ function AlertThresholdCard({
   onChange: (patch: Partial<AlertDraft>) => void;
   onRemove: () => void;
 }) {
-  const id = useId();
   const value = Number(alert.threshold);
   const valid = alert.threshold.trim() !== "" && !Number.isNaN(value);
   const dollars = alert.thresholdType === "PERCENTAGE" ? (budgetAmount * value) / 100 : value;
   return (
-    <Card
-      title={`Alert #${number}`}
-      actions={
-        <Button variant="ghost" onClick={onRemove} aria-label={`Remove alert #${number}`}>
-          <TrashIcon width={14} height={14} />
-          Remove
-        </Button>
+    <Container
+      header={
+        <Header
+          variant="h2"
+          actions={
+            <Button iconName="remove" onClick={onRemove} ariaLabel={`Remove alert #${number}`}>
+              Remove
+            </Button>
+          }
+        >
+          Alert #{number}
+        </Header>
       }
     >
-      <div className="space-y-4 border-t border-[#eef2f7] px-5 py-4">
-        <p className="text-[13px] font-semibold">Set alert threshold</p>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field id={`${id}-threshold`} label="Threshold">
-            <TextInput
-              id={`${id}-threshold`}
-              inputMode="decimal"
-              value={alert.threshold}
-              onChange={(event) => onChange({ threshold: event.target.value })}
-              placeholder="80"
-            />
-          </Field>
-          <Field id={`${id}-type`} label="Threshold type">
+      <SpaceBetween size="l">
+        <Box variant="h3">Set alert threshold</Box>
+        <ColumnLayout columns={3}>
+          <FormField label="Threshold">
+            <Input inputMode="decimal" value={alert.threshold} onChange={({ detail }) => onChange({ threshold: detail.value })} placeholder="80" />
+          </FormField>
+          <FormField label="Threshold type">
             <Select
-              id={`${id}-type`}
-              value={alert.thresholdType}
-              onChange={(next) => onChange({ thresholdType: next as ThresholdType })}
-              options={[
-                { value: "PERCENTAGE", label: "% of budgeted amount" },
-                { value: "ABSOLUTE_VALUE", label: "Absolute value" },
-              ]}
+              selectedOption={pick(THRESHOLD_TYPE_OPTIONS, alert.thresholdType)}
+              onChange={({ detail }) => onChange({ thresholdType: detail.selectedOption.value as ThresholdType })}
+              options={THRESHOLD_TYPE_OPTIONS}
             />
-          </Field>
-          <Field id={`${id}-trigger`} label="Trigger">
+          </FormField>
+          <FormField label="Trigger">
             <Select
-              id={`${id}-trigger`}
-              value={alert.trigger}
-              onChange={(next) => onChange({ trigger: next as AlertTrigger })}
-              options={[
-                { value: "ACTUAL", label: "Actual" },
-                { value: "FORECASTED", label: "Forecasted" },
-              ]}
+              selectedOption={pick(TRIGGER_OPTIONS, alert.trigger)}
+              onChange={({ detail }) => onChange({ trigger: detail.selectedOption.value as AlertTrigger })}
+              options={TRIGGER_OPTIONS}
             />
-          </Field>
-        </div>
+          </FormField>
+        </ColumnLayout>
         {valid && (
-          <p className="rounded-md bg-[#f8fafd] px-3 py-2 text-[12.5px] text-[#334a68]">
+          <Alert type="info">
             Summary: When your {alert.trigger === "ACTUAL" ? "actual" : "forecasted"} cost is greater than{" "}
-            {alert.thresholdType === "PERCENTAGE" ? `${value.toFixed(2)}% (${formatUsd(dollars)})` : formatUsd(dollars)} of your
-            budgeted amount ({formatUsd(budgetAmount)}), the alert threshold will be triggered.
-          </p>
+            {alert.thresholdType === "PERCENTAGE" ? `${value.toFixed(2)}% (${formatUsd(dollars)})` : formatUsd(dollars)} of your budgeted
+            amount ({formatUsd(budgetAmount)}), the alert threshold will be triggered.
+          </Alert>
         )}
-        <p className="text-[13px] font-semibold">Notification preferences - Optional</p>
-        <Field
-          id={`${id}-emails`}
+        <Box variant="h3">Notification preferences - Optional</Box>
+        <FormField
           label="Email recipients"
           description="Specify the email recipients you want to notify when the threshold has exceeded. Separate email addresses with commas."
         >
-          <TextInput
-            id={`${id}-emails`}
-            type="email"
-            value={alert.emails}
-            onChange={(event) => onChange({ emails: event.target.value })}
-            placeholder="team@example.com"
-          />
-        </Field>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Checkbox label="Amazon SNS Alerts" description="Not part of this lab." checked={false} onChange={() => undefined} disabled />
-          <Checkbox label="AWS Chatbot Alerts" description="Not part of this lab." checked={false} onChange={() => undefined} disabled />
-        </div>
-      </div>
-    </Card>
+          <Input type="email" value={alert.emails} onChange={({ detail }) => onChange({ emails: detail.value })} placeholder="team@example.com" />
+        </FormField>
+        <ColumnLayout columns={2}>
+          <Checkbox checked={false} disabled description={`${NOT_IN_LAB}.`}>
+            Amazon SNS Alerts
+          </Checkbox>
+          <Checkbox checked={false} disabled description={`${NOT_IN_LAB}.`}>
+            AWS Chatbot Alerts
+          </Checkbox>
+        </ColumnLayout>
+      </SpaceBetween>
+    </Container>
   );
 }
 
@@ -1115,87 +1347,139 @@ function CostTagsView({
   onActivate: (keys: string[]) => void;
   onDeactivate: (keys: string[]) => string | null;
 }) {
-  const [tab, setTab] = useState<"user" | "aws">("user");
+  const [tab, setTab] = useState("user");
   const [selected, setSelected] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
   const keys = userTagKeys(sim);
   const chosen = selected.filter((key) => keys.includes(key));
+  const rows = keys.filter((key) => key.toLowerCase().includes(query.trim().toLowerCase())).map((key) => ({ key }));
+
   return (
-    <div>
-      <PageHeading
-        title="Cost allocation tags"
-        info
-        description="Activate tags so you can track your costs by them in Cost Explorer and your cost and usage reports. A tag key appears here once a resource uses it."
-      />
+    <ContentLayout
+      header={
+        <Header
+          variant="h1"
+          info={info}
+          description="Activate tags so you can track your costs by them in Cost Explorer and your cost and usage reports. A tag key appears here once a resource uses it."
+        >
+          Cost allocation tags
+        </Header>
+      }
+    >
       <Tabs
-        label="Cost allocation tag types"
-        active={tab}
-        onChange={setTab}
+        ariaLabel="Cost allocation tag types"
+        activeTabId={tab}
+        onChange={({ detail }) => setTab(detail.activeTabId)}
         tabs={[
-          { id: "user", label: "User-defined cost allocation tags" },
-          { id: "aws", label: "AWS-generated cost allocation tags" },
+          {
+            id: "user",
+            label: "User-defined cost allocation tags",
+            content: (
+              <Table
+                variant="container"
+                items={rows}
+                trackBy="key"
+                selectionType="multi"
+                selectedItems={rows.filter((row) => chosen.includes(row.key))}
+                onSelectionChange={({ detail }) => setSelected(detail.selectedItems.map((row) => row.key))}
+                ariaLabels={{
+                  selectionGroupLabel: "Tag selection",
+                  allItemsSelectionLabel: () => "Select all tags",
+                  itemSelectionLabel: (_, row) => `Select ${row.key}`,
+                  tableLabel: "User-defined cost allocation tags",
+                }}
+                header={
+                  <Header
+                    variant="h2"
+                    counter={`(${keys.length})`}
+                    actions={
+                      <SpaceBetween direction="horizontal" size="xs">
+                        <Button iconName="refresh" ariaLabel="Refresh tags" onClick={() => setQuery((value) => value)} />
+                        <Button
+                          disabled={chosen.length === 0}
+                          onClick={() => {
+                            onDeactivate(chosen);
+                            setSelected([]);
+                          }}
+                        >
+                          Deactivate
+                        </Button>
+                        <Button
+                          variant="primary"
+                          disabled={chosen.length === 0}
+                          onClick={() => {
+                            onActivate(chosen);
+                            setSelected([]);
+                          }}
+                        >
+                          Activate
+                        </Button>
+                      </SpaceBetween>
+                    }
+                  >
+                    User-defined cost allocation tags
+                  </Header>
+                }
+                filter={
+                  <TextFilter
+                    filteringText={query}
+                    onChange={({ detail }) => setQuery(detail.filteringText)}
+                    filteringPlaceholder="Search tags"
+                    filteringAriaLabel="Search tags"
+                    countText={query ? `${rows.length} match${rows.length === 1 ? "" : "es"}` : undefined}
+                  />
+                }
+                pagination={pagination}
+                columnDefinitions={[
+                  { id: "key", header: "Tag key", isRowHeader: true, cell: (row) => row.key },
+                  {
+                    id: "status",
+                    header: "Status",
+                    cell: (row) => (isTagActive(sim, row.key) ? <Status tone="ok">Active</Status> : <Status tone="stopped">Inactive</Status>),
+                  },
+                  {
+                    id: "updated",
+                    header: "Last updated date",
+                    cell: (row) => (sim.costTags[row.key]?.updatedAt ? formatDate(sim.costTags[row.key].updatedAt!) : "-"),
+                  },
+                ]}
+                empty={
+                  keys.length === 0 ? (
+                    <EmptyState title="No tags" body="No resources have user-defined tags yet. Tag resources in Tag Editor first." />
+                  ) : (
+                    <Box textAlign="center" color="inherit">
+                      No tags match &quot;{query}&quot;.
+                    </Box>
+                  )
+                }
+              />
+            ),
+          },
+          {
+            id: "aws",
+            label: "AWS-generated cost allocation tags",
+            content: (
+              <Table
+                variant="container"
+                items={["aws:createdBy", "aws:cloudformation:stack-name"].map((key) => ({ key }))}
+                trackBy="key"
+                ariaLabels={{ tableLabel: "AWS-generated cost allocation tags" }}
+                header={
+                  <Header variant="h2" description="AWS creates these tags for you. They aren't part of this lab.">
+                    AWS-generated cost allocation tags
+                  </Header>
+                }
+                columnDefinitions={[
+                  { id: "key", header: "Tag key", isRowHeader: true, cell: (row) => row.key },
+                  { id: "status", header: "Status", cell: () => <Status tone="stopped">Inactive</Status> },
+                  { id: "updated", header: "Last updated date", cell: () => "-" },
+                ]}
+              />
+            ),
+          },
         ]}
       />
-      {tab === "user" ? (
-        <DataTable
-          label="User-defined cost allocation tags"
-          title="User-defined cost allocation tags"
-          rows={keys}
-          rowKey={(key) => key}
-          selectable
-          multiSelect
-          selected={chosen}
-          onSelect={setSelected}
-          filterPlaceholder="Search tags"
-          actions={
-            <>
-              <RefreshButton />
-              <Button
-                disabled={chosen.length === 0}
-                onClick={() => {
-                  onDeactivate(chosen);
-                  setSelected([]);
-                }}
-              >
-                Deactivate
-              </Button>
-              <Button
-                variant="primary"
-                disabled={chosen.length === 0}
-                onClick={() => {
-                  onActivate(chosen);
-                  setSelected([]);
-                }}
-              >
-                Activate
-              </Button>
-            </>
-          }
-          emptyTitle="No tags"
-          emptyBody="No resources have user-defined tags yet. Tag resources in Tag Editor first."
-          columns={[
-            { header: "Tag key", text: (key) => key, cell: (key) => <span className="font-medium text-[#142d4e]">{key}</span> },
-            {
-              header: "Status",
-              cell: (key) => (isTagActive(sim, key) ? <StatusIndicator tone="ok">Active</StatusIndicator> : <StatusIndicator tone="stopped">Inactive</StatusIndicator>),
-            },
-            { header: "Last updated date", cell: (key) => (sim.costTags[key]?.updatedAt ? formatDate(sim.costTags[key].updatedAt!) : "-") },
-          ]}
-        />
-      ) : (
-        <DataTable
-          label="AWS-generated cost allocation tags"
-          title="AWS-generated cost allocation tags"
-          description="AWS creates these tags for you. They aren't part of this lab."
-          rows={["aws:createdBy", "aws:cloudformation:stack-name"]}
-          rowKey={(key) => key}
-          columns={[
-            { header: "Tag key", cell: (key) => key },
-            { header: "Status", cell: () => <StatusIndicator tone="stopped">Inactive</StatusIndicator> },
-            { header: "Last updated date", cell: () => "-" },
-          ]}
-        />
-      )}
-    </div>
+    </ContentLayout>
   );
 }
 
@@ -1203,53 +1487,42 @@ function CostTagsView({
 /* Cost Explorer                                                          */
 /* ---------------------------------------------------------------------- */
 
-const PALETTE = ["#2453d4", "#142d4e", "#6f93e8", "#0f7b6c", "#b0661f", "#8b98aa", "#9db3d9"];
-
-function StackedBars({ report, title }: { report: CostReport; title: string }) {
-  const width = 640;
-  const height = 220;
-  const pad = { left: 44, right: 8, top: 10, bottom: 26 };
-  const innerW = width - pad.left - pad.right;
-  const innerH = height - pad.top - pad.bottom;
-  const max = Math.max(1, ...report.totals);
-  const niceMax = Math.ceil(max / 10) * 10;
-  const slot = innerW / Math.max(1, report.periods.length);
-  const barW = Math.max(2, Math.min(64, slot * 0.6));
-  const labelEvery = Math.ceil(report.periods.length / 10);
+function CostChart({ report, title }: { report: CostReport; title: string }) {
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} className="h-auto w-full">
-      {[0, niceMax / 2, niceMax].map((tick) => {
-        const y = pad.top + innerH - (tick / niceMax) * innerH;
-        return (
-          <g key={tick}>
-            <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke="#eef2f7" />
-            <text x={pad.left - 6} y={y + 4} textAnchor="end" fontSize="10" fill="#8b98aa">
-              ${tick}
-            </text>
-          </g>
-        );
-      })}
-      {report.periods.map((period, index) => {
-        let y = pad.top + innerH;
-        const x = pad.left + slot * index + (slot - barW) / 2;
-        return (
-          <g key={period}>
-            {report.groups.map((group, groupIndex) => {
-              const h = (group.values[index] / niceMax) * innerH;
-              y -= h;
-              return <rect key={group.name} x={x} y={y} width={barW} height={h} fill={PALETTE[groupIndex % PALETTE.length]} />;
-            })}
-            {index % labelEvery === 0 && (
-              <text x={x + barW / 2} y={height - 8} textAnchor="middle" fontSize="10" fill="#8b98aa">
-                {period}
-              </text>
-            )}
-          </g>
-        );
-      })}
-    </svg>
+    <BarChart
+      series={report.groups.map((group) => ({
+        title: group.name,
+        type: "bar" as const,
+        data: report.periods.map((period, index) => ({ x: period, y: group.values[index] })),
+      }))}
+      xDomain={report.periods}
+      xScaleType="categorical"
+      stackedBars
+      hideFilter
+      height={220}
+      ariaLabel={title}
+      xTitle="Period"
+      yTitle="Costs ($)"
+      yTickFormatter={(value) => `$${value}`}
+      i18nStrings={{ legendAriaLabel: "Chart legend", chartAriaRoleDescription: "bar chart" }}
+      empty={
+        <Box textAlign="center" color="inherit">
+          No costs for this period.
+        </Box>
+      }
+    />
   );
 }
+
+const DATE_RANGE_OPTIONS = [
+  { value: "last-3-months", label: "Past 3 months (Apr - Jun 2026)" },
+  { value: "month-to-date", label: "Month to date (Jun 2026)" },
+];
+const GRANULARITY_OPTIONS = [
+  { value: "Monthly", label: "Monthly" },
+  { value: "Daily", label: "Daily" },
+];
+const DIMENSION_OPTIONS = ["Service", "Linked account", "Region", "Usage type", "Tag"].map((value) => ({ value, label: value }));
 
 function CostExplorerView({
   sim,
@@ -1264,6 +1537,7 @@ function CostExplorerView({
   const [error, setError] = useState<string | null>(null);
   const report = costReport(sim);
   const activeKeys = userTagKeys(sim).filter((key) => isTagActive(sim, key));
+  const tagOptions = activeKeys.map((key) => ({ value: key, label: key }));
 
   function update(patch: Partial<ReportParameters>) {
     const next = { ...draft, ...patch };
@@ -1280,125 +1554,113 @@ function CostExplorerView({
 
   const groupLabel = sim.report.groupBy === "Tag" ? `Tag: ${sim.report.tagKey}` : sim.report.groupBy;
   const rangeLabel = sim.report.dateRange === "month-to-date" ? `Jun 1 - ${TODAY_LABEL}` : `Apr 1, 2026 - ${TODAY_LABEL}`;
+  const breakdownRows = [
+    { name: "Total costs", total: report.total, values: report.totals, isTotal: true },
+    ...report.groups.map((group) => ({ name: group.name, total: group.total, values: group.values, isTotal: false })),
+  ];
+  const amount = (row: { isTotal: boolean }, value: number) =>
+    row.isTotal ? <Box fontWeight="bold">{value.toFixed(2)}</Box> : value.toFixed(2);
 
   return (
-    <div>
-      <Breadcrumbs items={[billingCrumb(go), { label: "Cost Explorer" }]} />
-      <PageHeading title="Cost and usage" info description="Simulated costs for this account. * The current month is month to date." />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="min-w-0 space-y-4">
-          <Card title="Costs ($)" description={`${rangeLabel} · ${sim.report.granularity} · Group by: ${groupLabel} · Simulated`}>
-            <div className="border-t border-[#eef2f7] px-4 py-4">
-              <StackedBars report={report} title={`Simulated costs grouped by ${groupLabel}`} />
-              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px]" aria-label="Chart legend">
-                {report.groups.map((group, index) => (
-                  <li key={group.name} className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: PALETTE[index % PALETTE.length] }} />
-                    {group.name}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Card>
-          <Card title="Cost and usage breakdown">
-            <div className="overflow-x-auto border-t border-[#eef2f7]">
-              <table aria-label="Cost and usage breakdown" className="w-full text-left text-[13px]" style={{ minWidth: 360 + report.periods.length * 80 }}>
-                <thead>
-                  <tr className="border-b border-[#d7e2f2] text-[12.5px] font-semibold text-[#334a68]">
-                    <th scope="col" className="whitespace-nowrap px-4 py-2">{groupLabel}</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-2">Total costs ($)</th>
-                    {report.periods.map((period) => (
-                      <th key={period} scope="col" className="whitespace-nowrap px-3 py-2">{period}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-[#eef2f7] font-semibold">
-                    <td className="px-4 py-2">Total costs</td>
-                    <td className="px-3 py-2 font-mono">{report.total.toFixed(2)}</td>
-                    {report.totals.map((value, index) => (
-                      <td key={index} className="px-3 py-2 font-mono">{value.toFixed(2)}</td>
-                    ))}
-                  </tr>
-                  {report.groups.map((group) => (
-                    <tr key={group.name} className="border-b border-[#eef2f7] last:border-b-0">
-                      <td className="whitespace-nowrap px-4 py-2">{group.name}</td>
-                      <td className="px-3 py-2 font-mono">{group.total.toFixed(2)}</td>
-                      {group.values.map((value, index) => (
-                        <td key={index} className="px-3 py-2 font-mono">{value.toFixed(2)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+    <ContentLayout
+      breadcrumbs={<Crumbs items={[billingCrumb(go), { label: "Cost Explorer" }]} />}
+      header={
+        <Header variant="h1" info={info} description="Simulated costs for this account. * The current month is month to date.">
+          Cost and usage
+        </Header>
+      }
+    >
+      <Grid gridDefinition={[{ colspan: { default: 12, l: 8, xl: 9 } }, { colspan: { default: 12, l: 4, xl: 3 } }]}>
+        <SpaceBetween size="l">
+          <Container
+            header={
+              <Header variant="h2" description={`${rangeLabel} · ${sim.report.granularity} · Group by: ${groupLabel} · Simulated`}>
+                Costs ($)
+              </Header>
+            }
+          >
+            <CostChart report={report} title={`Simulated costs grouped by ${groupLabel}`} />
+          </Container>
+          <Table
+            variant="container"
+            items={breakdownRows}
+            trackBy="name"
+            ariaLabels={{ tableLabel: "Cost and usage breakdown" }}
+            header={<Header variant="h2">Cost and usage breakdown</Header>}
+            columnDefinitions={[
+              {
+                id: "group",
+                header: groupLabel,
+                isRowHeader: true,
+                cell: (row) => (row.isTotal ? <Box fontWeight="bold">{row.name}</Box> : row.name),
+              },
+              { id: "total", header: "Total costs ($)", cell: (row) => amount(row, row.total) },
+              ...report.periods.map((period, index) => ({
+                id: `period-${index}`,
+                header: period,
+                cell: (row: (typeof breakdownRows)[number]) => amount(row, row.values[index]),
+              })),
+            ]}
+          />
           {sim.report.groupBy === "Tag" && sim.report.dateRange === "last-3-months" && (
-            <Alert kind="info">
+            <Alert type="info">
               Costs from before the tag was activated show as &quot;No tag key: {sim.report.tagKey}&quot;. Usage that can&apos;t be
               tagged, like CloudWatch metrics, also shows there.
             </Alert>
           )}
-        </div>
-        <Card title="Report parameters">
-          <div className="space-y-4 border-t border-[#eef2f7] px-4 py-4">
-            <Field id="ce-range" label="Date range">
+        </SpaceBetween>
+        <Container header={<Header variant="h2">Report parameters</Header>}>
+          <SpaceBetween size="l">
+            <FormField label="Date range">
               <Select
-                id="ce-range"
-                value={draft.dateRange}
-                onChange={(value) => update({ dateRange: value as ReportParameters["dateRange"] })}
-                options={[
-                  { value: "last-3-months", label: "Past 3 months (Apr - Jun 2026)" },
-                  { value: "month-to-date", label: "Month to date (Jun 2026)" },
-                ]}
+                selectedOption={pick(DATE_RANGE_OPTIONS, draft.dateRange)}
+                onChange={({ detail }) => update({ dateRange: detail.selectedOption.value as ReportParameters["dateRange"] })}
+                options={DATE_RANGE_OPTIONS}
               />
-            </Field>
-            <Field id="ce-granularity" label="Granularity">
+            </FormField>
+            <FormField label="Granularity">
               <Select
-                id="ce-granularity"
-                value={draft.granularity}
-                onChange={(value) => update({ granularity: value as ReportParameters["granularity"] })}
-                options={[
-                  { value: "Monthly", label: "Monthly" },
-                  { value: "Daily", label: "Daily" },
-                ]}
+                selectedOption={pick(GRANULARITY_OPTIONS, draft.granularity)}
+                onChange={({ detail }) => update({ granularity: detail.selectedOption.value as ReportParameters["granularity"] })}
+                options={GRANULARITY_OPTIONS}
               />
-            </Field>
-            <fieldset className="space-y-3">
-              <legend className="text-[13px] font-semibold">Group by</legend>
-              <Field id="ce-dimension" label="Dimension">
+            </FormField>
+            <SpaceBetween size="s">
+              <Box variant="h3">Group by</Box>
+              <FormField label="Dimension">
                 <Select
-                  id="ce-dimension"
-                  value={draft.groupBy}
-                  onChange={(value) => update({ groupBy: value as GroupByDimension })}
-                  options={["Service", "Linked account", "Region", "Usage type", "Tag"].map((value) => ({ value, label: value }))}
+                  selectedOption={pick(DIMENSION_OPTIONS, draft.groupBy)}
+                  onChange={({ detail }) => update({ groupBy: detail.selectedOption.value as GroupByDimension })}
+                  options={DIMENSION_OPTIONS}
                 />
-              </Field>
+              </FormField>
               {draft.groupBy === "Tag" &&
                 (activeKeys.length === 0 ? (
-                  <Alert kind="warning">
-                    No active cost allocation tags. Activate a tag in Cost allocation tags to group by it.
-                  </Alert>
+                  <Alert type="warning">No active cost allocation tags. Activate a tag in Cost allocation tags to group by it.</Alert>
                 ) : (
-                  <Field id="ce-tag" label="Tag">
+                  <FormField label="Tag">
                     <Select
-                      id="ce-tag"
-                      value={draft.tagKey ?? ""}
-                      onChange={(value) => update({ tagKey: value || null })}
-                      options={[{ value: "", label: "Choose a tag key" }, ...activeKeys.map((key) => ({ value: key, label: key }))]}
+                      selectedOption={pick(tagOptions, draft.tagKey)}
+                      onChange={({ detail }) => update({ tagKey: detail.selectedOption.value || null })}
+                      options={tagOptions}
+                      placeholder="Choose a tag key"
                     />
-                  </Field>
+                  </FormField>
                 ))}
-            </fieldset>
-            <fieldset>
-              <legend className="text-[13px] font-semibold text-[#a7b2c2]">Filters</legend>
-              <p className="mt-1 text-[12.5px] text-[#a7b2c2]">Not part of this lab.</p>
-            </fieldset>
-            {error && <Alert kind="error">{error}</Alert>}
-          </div>
-        </Card>
-      </div>
-    </div>
+            </SpaceBetween>
+            <SpaceBetween size="xxs">
+              <Box variant="h3" color="text-status-inactive">
+                Filters
+              </Box>
+              <Box variant="small" color="text-status-inactive">
+                {NOT_IN_LAB}.
+              </Box>
+            </SpaceBetween>
+            {error && <Alert type="error">{error}</Alert>}
+          </SpaceBetween>
+        </Container>
+      </Grid>
+    </ContentLayout>
   );
 }
 
@@ -1406,10 +1668,15 @@ function CostExplorerView({
 /* Tag Editor                                                             */
 /* ---------------------------------------------------------------------- */
 
-const tagEditorCrumbs = (extra: Array<{ label: string; onClick?: () => void }>) => [
-  { label: "Resource Groups & Tag Editor" },
-  ...extra,
+const tagEditorCrumbs = (extra: Array<{ label: string; onClick?: () => void }>) => [{ label: "Resource Groups & Tag Editor" }, ...extra];
+
+const REGION_OPTIONS = [
+  { value: "us-east-1", label: "US East (N. Virginia) us-east-1" },
+  { value: "us-east-2", label: "US East (Ohio) us-east-2" },
+  { value: "us-west-2", label: "US West (Oregon) us-west-2" },
+  { value: "eu-west-1", label: "Europe (Ireland) eu-west-1" },
 ];
+const RESOURCE_TYPE_OPTIONS = [{ value: "all", label: "All supported resource types" }, ...RESOURCE_TYPES.map((type) => ({ value: type, label: type }))];
 
 function TagEditorView({
   sim,
@@ -1427,95 +1694,132 @@ function TagEditorView({
   const [tagKey, setTagKey] = useState(search?.tagKey ?? "");
   const [tagValue, setTagValue] = useState(search?.tagValue ?? "");
   const [selected, setSelected] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
   const results = search ? searchResources(sim, search) : null;
+  const needle = query.trim().toLowerCase();
+  const rows = (results ?? []).filter(
+    (resource) => resource.id.toLowerCase().includes(needle) || (resource.tags.Name ?? "").toLowerCase().includes(needle),
+  );
 
   return (
-    <div>
-      <Breadcrumbs items={tagEditorCrumbs([{ label: "Tag Editor" }])} />
-      <PageHeading title="Tag Editor" info description="Find resources and add, edit or remove tags on many resources at once." />
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          setSelected([]);
-          onSearch({ region, resourceType, tagKey, tagValue });
-        }}
-      >
-        <Card title="Find resources to tag" description="You can search for resources that you want to tag by Region, resource type and existing tags.">
-          <div className="grid gap-4 border-t border-[#eef2f7] px-5 py-4 md:grid-cols-2">
-            <Field id="te-region" label="Regions">
-              <Select
-                id="te-region"
-                value={region}
-                onChange={setRegion}
-                options={[
-                  { value: "us-east-1", label: "US East (N. Virginia) us-east-1" },
-                  { value: "us-east-2", label: "US East (Ohio) us-east-2" },
-                  { value: "us-west-2", label: "US West (Oregon) us-west-2" },
-                  { value: "eu-west-1", label: "Europe (Ireland) eu-west-1" },
-                ]}
-              />
-            </Field>
-            <Field id="te-types" label="Resource types">
-              <Select
-                id="te-types"
-                value={resourceType}
-                onChange={setResourceType}
-                options={[{ value: "all", label: "All supported resource types" }, ...RESOURCE_TYPES.map((type) => ({ value: type, label: type }))]}
-              />
-            </Field>
-            <Field id="te-tag-key" label="Tags - optional" description="Tag key">
-              <TextInput id="te-tag-key" value={tagKey} onChange={(event) => setTagKey(event.target.value)} placeholder="Enter tag key" />
-            </Field>
-            <Field id="te-tag-value" label="Tag value - optional" description="Leave empty to match any value">
-              <TextInput id="te-tag-value" value={tagValue} onChange={(event) => setTagValue(event.target.value)} placeholder="Enter tag value" />
-            </Field>
-            <div className="md:col-span-2">
-              <Button type="submit" variant="primary">
-                Search resources
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </form>
-      {results && (
-        <div className="mt-4">
-          <DataTable
-            label="Resource search results"
-            title="Resource search results"
-            rows={results}
-            rowKey={(resource) => resource.id}
-            selectable
-            multiSelect
-            selected={selected}
-            onSelect={setSelected}
-            filterPlaceholder="Filter resources"
-            minWidth={720}
-            actions={
-              <>
-                <Button disabled>Export resources to CSV</Button>
-                <Button variant="primary" disabled={selected.length === 0} onClick={() => onManage(selected)}>
-                  <TagIcon width={14} height={14} />
-                  Manage tags of selected resources
-                </Button>
-              </>
+    <ContentLayout
+      breadcrumbs={<Crumbs items={tagEditorCrumbs([{ label: "Tag Editor" }])} />}
+      header={
+        <Header variant="h1" info={info} description="Find resources and add, edit or remove tags on many resources at once.">
+          Tag Editor
+        </Header>
+      }
+    >
+      <SpaceBetween size="l">
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSelected([]);
+            onSearch({ region, resourceType, tagKey, tagValue });
+          }}
+        >
+          <Container
+            header={
+              <Header variant="h2" description="You can search for resources that you want to tag by Region, resource type and existing tags.">
+                Find resources to tag
+              </Header>
             }
-            emptyTitle="No resources found"
-            emptyBody="No resources match your search. Check the Region and resource type."
-            columns={[
-              { header: "Identifier", text: (resource) => resource.id, cell: (resource) => <span className="font-mono text-[12.5px]">{resource.id}</span> },
-              { header: "Tag: Name", text: (resource) => resource.tags.Name ?? "", cell: (resource) => resource.tags.Name ?? "(not tagged)" },
-              { header: "Service", cell: (resource) => resource.service },
-              { header: "Type", cell: (resource) => resource.type },
-              { header: "Region", cell: (resource) => resource.region },
-            ]}
-          />
-          <p className="mt-2 text-[12.5px] text-[#536780]">
-            {selected.length} of {results.length} resources selected.
-          </p>
-        </div>
-      )}
-    </div>
+          >
+            <SpaceBetween size="l">
+              <ColumnLayout columns={2}>
+                <FormField label="Regions">
+                  <Select
+                    selectedOption={pick(REGION_OPTIONS, region)}
+                    onChange={({ detail }) => setRegion(detail.selectedOption.value ?? REGION)}
+                    options={REGION_OPTIONS}
+                  />
+                </FormField>
+                <FormField label="Resource types">
+                  <Select
+                    selectedOption={pick(RESOURCE_TYPE_OPTIONS, resourceType)}
+                    onChange={({ detail }) => setResourceType(detail.selectedOption.value ?? "all")}
+                    options={RESOURCE_TYPE_OPTIONS}
+                  />
+                </FormField>
+                <FormField label="Tags - optional" description="Tag key">
+                  <Input value={tagKey} onChange={({ detail }) => setTagKey(detail.value)} placeholder="Enter tag key" />
+                </FormField>
+                <FormField label="Tag value - optional" description="Leave empty to match any value">
+                  <Input value={tagValue} onChange={({ detail }) => setTagValue(detail.value)} placeholder="Enter tag value" />
+                </FormField>
+              </ColumnLayout>
+              <Button variant="primary">Search resources</Button>
+            </SpaceBetween>
+          </Container>
+        </form>
+        {results && (
+          <SpaceBetween size="xs">
+            <Table
+              variant="container"
+              items={rows}
+              trackBy="id"
+              selectionType="multi"
+              selectedItems={rows.filter((resource) => selected.includes(resource.id))}
+              onSelectionChange={({ detail }) => setSelected(detail.selectedItems.map((resource) => resource.id))}
+              ariaLabels={{
+                selectionGroupLabel: "Resource selection",
+                allItemsSelectionLabel: () => "Select all resources",
+                itemSelectionLabel: (_, resource) => `Select ${resource.id}`,
+                tableLabel: "Resource search results",
+              }}
+              header={
+                <Header
+                  variant="h2"
+                  counter={selected.length > 0 ? `(${selected.length}/${results.length})` : `(${results.length})`}
+                  actions={
+                    <SpaceBetween direction="horizontal" size="xs">
+                      <Button disabled disabledReason={NOT_IN_LAB}>
+                        Export resources to CSV
+                      </Button>
+                      <Button variant="primary" disabled={selected.length === 0} onClick={() => onManage(selected)}>
+                        Manage tags of selected resources
+                      </Button>
+                    </SpaceBetween>
+                  }
+                >
+                  Resource search results
+                </Header>
+              }
+              filter={
+                <TextFilter
+                  filteringText={query}
+                  onChange={({ detail }) => setQuery(detail.filteringText)}
+                  filteringPlaceholder="Filter resources"
+                  filteringAriaLabel="Filter resources"
+                  countText={query ? `${rows.length} match${rows.length === 1 ? "" : "es"}` : undefined}
+                />
+              }
+              pagination={pagination}
+              columnDefinitions={[
+                { id: "id", header: "Identifier", isRowHeader: true, cell: (resource) => <Box variant="code">{resource.id}</Box> },
+                { id: "name", header: "Tag: Name", cell: (resource) => resource.tags.Name ?? "(not tagged)" },
+                { id: "service", header: "Service", cell: (resource) => resource.service },
+                { id: "type", header: "Type", cell: (resource) => resource.type },
+                { id: "region", header: "Region", cell: (resource) => resource.region },
+              ]}
+              empty={
+                results.length === 0 ? (
+                  <EmptyState title="No resources found" body="No resources match your search. Check the Region and resource type." />
+                ) : (
+                  <Box textAlign="center" color="inherit">
+                    No resources match &quot;{query}&quot;.
+                  </Box>
+                )
+              }
+            />
+            <Box variant="small" color="text-body-secondary">
+              {selected.length} of {results.length} resources selected.
+            </Box>
+          </SpaceBetween>
+        )}
+      </SpaceBetween>
+    </ContentLayout>
   );
 }
 
@@ -1563,133 +1867,146 @@ function ManageTagsView({
   const update = (id: number, patch: Partial<TagRow>) => setRows((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)));
 
   return (
-    <div>
-      <Breadcrumbs items={tagEditorCrumbs([{ label: "Tag Editor", onClick: back }, { label: "Manage tags" }])} />
-      <PageHeading title="Manage tags of selected resources" />
-      <DataTable
-        label="Selected resources"
-        title="Selected resources"
-        rows={resources}
-        rowKey={(resource) => resource.id}
-        columns={[
-          { header: "Identifier", cell: (resource) => <span className="font-mono text-[12.5px]">{resource.id}</span> },
-          { header: "Type", cell: (resource) => resource.resourceType },
-          {
-            header: "Tags",
-            cell: (resource) =>
-              Object.entries(resource.tags)
-                .map(([key, value]) => `${key}: ${value}`)
-                .join(", ") || "-",
-          },
-        ]}
-      />
-      <Card
-        title="Edit tags of all selected resources"
-        description="Changes apply to every selected resource. Tag keys and values are case-sensitive."
-        className="mt-4"
+    <ContentLayout
+      breadcrumbs={<Crumbs items={tagEditorCrumbs([{ label: "Tag Editor", onClick: back }, { label: "Manage tags" }])} />}
+      header={<Header variant="h1">Manage tags of selected resources</Header>}
+    >
+      <Form
+        errorText={error}
+        actions={
+          <SpaceBetween direction="horizontal" size="xs">
+            <Button variant="link" onClick={back}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                const problem = validateTags(live.map((row) => ({ key: row.key, value: row.value })));
+                setError(problem);
+                if (!problem) {
+                  setReviewing(true);
+                }
+              }}
+            >
+              Review and apply tag changes
+            </Button>
+          </SpaceBetween>
+        }
       >
-        <div className="space-y-3 border-t border-[#eef2f7] px-5 py-4">
-          {live.length === 0 && <p className="text-[13px] text-[#536780]">No tags. Choose Add tag.</p>}
-          {live.map((row, index) => (
-            <div key={row.id} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
-              <Field id={`tag-key-${row.id}`} label={index === 0 ? "Tag key" : <span className="sr-only">Tag key</span>}>
-                <TextInput
-                  id={`tag-key-${row.id}`}
-                  value={row.key}
-                  readOnly={row.existing}
-                  onChange={(event) => update(row.id, { key: event.target.value })}
-                  placeholder="Enter key"
-                />
-              </Field>
-              <Field id={`tag-value-${row.id}`} label={index === 0 ? "Tag value" : <span className="sr-only">Tag value</span>}>
-                <TextInput
-                  id={`tag-value-${row.id}`}
-                  value={row.value}
-                  onChange={(event) => update(row.id, { value: event.target.value })}
-                  placeholder={row.mixed ? "Multiple values (unchanged)" : "Enter value"}
-                />
-              </Field>
-              <Button onClick={() => update(row.id, { removed: true })} aria-label={`Remove tag ${row.key || index + 1}`}>
-                Remove tag
-              </Button>
-            </div>
-          ))}
-          <Button
-            onClick={() =>
-              setRows((current) => [...current, { id: nextId(current), key: "", value: "", existing: false, mixed: false, removed: false }])
+        <SpaceBetween size="l">
+          <Table
+            variant="container"
+            items={resources}
+            trackBy="id"
+            ariaLabels={{ tableLabel: "Selected resources" }}
+            header={
+              <Header variant="h2" counter={`(${resources.length})`}>
+                Selected resources
+              </Header>
+            }
+            columnDefinitions={[
+              { id: "id", header: "Identifier", isRowHeader: true, cell: (resource) => <Box variant="code">{resource.id}</Box> },
+              { id: "type", header: "Type", cell: (resource) => resource.resourceType },
+              {
+                id: "tags",
+                header: "Tags",
+                cell: (resource) =>
+                  Object.entries(resource.tags)
+                    .map(([key, value]) => `${key}: ${value}`)
+                    .join(", ") || "-",
+              },
+            ]}
+          />
+          <Container
+            header={
+              <Header variant="h2" description="Changes apply to every selected resource. Tag keys and values are case-sensitive.">
+                Edit tags of all selected resources
+              </Header>
             }
           >
-            <PlusIcon width={14} height={14} />
-            Add tag
-          </Button>
-        </div>
-      </Card>
-      {error && (
-        <div className="mt-4">
-          <Alert kind="error">{error}</Alert>
-        </div>
-      )}
-      <div className="mt-5 flex justify-end gap-2">
-        <Button variant="ghost" onClick={back}>
-          Cancel
-        </Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            const problem = validateTags(live.map((row) => ({ key: row.key, value: row.value })));
-            setError(problem);
-            if (!problem) {
-              setReviewing(true);
-            }
-          }}
-        >
-          Review and apply tag changes
-        </Button>
-      </div>
+            <AttributeEditor
+              items={live}
+              addButtonText="Add tag"
+              removeButtonText="Remove tag"
+              removeButtonAriaLabel={(row) => `Remove tag ${row.key || live.indexOf(row) + 1}`}
+              onAddButtonClick={() =>
+                setRows((current) => [...current, { id: nextId(current), key: "", value: "", existing: false, mixed: false, removed: false }])
+              }
+              onRemoveButtonClick={({ detail }) => update(live[detail.itemIndex].id, { removed: true })}
+              empty="No tags. Choose Add tag."
+              definition={[
+                {
+                  label: "Tag key",
+                  control: (row) => (
+                    <Input value={row.key} readOnly={row.existing} onChange={({ detail }) => update(row.id, { key: detail.value })} placeholder="Enter key" />
+                  ),
+                },
+                {
+                  label: "Tag value",
+                  control: (row) => (
+                    <Input
+                      value={row.value}
+                      onChange={({ detail }) => update(row.id, { value: detail.value })}
+                      placeholder={row.mixed ? "Multiple values (unchanged)" : "Enter value"}
+                    />
+                  ),
+                },
+              ]}
+            />
+          </Container>
+        </SpaceBetween>
+      </Form>
       {reviewing && (
         <Modal
-          title="Apply tag changes to all selected resources?"
-          onClose={() => setReviewing(false)}
+          visible
+          header="Apply tag changes to all selected resources?"
+          onDismiss={() => setReviewing(false)}
+          closeAriaLabel="Close dialog"
           footer={
-            <>
-              <Button onClick={() => setReviewing(false)}>Cancel</Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  const problem = onApply(changes);
-                  if (problem) {
-                    setError(problem);
-                    setReviewing(false);
-                  }
-                }}
-              >
-                Apply changes to all selected
-              </Button>
-            </>
+            <Box float="right">
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button variant="link" onClick={() => setReviewing(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const problem = onApply(changes);
+                    if (problem) {
+                      setError(problem);
+                      setReviewing(false);
+                    }
+                  }}
+                >
+                  Apply changes to all selected
+                </Button>
+              </SpaceBetween>
+            </Box>
           }
         >
-          <div className="space-y-3 text-[13px] text-[#334a68]">
-            <p>
+          <SpaceBetween size="s">
+            <Box variant="p">
               These changes apply to {resources.length} resource{resources.length === 1 ? "" : "s"}.
-            </p>
-            <ul className="list-disc space-y-1 pl-5">
-              {changes.set.filter((tag) => tag.value !== null).map((tag) => (
-                <li key={`set-${tag.key}`}>
-                  Add or update tag <span className="font-mono">{tag.key.trim()}</span> = <span className="font-mono">{tag.value?.trim() || "(empty)"}</span>
-                </li>
-              ))}
+            </Box>
+            <ul>
+              {changes.set
+                .filter((tag) => tag.value !== null)
+                .map((tag) => (
+                  <li key={`set-${tag.key}`}>
+                    Add or update tag <Box variant="code">{tag.key.trim()}</Box> = <Box variant="code">{tag.value?.trim() || "(empty)"}</Box>
+                  </li>
+                ))}
               {changes.remove.map((key) => (
                 <li key={`remove-${key}`}>
-                  Remove tag <span className="font-mono">{key}</span>
+                  Remove tag <Box variant="code">{key}</Box>
                 </li>
               ))}
               {changes.set.every((tag) => tag.value === null) && changes.remove.length === 0 && <li>No changes</li>}
             </ul>
-            <StatusPill tone="neutral">Simulated</StatusPill>
-          </div>
+            <Badge>Simulated</Badge>
+          </SpaceBetween>
         </Modal>
       )}
-    </div>
+    </ContentLayout>
   );
 }
-

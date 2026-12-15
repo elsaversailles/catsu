@@ -14,6 +14,15 @@ function renderConsole() {
   );
 }
 
+/** The container a heading belongs to: the nearest ancestor with an Edit button. */
+function containerOf(heading: RegExp): HTMLElement {
+  let element: HTMLElement | null = screen.getByRole("heading", { name: heading });
+  while (element && !within(element).queryByRole("button", { name: "Edit" })) {
+    element = element.parentElement;
+  }
+  return element!;
+}
+
 function guide() {
   return within(screen.getByRole("complementary", { name: "Lab guide" }));
 }
@@ -51,11 +60,11 @@ describe("S3Console", () => {
 
     // Create a bucket. A taken name teaches that names are global.
     await user.click(screen.getAllByRole("button", { name: "Create bucket" })[0]);
-    await user.type(screen.getByLabelText("Bucket name"), "website");
+    await user.type(screen.getByRole("textbox", { name: "Bucket name" }), "website");
     await user.click(screen.getByRole("button", { name: "Create bucket" }));
     expect(screen.getByText(/already exists in another account/)).toBeInTheDocument();
 
-    const name = screen.getByLabelText("Bucket name");
+    const name = screen.getByRole("textbox", { name: "Bucket name" });
     await user.clear(name);
     await user.type(name, BUCKET);
     await user.click(screen.getByRole("button", { name: "Create bucket" }));
@@ -70,17 +79,17 @@ describe("S3Console", () => {
     await user.click(screen.getByRole("button", { name: BUCKET }));
     await user.click(screen.getAllByRole("button", { name: "Upload" })[0]);
     await user.click(screen.getByRole("button", { name: "Add files" }));
-    const title = screen.getByLabelText("Page title");
+    const title = screen.getByRole("textbox", { name: "Page title" });
     await user.clear(title);
     await user.type(title, "Ana's cloud portfolio");
     await user.click(screen.getByRole("button", { name: "Upload" }));
-    expect(screen.getByRole("cell", { name: "index.html" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "index.html" })).toBeInTheDocument();
 
     // Turn on static website hosting.
     await user.click(screen.getByRole("tab", { name: "Properties" }));
     await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("radio", { name: "Enable" }));
-    await user.type(screen.getByLabelText("Index document"), "index.html");
+    await user.type(screen.getByRole("textbox", { name: "Index document" }), "index.html");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     // The site isn't public yet, so visitors get Access Denied.
@@ -91,7 +100,7 @@ describe("S3Console", () => {
 
     // A public policy can't be saved while Block Public Access is on.
     await user.click(screen.getByRole("tab", { name: "Permissions" }));
-    const policyCard = screen.getByRole("heading", { name: /Bucket policy/ }).closest("section")!;
+    const policyCard = containerOf(/Bucket policy/);
     await user.click(within(policyCard).getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: /Insert public-read example/ }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
@@ -99,16 +108,16 @@ describe("S3Console", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     // Turn off Block Public Access, which needs typed confirmation.
-    const bpaCard = screen.getByRole("heading", { name: /Block public access/ }).closest("section")!;
+    const bpaCard = containerOf(/Block public access/);
     await user.click(within(bpaCard).getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("checkbox", { name: /Block all public access/ }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(screen.getByText(/Enter confirm/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/enter confirm/i), "confirm");
+    await user.type(screen.getByRole("textbox", { name: /enter confirm/i }), "confirm");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     // Now the policy saves.
-    const policyCardAgain = screen.getByRole("heading", { name: /Bucket policy/ }).closest("section")!;
+    const policyCardAgain = containerOf(/Bucket policy/);
     await user.click(within(policyCardAgain).getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: /Insert public-read example/ }));
     expect(screen.getByText("Lets anyone read objects in the bucket.")).toBeInTheDocument();
@@ -159,7 +168,7 @@ describe("S3Console", () => {
     renderConsole();
 
     await user.click(screen.getAllByRole("button", { name: "Create bucket" })[0]);
-    await user.type(screen.getByLabelText("Bucket name"), BUCKET);
+    await user.type(screen.getByRole("textbox", { name: "Bucket name" }), BUCKET);
     await user.click(screen.getByRole("button", { name: "Create bucket" }));
 
     await user.click(screen.getByRole("radio", { name: `Select ${BUCKET}` }));

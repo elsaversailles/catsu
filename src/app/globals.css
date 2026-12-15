@@ -166,6 +166,31 @@ h4 {
   color: #8b98aa;
 }
 
+/* AWS console (Cloudscape). Side navigation pages outside the lab get an
+   #off- link (see aws/aws-frame.tsx): show them disabled. */
+.aws-nav a[href^="#off-"] {
+  color: #8d9199 !important;
+  cursor: not-allowed;
+  text-decoration: none !important;
+}
+
+.aws-nav a[href^="#off-"]::after {
+  content: "(not in this lab)";
+  margin-left: 0.35em;
+  font-size: 12px;
+}
+
+/* The search bar fills the top navigation's search slot. */
+.aws-search {
+  width: 100%;
+}
+
+/* During the tour, lift the top navigation above the overlay while the
+   search results are open, so the learner can pick a result. */
+.driver-active [data-aws-top]:has([data-tour="service-search"] [aria-expanded="true"]) {
+  z-index: 10002 !important;
+}
+
 /* The search results open inside the sticky header, which has its own
    stacking layer. Lift the header above the spotlight while they're open,
    and above the clickable Home tiles, which driver.js raises to 10001. */

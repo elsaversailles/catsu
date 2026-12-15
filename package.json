@@ -11,6 +11,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@cloudscape-design/components": "^3.0.1440",
+    "@cloudscape-design/design-tokens": "^3.0.120",
+    "@cloudscape-design/global-styles": "^1.0.73",
     "@react-pdf/renderer": "4.9.2",
     "driver.js": "^1.14.0",
     "html-to-image": "1.11.13",

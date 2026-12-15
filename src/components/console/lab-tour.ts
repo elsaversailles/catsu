@@ -41,7 +41,8 @@ function accessibleName(element: Element): string {
 }
 
 function isVisible(element: Element): boolean {
-  return element.getClientRects().length > 0 && !element.closest("[hidden]");
+  // Cloudscape's top navigation renders a hidden copy of itself to measure space; skip it.
+  return element.getClientRects().length > 0 && !element.closest('[hidden], [aria-hidden="true"]');
 }
 
 /**
@@ -52,6 +53,8 @@ export function findSpotTarget(targets: string[]): Element | undefined {
   const roots = [
     document.querySelector('[data-capture="main"]'),
     document.querySelector('nav[aria-label$=" navigation"]'),
+    // The AWS console's Cloudscape side navigation.
+    document.querySelector('[data-tour="service-nav"]'),
   ].filter((root): root is Element => Boolean(root));
   for (const target of targets) {
     const want = target.toLowerCase();
@@ -72,8 +75,8 @@ export function findSpotTarget(targets: string[]): Element | undefined {
 
 /** The search bar, or the service's tile on Home when the search bar is hidden (small screens). */
 function entryTarget(serviceId: string): Element | undefined {
-  const search = document.querySelector('[data-tour="service-search"]');
-  if (search && isVisible(search)) {
+  const search = [...document.querySelectorAll('[data-tour="service-search"]')].find(isVisible);
+  if (search) {
     return search;
   }
   return document.querySelector(`[data-service-tile="${serviceId}"]`) ?? undefined;

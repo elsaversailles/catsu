@@ -97,20 +97,7 @@ export const nowIso = () => new Date().toISOString();
  * the spotlight tour. The service console stays mounted while Home shows,
  * so nothing the learner built is lost when they go back to Home.
  */
-export function LabConsoleFrame<View>({
-  labId,
-  provider,
-  tasks,
-  console: state,
-  productLabel,
-  productIcon,
-  navTitle,
-  regionLabel,
-  navGroups,
-  resources,
-  buildProject,
-  children,
-}: {
+export interface LabFrameProps<View> {
   labId: LabId;
   provider: Provider;
   tasks: LabTask[];
@@ -123,7 +110,22 @@ export function LabConsoleFrame<View>({
   resources?: () => ProjectResource[];
   buildProject?: (documentation: ProjectDocumentation, completedAt: string) => CompletedProject;
   children: ReactNode;
-}) {
+}
+
+/**
+ * The lab logic every console frame shares: the write-up, the tour and the
+ * "Finish lab" flow. The Tailwind frame below and the Cloudscape AWS frame
+ * (aws/aws-frame.tsx) both render from it.
+ */
+export function useLabFrame<View>({
+  labId,
+  provider,
+  tasks,
+  console: state,
+  productLabel,
+  resources,
+  buildProject,
+}: Pick<LabFrameProps<View>, "labId" | "provider" | "tasks" | "console" | "productLabel" | "resources" | "buildProject">) {
   const lab = getLab(labId);
   const cloud = useCloud();
   const writeUp = useWriteUp(labId, provider, tasks);
@@ -176,6 +178,32 @@ export function LabConsoleFrame<View>({
     </div>
   );
 
+  const guide = (
+    <LabGuide
+      labNumber={lab.number}
+      labTitle={lab.title}
+      notice={whereToGo || undefined}
+      onShowMe={cloud?.tour && !finished ? (task) => tour.showTask(task) : undefined}
+      tasks={tasks}
+      questions={questions}
+      answers={writeUp.answers}
+      onAnswer={writeUp.saveAnswer}
+      reflection={writeUp.reflection}
+      onReflectionChange={writeUp.updateReflection}
+      canFinish={writeUp.complete}
+      onFinish={() => void finishLab()}
+      finishing={finishing}
+      finished={Boolean(finished)}
+    />
+  );
+
+  return { lab, cloud, finished, onHome, homeLabel, guide };
+}
+
+export function LabConsoleFrame<View>(props: LabFrameProps<View>) {
+  const { labId, provider, console: state, productLabel, productIcon, navTitle, regionLabel, navGroups, children } = props;
+  const { lab, cloud, finished, onHome, homeLabel, guide } = useLabFrame(props);
+
   return (
     <ConsoleShell
       productLabel={onHome ? homeLabel : productLabel}
@@ -200,24 +228,7 @@ export function LabConsoleFrame<View>({
             }
           : undefined
       }
-      guide={
-        <LabGuide
-          labNumber={lab.number}
-          labTitle={lab.title}
-          notice={whereToGo || undefined}
-          onShowMe={cloud?.tour && !finished ? (task) => tour.showTask(task) : undefined}
-          tasks={tasks}
-          questions={questions}
-          answers={writeUp.answers}
-          onAnswer={writeUp.saveAnswer}
-          reflection={writeUp.reflection}
-          onReflectionChange={writeUp.updateReflection}
-          canFinish={writeUp.complete}
-          onFinish={() => void finishLab()}
-          finishing={finishing}
-          finished={Boolean(finished)}
-        />
-      }
+      guide={guide}
     >
       {finished ? (
         <CompletionView project={finished} />
@@ -230,7 +241,7 @@ export function LabConsoleFrame<View>({
               </Alert>
             </div>
           )}
-          {onHome && cloud.home}
+          {onHome && cloud?.home}
           {/* Hidden, not unmounted, while Home shows: the learner's work stays. */}
           <div hidden={onHome}>
             {state.flash && (

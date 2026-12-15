@@ -12,21 +12,22 @@ vi.mock("@/lib/capture", () => ({
 const nav = () => within(screen.getByRole("navigation", { name: "DynamoDB navigation" }));
 
 async function createTable(user: User, partitionKey: string, sortKey: string) {
-  await user.click(nav().getByRole("button", { name: "Tables" }));
+  await user.click(nav().getByRole("link", { name: "Tables" }));
   await user.click(screen.getAllByRole("button", { name: "Create table" })[0]);
-  await user.type(screen.getByLabelText("Table name"), "Orders");
-  await user.type(screen.getByLabelText("Partition key"), partitionKey);
-  await user.type(screen.getByLabelText("Sort key - optional"), sortKey);
+  await user.type(screen.getByRole("textbox", { name: "Table name" }), "Orders");
+  await user.type(screen.getByRole("textbox", { name: "Partition key" }), partitionKey);
+  await user.type(screen.getByRole("textbox", { name: "Sort key - optional" }), sortKey);
   await user.click(screen.getByRole("button", { name: "Create table" }));
 }
 
 async function createItem(user: User, customerId: string, orderDate: string, item: string) {
   await user.click(screen.getByRole("button", { name: "Create item" }));
-  await user.type(screen.getByLabelText("customerId value"), customerId);
-  await user.type(screen.getByLabelText("orderDate value"), orderDate);
-  await user.selectOptions(screen.getByLabelText("Add new attribute"), "String");
-  await user.type(screen.getByLabelText("Attribute 3 name"), "item");
-  await user.type(screen.getByLabelText("Attribute 3 value"), item);
+  await user.type(screen.getByRole("textbox", { name: "customerId value" }), customerId);
+  await user.type(screen.getByRole("textbox", { name: "orderDate value" }), orderDate);
+  await user.click(screen.getByRole("button", { name: "Add new attribute" }));
+  await user.click(screen.getByRole("menuitem", { name: "String" }));
+  await user.type(screen.getByRole("textbox", { name: "Attribute 3 name" }), "item");
+  await user.type(screen.getByRole("textbox", { name: "Attribute 3 value" }), item);
   await user.click(screen.getByRole("button", { name: "Create item" }));
 }
 
@@ -53,14 +54,14 @@ describe("DynamoDbConsole", () => {
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     expect(screen.getByText("Active")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: "Create table" })[0]);
-    await user.type(screen.getByLabelText("Table name"), "Orders");
-    await user.type(screen.getByLabelText("Partition key"), "customerId");
+    await user.type(screen.getByRole("textbox", { name: "Table name" }), "Orders");
+    await user.type(screen.getByRole("textbox", { name: "Partition key" }), "customerId");
     await user.click(screen.getByRole("button", { name: "Create table" }));
     expect(screen.getByText("Table already exists: Orders")).toBeInTheDocument();
     await answerQuestions(user, 1);
 
     // Items, including a duplicate primary key and one added in the JSON view.
-    await user.click(nav().getByRole("button", { name: "Explore items" }));
+    await user.click(nav().getByRole("link", { name: "Explore items" }));
     await createItem(user, "cust-001", "2025-06-01", "Croissant");
     expect(screen.getByText("The item has been saved successfully.")).toBeInTheDocument();
     await createItem(user, "cust-001", "2025-06-01", "Croissant");
@@ -69,13 +70,14 @@ describe("DynamoDbConsole", () => {
     await createItem(user, "cust-002", "2025-06-03", "Baguette");
 
     await user.click(screen.getByRole("button", { name: "Create item" }));
-    await user.click(screen.getByRole("radio", { name: "JSON view" }));
-    const editor = screen.getByLabelText("Item JSON");
+    await user.click(screen.getByRole("button", { name: "JSON view" }));
+    const editor = screen.getByRole("textbox", { name: "Item JSON" });
     await user.clear(editor);
     await user.click(editor);
     await user.paste('{"customerId": {"S": "cust-001"}, "total": {"N": "7.25"}}');
     await user.click(screen.getByRole("button", { name: "Create item" }));
-    expect(screen.getByText(/Missing the key orderDate in the item/)).toBeInTheDocument();
+    // Cloudscape's Form also copies its error into a hidden live region.
+    expect(screen.getAllByText(/Missing the key orderDate in the item/)[0]).toBeVisible();
     await user.clear(editor);
     await user.click(editor);
     await user.paste('{"customerId": {"S": "cust-001"}, "orderDate": {"S": "2025-06-08"}, "item": {"S": "Sourdough loaf"}}');
@@ -84,19 +86,19 @@ describe("DynamoDbConsole", () => {
     await answerQuestions(user, 1);
 
     // Query one customer's orders.
-    await user.click(screen.getByRole("radio", { name: "Query" }));
+    await user.click(screen.getByRole("button", { name: "Query" }));
     await user.click(screen.getByRole("button", { name: "Run" }));
     expect(screen.getByText(/Enter a value for the partition key customerId/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("customerId (Partition key)"), "cust-001");
+    await user.type(screen.getByRole("textbox", { name: "customerId (Partition key)" }), "cust-001");
     await user.click(screen.getByRole("button", { name: "Run" }));
     expect(screen.getByText(/Items returned: 2 · Items scanned: 2 · Efficiency: 100% · RCUs consumed: 0.5/)).toBeInTheDocument();
     await answerQuestions(user, 1);
 
     // Scan the whole table with a filter.
-    await user.click(screen.getByRole("radio", { name: "Scan" }));
+    await user.click(screen.getByRole("button", { name: "Scan" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
-    await user.type(screen.getByLabelText("Filter 1 attribute name"), "item");
-    await user.type(screen.getByLabelText("Filter 1 value"), "Baguette");
+    await user.type(screen.getByRole("textbox", { name: "Filter 1 attribute name" }), "item");
+    await user.type(screen.getByRole("textbox", { name: "Filter 1 value" }), "Baguette");
     await user.click(screen.getByRole("button", { name: "Run" }));
     expect(screen.getByText(/Items returned: 1 · Items scanned: 3 · Efficiency: 33%/)).toBeInTheDocument();
     expect(screen.getByText(/this scan would read all of them/)).toBeInTheDocument();
@@ -104,12 +106,12 @@ describe("DynamoDbConsole", () => {
     expect(completedCount()).toBe(4);
 
     // Point-in-time recovery.
-    await user.click(nav().getByRole("button", { name: "Tables" }));
+    await user.click(nav().getByRole("link", { name: "Tables" }));
     await user.click(screen.getByRole("button", { name: "Orders" }));
     await user.click(screen.getByRole("tab", { name: "Backups" }));
     await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("checkbox", { name: /Turn on point-in-time recovery/ }));
-    expect(screen.getByLabelText("Backup recovery period")).toHaveValue(35);
+    expect(screen.getByRole("spinbutton", { name: "Backup recovery period" })).toHaveValue(35);
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(screen.getByText("35 days")).toBeInTheDocument();
     expect(screen.getByText("Earliest restorable time")).toBeInTheDocument();
