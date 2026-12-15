@@ -131,7 +131,7 @@ const instancesCrumb = (go: (view: View) => void) => ({ label: "Instances", onCl
 export function Ec2Console() {
   const [sim, setSim] = useState<Ec2State>(createInitialEc2State);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const state = useConsole<View>({ name: "dashboard" });
+  const state = useConsole<View>({ name: "dashboard" }, { entries: { ec2: { name: "dashboard" } } });
   const { view, setFlash } = state;
   const tasks = useMemo(() => ec2LabTasks(sim), [sim]);
 

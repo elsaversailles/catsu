@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   guideFocus,
   isAnswerValid,
@@ -89,6 +89,8 @@ function AnswerForm({
 export function LabGuide({
   labNumber = 1,
   labTitle = "Host a static website",
+  notice,
+  onShowMe,
   tasks,
   questions,
   answers,
@@ -102,6 +104,10 @@ export function LabGuide({
 }: {
   labNumber?: number;
   labTitle?: string;
+  /** Shown above the tasks, like directions to the lab's service. */
+  notice?: ReactNode;
+  /** Spotlights where the current task starts. */
+  onShowMe?: (task: GuideTask) => void;
   tasks: GuideTask[];
   questions: Record<string, TaskQuestion>;
   answers: Record<string, string>;
@@ -127,6 +133,7 @@ export function LabGuide({
         Use the console on the left. When you finish a task, answer its question to move on. Your answers and
         screenshots become your project PDF.
       </p>
+      {notice && <div className="mt-4">{notice}</div>}
 
       <div className="mt-4 flex items-center justify-between text-[12px] font-medium text-[#536780]">
         <span>
@@ -194,6 +201,16 @@ export function LabGuide({
                         <p className="mt-1.5 rounded-md bg-[#fff2e4] px-2 py-1.5 text-[12px] leading-5 text-[#80481b]">
                           {task.hint}
                         </p>
+                      )}
+                      {onShowMe && (
+                        <button
+                          type="button"
+                          onClick={() => onShowMe(task)}
+                          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#bfd0e7] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#2453d4] hover:border-[#2453d4]"
+                        >
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-[#2453d4]" />
+                          Show me where
+                        </button>
                       )}
                     </>
                   )}

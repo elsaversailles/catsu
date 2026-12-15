@@ -88,7 +88,7 @@ const iamCrumb = (go: (view: View) => void) => ({ label: "IAM", onClick: () => g
 export function IamConsole() {
   const [sim, setSim] = useState<IamState>(createInitialIamState);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const state = useConsole<View>({ name: "dashboard" });
+  const state = useConsole<View>({ name: "dashboard" }, { entries: { iam: { name: "dashboard" } } });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => iamLabTasks(sim), [sim]);
 

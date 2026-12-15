@@ -17,7 +17,7 @@ describe("LabLauncher", () => {
     expect(screen.getAllByAltText("Amazon Simple Storage Service (Amazon S3)").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: "Start the AWS lab" }));
-    expect(push).toHaveBeenCalledWith("/labs/static-website/aws");
+    expect(push).toHaveBeenCalledWith("/console/aws?lab=static-website");
   });
 
   it("sends Azure learners to the portal simulator", async () => {
@@ -29,6 +29,6 @@ describe("LabLauncher", () => {
     expect(screen.getByRole("figure", { name: /\$web container/ })).toBeInTheDocument();
     expect(screen.getByText(/Blob endpoint stays blocked/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start the Microsoft Azure lab" }));
-    expect(push).toHaveBeenCalledWith("/labs/static-website/azure");
+    expect(push).toHaveBeenCalledWith("/console/azure?lab=static-website");
   });
 });

@@ -36,7 +36,7 @@ export function LabArchitecture({ labId = "static-website", provider }: { labId?
 }
 
 /** The main service icon on each lab version card, from the official icon packages. */
-const SERVICE_ICONS: Record<LabId, Record<Provider, { src: string; label: string }>> = {
+export const SERVICE_ICONS: Record<LabId, Record<Provider, { src: string; label: string }>> = {
   "static-website": {
     aws: { src: "/icons/aws/amazon-s3.svg", label: "Amazon Simple Storage Service (Amazon S3)" },
     azure: { src: "/icons/azure/storage-accounts.svg", label: "Storage Accounts" },

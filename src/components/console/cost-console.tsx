@@ -135,7 +135,7 @@ function BladeTitle({ title, subtitle }: { title: string; subtitle?: string }) {
 export function CostConsole() {
   const [sim, setSim] = useState<CostState>(createInitialCostState);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const state = useConsole<View>({ name: "budgets" });
+  const state = useConsole<View>({ name: "budgets" }, { entries: { cost: { name: "budgets" }, "resource-groups": { name: "resource-groups" } } });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => costLabTasks(sim), [sim]);
 

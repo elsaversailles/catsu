@@ -128,7 +128,10 @@ function resourceCrumbs(go: Go, scope: ResourceKind) {
 export function EntraConsole() {
   const [sim, setSim] = useState<EntraState>(createInitialEntraState);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const state = useConsole<View>({ name: "home" });
+  const state = useConsole<View>({ name: "home" }, {
+    entries: { entra: { name: "entra", tab: "overview" }, "resource-groups": { name: "resource-groups" } },
+    isHome: (view) => view.name === "home",
+  });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => entraLabTasks(sim), [sim]);
 

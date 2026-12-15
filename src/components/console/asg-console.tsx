@@ -154,7 +154,7 @@ const ALARM_TONES: Record<AlarmState, StatusTone> = { OK: "ok", ALARM: "error", 
 export function AutoScalingConsole() {
   const [sim, setSim] = useState<AsgState>(createInitialAsgState);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const state = useConsole<View>({ name: "dashboard" });
+  const state = useConsole<View>({ name: "dashboard" }, { entries: { ec2: { name: "dashboard" } } });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => asgLabTasks(sim), [sim]);
 

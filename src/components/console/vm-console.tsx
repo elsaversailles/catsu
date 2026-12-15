@@ -132,7 +132,7 @@ const displayPorts = (ports: string) => (ports === "*" ? "Any" : ports);
 export function VmConsole() {
   const [sim, setSim] = useState<VmState>(createInitialVmState);
   const [panel, setPanel] = useState<Panel>(null);
-  const state = useConsole<View>({ name: "list" });
+  const state = useConsole<View>({ name: "list" }, { entries: { vm: { name: "list" } } });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => vmLabTasks(sim), [sim]);
   const closePanel = useCallback(() => setPanel(null), []);

@@ -162,7 +162,10 @@ const refresh = <Command label="Refresh" icon={<RefreshIcon width={14} height={1
 export function ScaleSetConsole() {
   const [sim, setSim] = useState<VmssState>(createInitialVmssState);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const state = useConsole<View>({ name: "home" });
+  const state = useConsole<View>({ name: "home" }, {
+    entries: { vmss: { name: "vmss-list" }, lb: { name: "lb-list" }, chaos: { name: "chaos" } },
+    isHome: (view) => view.name === "home",
+  });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => vmssLabTasks(sim), [sim]);
 

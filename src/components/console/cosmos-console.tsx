@@ -115,7 +115,7 @@ function deploymentNameFor(iso: string) {
 export function CosmosConsole() {
   const [sim, setSim] = useState<CosmosState>(createInitialCosmosState);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const state = useConsole<View>({ name: "list" });
+  const state = useConsole<View>({ name: "list" }, { entries: { cosmos: { name: "list" } } });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => cosmosLabTasks(sim), [sim]);
 

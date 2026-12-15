@@ -43,26 +43,96 @@ const project: CompletedProject = {
   }),
 };
 
+/** Reads each PDF object's dictionary and, when it has one, its inflated stream. */
+function pdfObjects(bytes: Buffer): Map<number, { dict: string; stream?: string }> {
+  const raw = bytes.toString("latin1");
+  const objects = new Map<number, { dict: string; stream?: string }>();
+  for (const match of raw.matchAll(/(\d+) 0 obj\b/g)) {
+    const start = match.index + match[0].length;
+    const end = raw.indexOf("endobj", start);
+    const body = raw.slice(start, end);
+    const streamAt = body.search(/stream\r?\n/);
+    if (streamAt === -1) {
+      objects.set(Number(match[1]), { dict: body });
+      continue;
+    }
+    const dataStart = start + streamAt + (body[streamAt + 6] === "\r" ? 8 : 7);
+    const dataEnd = raw.indexOf("endstream", dataStart);
+    let stream: string | undefined;
+    try {
+      stream = inflateSync(bytes.subarray(dataStart, dataEnd)).toString("latin1");
+    } catch {
+      stream = undefined; // Not a deflate stream, such as image data.
+    }
+    objects.set(Number(match[1]), { dict: body.slice(0, streamAt), stream });
+  }
+  return objects;
+}
+
+/** Parses a ToUnicode CMap into glyph code → text. */
+function parseCMap(cmap: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const utf16 = (hex: string | undefined) => (hex ? Buffer.from(hex, "hex").swap16().toString("utf16le") : "");
+  for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const [, src, dst] of block[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) {
+      map.set(src.toLowerCase(), utf16(dst));
+    }
+  }
+  for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const [, lo, hi, rest] of block[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(\[[^\]]*\]|<[0-9a-fA-F\s]+>)/g)) {
+      const from = parseInt(lo, 16);
+      const to = parseInt(hi, 16);
+      // Ligatures map to several characters, like <0066 006c> for "fl".
+      const targets = [...rest.matchAll(/<([0-9a-fA-F\s]+)>/g)].map((target) => target[1].replace(/\s/g, ""));
+      for (let code = from; code <= to; code++) {
+        const key = code.toString(16).padStart(lo.length, "0");
+        if (rest.startsWith("[")) {
+          map.set(key, utf16(targets[code - from]));
+        } else {
+          const base = parseInt(targets[0], 16) + (code - from);
+          map.set(key, String.fromCodePoint(base));
+        }
+      }
+    }
+  }
+  return map;
+}
+
 /**
- * Decompresses the content streams and decodes the hex glyph runs that
- * react-pdf writes, giving back the document's visible text in order.
+ * Gives back the document's visible text in order. The PDF embeds the
+ * site's fonts, so glyph runs are decoded through each font's ToUnicode map.
  */
 function pdfText(bytes: Buffer): string {
-  const raw = bytes.toString("latin1");
-  const parts: string[] = [];
-  const pattern = /stream\r?\n/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(raw))) {
-    const start = match.index + match[0].length;
-    const end = raw.indexOf("endstream", start);
-    let content: string;
-    try {
-      content = inflateSync(bytes.subarray(start, end)).toString("latin1");
-    } catch {
-      continue; // Not a deflate stream, such as image data.
+  const objects = pdfObjects(bytes);
+  const fonts = new Map<string, Map<string, string>>();
+  for (const { dict } of objects.values()) {
+    for (const [, resources] of dict.matchAll(/\/Font\s*<<([\s\S]*?)>>/g)) {
+      for (const [, name, ref] of resources.matchAll(/\/(\w+)\s+(\d+) 0 R/g)) {
+        const toUnicode = objects.get(Number(ref))?.dict.match(/\/ToUnicode (\d+) 0 R/);
+        const cmap = toUnicode && objects.get(Number(toUnicode[1]))?.stream;
+        if (cmap) {
+          fonts.set(name, parseCMap(cmap));
+        }
+      }
     }
-    for (const run of content.matchAll(/<([0-9a-f]+)>/g)) {
-      parts.push(Buffer.from(run[1], "hex").toString("latin1"));
+  }
+
+  const parts: string[] = [];
+  for (const { dict, stream } of objects.values()) {
+    if (!stream || /\/Type\s*\/(XObject|Font)|CMap/.test(dict) || stream.includes("begincmap")) {
+      continue;
+    }
+    let font: Map<string, string> | undefined;
+    for (const token of stream.matchAll(/\/(\w+)\s+[\d.]+\s+Tf|<([0-9a-fA-F]+)>/g)) {
+      if (token[1]) {
+        font = fonts.get(token[1]);
+      } else if (font) {
+        const hex = token[2].toLowerCase();
+        const width = [...font.keys()][0]?.length ?? 4;
+        for (let at = 0; at < hex.length; at += width) {
+          parts.push(font.get(hex.slice(at, at + width)) ?? "");
+        }
+      }
     }
   }
   return parts.join("");

@@ -7,14 +7,17 @@
  * theme, with neutral icons.
  */
 
-import { useCallback, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getLab } from "@/lib/labs/catalog";
 import { buildLabProject, type LabTask, type ProjectDocumentation } from "@/lib/labs/project";
 import type { CompletedProject, LabId, ProjectResource, Provider } from "@/lib/labs/types";
 import { taskQuestions } from "@/lib/labs/write-up";
 import { usePortfolio } from "@/lib/portfolio-store";
+import { useCloud } from "./cloud-context";
 import { ConsoleShell, type NavGroup } from "./console-shell";
-import { RefreshIcon, SearchIcon, StorageGlyph } from "./icons";
+import { findService, servicesFor } from "@/lib/cloud/services";
+import { GridIcon, RefreshIcon, SearchIcon, StorageGlyph } from "./icons";
+import { useLabTour } from "./lab-tour";
 import { LabGuide } from "./lab-guide";
 import { Breadcrumbs, CompletionView } from "./page-parts";
 import { Alert, Button, Card, inputClass, KeyValue, StatusPill } from "./ui";
@@ -26,18 +29,56 @@ export type Flash = { kind: "success" | "error" | "info" | "warning"; message: R
 /* Console state and frame                                                   */
 /* ------------------------------------------------------------------------ */
 
+export interface ConsoleOptions<View> {
+  /** In the unified console: the page each service id opens, like `{ s3: { name: "list" } }`. */
+  entries?: Record<string, View>;
+  /** In the unified console: views that mean "the portal home", which go to Console Home instead. */
+  isHome?: (view: View) => boolean;
+}
+
 /** View, flash message and mobile navigation state for one console. */
-export function useConsole<View>(initialView: View) {
+export function useConsole<View>(initialView: View, options: ConsoleOptions<View> = {}) {
+  const cloud = useCloud();
   const [view, setView] = useState<View>(initialView);
   const [flash, setFlash] = useState<Flash>(null);
   const [navOpen, setNavOpen] = useState(false);
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  });
 
-  const go = useCallback((next: View, message?: Flash) => {
+  const show = useCallback((next: View, message?: Flash) => {
     setView(next);
     setNavOpen(false);
     setFlash(message ?? null);
     window.scrollTo?.({ top: 0 });
   }, []);
+
+  const goHome = cloud?.goHome;
+  const go = useCallback(
+    (next: View, message?: Flash) => {
+      if (goHome && optionsRef.current.isHome?.(next)) {
+        setNavOpen(false);
+        goHome();
+        return;
+      }
+      show(next, message);
+    },
+    [goHome, show],
+  );
+
+  const registerEntry = cloud?.registerEntry;
+  useEffect(() => {
+    if (!registerEntry) {
+      return;
+    }
+    return registerEntry((serviceId) => {
+      const target = optionsRef.current.entries?.[serviceId];
+      if (target) {
+        show(target);
+      }
+    });
+  }, [registerEntry, show]);
 
   return { view, setView, go, flash, setFlash, navOpen, setNavOpen };
 }
@@ -48,7 +89,13 @@ export const nowIso = () => new Date().toISOString();
 
 /**
  * The console chrome, lab guide, write-up and "Finish lab" flow every lab
- * shares. `resources` lists what the learner built for the project page.
+ * shares. `resources` lists what the learner built for the project page;
+ * `buildProject` replaces the default project when a lab needs more fields.
+ *
+ * Inside the unified console (see cloud-context.ts) the frame starts on
+ * Console Home, adds the service search and menu to the header, and runs
+ * the spotlight tour. The service console stays mounted while Home shows,
+ * so nothing the learner built is lost when they go back to Home.
  */
 export function LabConsoleFrame<View>({
   labId,
@@ -61,6 +108,7 @@ export function LabConsoleFrame<View>({
   regionLabel,
   navGroups,
   resources,
+  buildProject,
   children,
 }: {
   labId: LabId;
@@ -72,23 +120,43 @@ export function LabConsoleFrame<View>({
   navTitle: string;
   regionLabel: string;
   navGroups: NavGroup[];
-  resources: () => ProjectResource[];
+  resources?: () => ProjectResource[];
+  buildProject?: (documentation: ProjectDocumentation, completedAt: string) => CompletedProject;
   children: ReactNode;
 }) {
   const lab = getLab(labId);
+  const cloud = useCloud();
   const writeUp = useWriteUp(labId, provider, tasks);
   const { saveProject } = usePortfolio();
   const [finishing, setFinishing] = useState(false);
   const [finished, setFinished] = useState<CompletedProject | null>(null);
   const questions = useMemo(() => taskQuestions(labId, provider), [labId, provider]);
+  const onHome = cloud?.place === "home" && !finished;
+  const homeLabel = provider === "aws" ? "Console Home" : "Home";
+  const mainService = cloud ? findService(provider, cloud.script.services[0]) : undefined;
+
+  const tour = useLabTour({
+    enabled: Boolean(cloud?.tour),
+    place: cloud?.place ?? "service",
+    serviceId: mainService?.id ?? "",
+    serviceName: mainService?.name ?? productLabel,
+    searchHint: cloud?.script.searchHint ?? "",
+    homeName: homeLabel,
+    spots: cloud?.script.spots ?? {},
+    firstTask: tasks[0],
+  });
 
   async function finishLab() {
     if (!tasks.every((task) => task.done)) {
       return;
     }
     setFinishing(true);
+    tour.stop();
     const documentation: ProjectDocumentation = await writeUp.finalize(`${labId}-${provider}`);
-    const project = buildLabProject({ labId, provider, completedAt: nowIso(), resources: resources(), documentation });
+    const completedAt = nowIso();
+    const project = buildProject
+      ? buildProject(documentation, completedAt)
+      : buildLabProject({ labId, provider, completedAt, resources: resources?.() ?? [], documentation });
     setFinishing(false);
     saveProject(project);
     setFinished(project);
@@ -96,21 +164,48 @@ export function LabConsoleFrame<View>({
     window.scrollTo?.({ top: 0 });
   }
 
+  const whereToGo = cloud && onHome && (
+    <div className="rounded-lg border border-[#bfd0e7] bg-[#edf3ff] px-3 py-2.5">
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-[#2453d4]">Where to go</p>
+      <p className="mt-0.5 text-[12.5px] leading-5 text-[#142d4e]">{cloud.script.whereToGo}</p>
+      {cloud.tour && (
+        <button type="button" onClick={tour.showEntry} className="mt-1.5 text-[12px] font-semibold text-[#2453d4] hover:underline">
+          Show me
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <ConsoleShell
-      productLabel={productLabel}
-      productIcon={productIcon}
+      productLabel={onHome ? homeLabel : productLabel}
+      productIcon={onHome ? <GridIcon width={14} height={14} /> : productIcon}
+      productImage={!onHome && cloud?.currentService ? cloud.currentService.icon : undefined}
       navTitle={navTitle}
       regionLabel={regionLabel}
-      navGroups={finished ? [] : navGroups}
+      navGroups={finished || onHome ? [] : navGroups}
       navOpen={state.navOpen}
       onToggleNav={() => state.setNavOpen((open) => !open)}
       exitHref={`/labs/${labId}`}
       exitLabel={`Lab ${lab.number}`}
+      cloud={
+        cloud
+          ? {
+              provider,
+              services: servicesFor(provider),
+              allowed: cloud.script.services,
+              onOpen: cloud.openService,
+              onHome: cloud.goHome,
+              homeLabel,
+            }
+          : undefined
+      }
       guide={
         <LabGuide
           labNumber={lab.number}
           labTitle={lab.title}
+          notice={whereToGo || undefined}
+          onShowMe={cloud?.tour && !finished ? (task) => tour.showTask(task) : undefined}
           tasks={tasks}
           questions={questions}
           answers={writeUp.answers}
@@ -128,14 +223,25 @@ export function LabConsoleFrame<View>({
         <CompletionView project={finished} />
       ) : (
         <>
-          {state.flash && (
+          {cloud?.notice && (
             <div className="mb-4">
-              <Alert kind={state.flash.kind} onDismiss={() => state.setFlash(null)}>
-                {state.flash.message}
+              <Alert kind="warning" onDismiss={cloud.clearNotice}>
+                {cloud.notice}
               </Alert>
             </div>
           )}
-          {children}
+          {onHome && cloud.home}
+          {/* Hidden, not unmounted, while Home shows: the learner's work stays. */}
+          <div hidden={onHome}>
+            {state.flash && (
+              <div className="mb-4">
+                <Alert kind={state.flash.kind} onDismiss={() => state.setFlash(null)}>
+                  {state.flash.message}
+                </Alert>
+              </div>
+            )}
+            {children}
+          </div>
         </>
       )}
     </ConsoleShell>

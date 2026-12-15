@@ -54,7 +54,7 @@ export const LABS: LabDefinition[] = [
           "Writing a least-privilege bucket policy for public reads",
         ],
         buildSummary: "A one-page website served from Amazon S3.",
-        consoleHref: "/labs/static-website/aws",
+        consoleHref: "/console/aws?lab=static-website",
         projectTitle: "Hosting my first website on Amazon S3",
         examTopics: [
           "CLF-C02 3.6: object storage and storage classes",
@@ -112,7 +112,7 @@ export const LABS: LabDefinition[] = [
           "Serving a public site while blob access stays private",
         ],
         buildSummary: "A one-page website served from Azure Blob Storage.",
-        consoleHref: "/labs/static-website/azure",
+        consoleHref: "/console/azure?lab=static-website",
         projectTitle: "Hosting my first website on Azure Blob Storage",
         examTopics: [
           "AZ-900: storage accounts and redundancy options",
@@ -175,7 +175,7 @@ export const LABS: LabDefinition[] = [
           "Proving least privilege with the policy simulator",
         ],
         buildSummary: "A secured AWS account where a teammate can read website files and nothing else.",
-        consoleHref: "/labs/secure-account/aws",
+        consoleHref: "/console/aws?lab=secure-account",
         projectTitle: "Securing a new AWS account with IAM",
         examTopics: [
           "CLF-C02 2.3: protecting the root user and MFA",
@@ -228,7 +228,7 @@ export const LABS: LabDefinition[] = [
           "Assigning the least-privileged role at the right scope",
         ],
         buildSummary: "A secured Azure tenant where a teammate can read website files and nothing else.",
-        consoleHref: "/labs/secure-account/azure",
+        consoleHref: "/console/azure?lab=secure-account",
         projectTitle: "Securing access to Azure with Microsoft Entra ID",
         examTopics: [
           "AZ-900: Microsoft Entra ID",
@@ -290,7 +290,7 @@ export const LABS: LabDefinition[] = [
           "Grouping costs by project in Cost Explorer",
         ],
         buildSummary: "A $50 monthly budget that warns the team early, with costs grouped by project.",
-        consoleHref: "/labs/budget-alerts/aws",
+        consoleHref: "/console/aws?lab=budget-alerts",
         projectTitle: "Controlling AWS costs with budgets and tags",
         examTopics: [
           "CLF-C02 4.2: AWS Budgets and Cost Explorer",
@@ -343,7 +343,7 @@ export const LABS: LabDefinition[] = [
           "Protecting a resource from deletion with a lock",
         ],
         buildSummary: "A $50 monthly budget that warns the team early, with costs grouped by project.",
-        consoleHref: "/labs/budget-alerts/azure",
+        consoleHref: "/console/azure?lab=budget-alerts",
         projectTitle: "Controlling Azure costs with budgets, tags and locks",
         examTopics: [
           "AZ-900: cost management capabilities in Azure",
@@ -406,7 +406,7 @@ export const LABS: LabDefinition[] = [
           "Turning on point-in-time recovery",
         ],
         buildSummary: "An Orders table for a bakery app, designed for fast lookups by customer.",
-        consoleHref: "/labs/nosql-database/aws",
+        consoleHref: "/console/aws?lab=nosql-database",
         projectTitle: "Storing orders in Amazon DynamoDB",
         examTopics: [
           "CLF-C02 3.4: NoSQL databases (DynamoDB)",
@@ -459,7 +459,7 @@ export const LABS: LabDefinition[] = [
           "Comparing request charges for queries",
         ],
         buildSummary: "An Orders container for a bakery app, partitioned for fast lookups by customer.",
-        consoleHref: "/labs/nosql-database/azure",
+        consoleHref: "/console/azure?lab=nosql-database",
         projectTitle: "Storing orders in Azure Cosmos DB",
         examTopics: ["AZ-900: platform as a service (PaaS)", "AZ-900: the consumption-based model"],
         services: ["Azure Cosmos DB"],
@@ -519,7 +519,7 @@ export const LABS: LabDefinition[] = [
           "Right-sizing from real CPU metrics and pricing",
         ],
         buildSummary: "A small Linux web server, sized to its real traffic, with a CPU alarm.",
-        consoleHref: "/labs/virtual-server/aws",
+        consoleHref: "/console/aws?lab=virtual-server",
         projectTitle: "Launching and right-sizing an Amazon EC2 web server",
         examTopics: [
           "CLF-C02 3.3: EC2 instance types",
@@ -573,7 +573,7 @@ export const LABS: LabDefinition[] = [
           "Resizing from real CPU metrics and pricing",
         ],
         buildSummary: "A small Linux web server, sized to its real traffic, with a CPU alert.",
-        consoleHref: "/labs/virtual-server/azure",
+        consoleHref: "/console/azure?lab=virtual-server",
         projectTitle: "Launching and right-sizing an Azure virtual machine",
         examTopics: [
           "AZ-900: virtual machine options",
@@ -637,7 +637,7 @@ export const LABS: LabDefinition[] = [
           "Watching the app survive an Availability Zone outage",
         ],
         buildSummary: "A web app on servers in two Availability Zones behind a load balancer.",
-        consoleHref: "/labs/high-availability/aws",
+        consoleHref: "/console/aws?lab=high-availability",
         projectTitle: "Building a highly available web app on AWS",
         examTopics: [
           "CLF-C02 3.2: Regions and Availability Zones",
@@ -690,7 +690,7 @@ export const LABS: LabDefinition[] = [
           "Watching the app survive a zone outage",
         ],
         buildSummary: "A web app on VMs in two availability zones behind a load balancer.",
-        consoleHref: "/labs/high-availability/azure",
+        consoleHref: "/console/azure?lab=high-availability",
         projectTitle: "Building a highly available web app on Azure",
         examTopics: [
           "AZ-900: availability zones",

@@ -106,7 +106,7 @@ export function BillingConsole() {
   const [sim, setSim] = useState<BudgetsState>(createInitialBudgetsState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [search, setSearch] = useState<ResourceSearch | null>(null);
-  const state = useConsole<View>({ name: "home" });
+  const state = useConsole<View>({ name: "home" }, { entries: { billing: { name: "home" } } });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => budgetsLabTasks(sim), [sim]);
 

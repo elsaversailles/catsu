@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import type { CompletedProject } from "@/lib/labs/types";
 import {
   analyzePolicy,
   bucketArn,
@@ -33,9 +32,7 @@ import {
   type SimResult,
   type StorageClass,
 } from "@/lib/console/s3-sim";
-import { usePortfolio } from "@/lib/portfolio-store";
-import { taskQuestions } from "@/lib/labs/write-up";
-import { ConsoleShell } from "./console-shell";
+import { LabConsoleFrame, useConsole, type Flash } from "./kit";
 import { ConfirmDialog, WebsitePreviewDialog } from "./dialogs";
 import {
   ChevronLeftIcon,
@@ -48,9 +45,7 @@ import {
   SearchIcon,
   SortIcon,
 } from "./icons";
-import { LabGuide } from "./lab-guide";
-import { useWriteUp } from "./use-write-up";
-import { Breadcrumbs, CompletionView, FormActions, FormSection, PageTitle } from "./page-parts";
+import { Breadcrumbs, FormActions, FormSection, PageTitle } from "./page-parts";
 import {
   Alert,
   Button,
@@ -75,7 +70,6 @@ type View =
   | { name: "edit-bpa"; bucket: string }
   | { name: "edit-policy"; bucket: string };
 
-type Flash = { kind: "success" | "error"; message: string } | null;
 
 type Dialog =
   | { kind: "empty"; bucket: string }
@@ -110,23 +104,10 @@ async function copyText(text: string): Promise<boolean> {
 
 export function S3Console() {
   const [sim, setSim] = useState<S3SimState>(createInitialSimState);
-  const [view, setView] = useState<View>({ name: "list" });
-  const [flash, setFlash] = useState<Flash>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [navOpen, setNavOpen] = useState(false);
-  const [finished, setFinished] = useState<CompletedProject | null>(null);
-  const { saveProject } = usePortfolio();
-
+  const state = useConsole<View>({ name: "list" }, { entries: { s3: { name: "list" } } });
+  const { view, setView, go, setFlash } = state;
   const tasks = useMemo(() => labTasks(sim), [sim]);
-  const writeUp = useWriteUp("static-website", "aws", tasks);
-  const [finishing, setFinishing] = useState(false);
-
-  const go = useCallback((next: View) => {
-    setView(next);
-    setNavOpen(false);
-    window.scrollTo?.({ top: 0 });
-  }, []);
-
   /** Applies a simulator result. Returns the error message when it fails. */
   const run = useCallback(
     (result: SimResult, success?: string, next?: View): string | null => {
@@ -134,13 +115,15 @@ export function S3Console() {
         return result.error;
       }
       setSim(result.state);
-      setFlash(success ? { kind: "success", message: success } : null);
+      const message: Flash = success ? { kind: "success", message: success } : null;
       if (next) {
-        go(next);
+        go(next, message);
+      } else {
+        setFlash(message);
       }
       return null;
     },
-    [go],
+    [go, setFlash],
   );
 
   const now = () => new Date().toISOString();
@@ -151,24 +134,13 @@ export function S3Console() {
     ? `${regionName(currentBucket.region)}`
     : "Global";
 
-  async function finishLab() {
-    setFinishing(true);
-    const documentation = await writeUp.finalize(`static-website-aws`);
-    const project = buildProjectFromSim(sim, now(), documentation);
-    setFinishing(false);
-    saveProject(project);
-    setFinished(project);
-    setFlash(null);
-    window.scrollTo?.({ top: 0 });
-  }
-
   const navGroups = [
     {
       label: "Buckets",
       items: [
         {
           label: "General purpose buckets",
-          active: !finished,
+          active: true,
           onSelect: () => go({ name: "list" }),
         },
         { label: "Directory buckets" },
@@ -186,9 +158,7 @@ export function S3Console() {
   ];
 
   let content: ReactNode;
-  if (finished) {
-    content = <CompletionView project={finished} />;
-  } else if (view.name === "list") {
+  if (view.name === "list") {
     content = (
       <BucketListView
         sim={sim}
@@ -310,35 +280,17 @@ export function S3Console() {
   const dialogBucket = dialog ? findBucket(sim, dialog.bucket) : undefined;
 
   return (
-    <ConsoleShell
+    <LabConsoleFrame
+      labId="static-website"
+      provider="aws"
+      tasks={tasks}
+      console={state}
       productLabel="Amazon S3"
       navTitle="Amazon S3"
       regionLabel={regionLabel}
       navGroups={navGroups}
-      navOpen={navOpen}
-      onToggleNav={() => setNavOpen((open) => !open)}
-      guide={
-        <LabGuide
-          tasks={tasks}
-          questions={taskQuestions("static-website", "aws")}
-          answers={writeUp.answers}
-          onAnswer={writeUp.saveAnswer}
-          reflection={writeUp.reflection}
-          onReflectionChange={writeUp.updateReflection}
-          canFinish={writeUp.complete}
-          onFinish={() => void finishLab()}
-          finishing={finishing}
-          finished={Boolean(finished)}
-        />
-      }
+      buildProject={(documentation, completedAt) => buildProjectFromSim(sim, completedAt, documentation)}
     >
-      {flash && !finished && (
-        <div className="mb-4">
-          <Alert kind={flash.kind} onDismiss={() => setFlash(null)}>
-            {flash.message}
-          </Alert>
-        </div>
-      )}
       {content}
 
       {dialog?.kind === "preview" && dialogBucket && (
@@ -394,7 +346,7 @@ export function S3Console() {
           }}
         />
       )}
-    </ConsoleShell>
+    </LabConsoleFrame>
   );
 }
 

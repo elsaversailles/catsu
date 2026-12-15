@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import type { CompletedProject } from "@/lib/labs/types";
 import {
   ACCESS_TIERS,
   AZURE_REGIONS,
@@ -38,14 +37,11 @@ import {
   type StorageAccount,
 } from "@/lib/console/blob-sim";
 import { renderIndexHtml } from "@/lib/console/s3-sim";
-import { usePortfolio } from "@/lib/portfolio-store";
-import { taskQuestions } from "@/lib/labs/write-up";
-import { ConsoleShell, type NavGroup } from "./console-shell";
+import type { NavGroup } from "./console-shell";
+import { LabConsoleFrame, useConsole, type Flash } from "./kit";
 import { ConfirmDialog, Modal, WebsitePreviewDialog } from "./dialogs";
 import { CopyIcon, ExternalIcon, FileIcon, RefreshIcon, StorageGlyph } from "./icons";
-import { LabGuide } from "./lab-guide";
-import { useWriteUp } from "./use-write-up";
-import { Breadcrumbs, CompletionView, FormSection } from "./page-parts";
+import { Breadcrumbs, FormSection } from "./page-parts";
 import { Alert, Button, Card, Field, inputClass, KeyValue, StatusPill, TextInput } from "./ui";
 
 type AccountPage = "overview" | "containers" | "static-website" | "configuration";
@@ -67,7 +63,6 @@ type Panel =
   | { kind: "delete-account"; account: string }
   | null;
 
-type Flash = { kind: "success" | "error"; message: string } | null;
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "numeric",
@@ -96,23 +91,12 @@ const anonymousLabels = {
 
 export function BlobConsole() {
   const [sim, setSim] = useState<BlobSimState>(createInitialBlobState);
-  const [view, setView] = useState<View>({ name: "home" });
   const [panel, setPanel] = useState<Panel>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [navOpen, setNavOpen] = useState(false);
-  const [finished, setFinished] = useState<CompletedProject | null>(null);
-  const { saveProject } = usePortfolio();
-
+  const state = useConsole<View>({ name: "home" }, { entries: { storage: { name: "home" } } });
+  const { view, go, setFlash } = state;
   const tasks = useMemo(() => blobLabTasks(sim), [sim]);
-  const writeUp = useWriteUp("static-website", "azure", tasks);
-  const [finishing, setFinishing] = useState(false);
   const now = () => new Date().toISOString();
 
-  const go = useCallback((next: View) => {
-    setView(next);
-    setNavOpen(false);
-    window.scrollTo?.({ top: 0 });
-  }, []);
 
   const run = useCallback(
     (result: BlobResult, success?: string, next?: View): string | null => {
@@ -120,29 +104,21 @@ export function BlobConsole() {
         return result.error;
       }
       setSim(result.state);
-      setFlash(success ? { kind: "success", message: success } : null);
+      const message: Flash = success ? { kind: "success", message: success } : null;
       if (next) {
-        go(next);
+        go(next, message);
+      } else {
+        setFlash(message);
       }
       return null;
     },
-    [go],
+    [go, setFlash],
   );
 
   const account = "account" in view ? findAccount(sim, view.account) : undefined;
   const regionLabel = account ? azureRegionName(account.region) : "Global";
   const copied = (text: string) => setFlash({ kind: "success", message: `Copied ${text} to the clipboard.` });
 
-  async function finishLab() {
-    setFinishing(true);
-    const documentation = await writeUp.finalize(`static-website-azure`);
-    const project = buildProjectFromBlobSim(sim, now(), documentation);
-    setFinishing(false);
-    saveProject(project);
-    setFinished(project);
-    setFlash(null);
-    window.scrollTo?.({ top: 0 });
-  }
 
   const inAccount = account && (view.name === "account" || view.name === "container");
   const accountPage: AccountPage | null =
@@ -150,7 +126,7 @@ export function BlobConsole() {
   const openPage = (page: AccountPage) => account && go({ name: "account", account: account.name, page });
 
   const navGroups: NavGroup[] =
-    inAccount && account && !finished
+    inAccount && account
       ? [
           {
             label: "Storage account",
@@ -192,7 +168,7 @@ export function BlobConsole() {
           {
             label: "Services",
             items: [
-              { label: "Storage accounts", active: !finished, onSelect: () => go({ name: "home" }) },
+              { label: "Storage accounts", active: true, onSelect: () => go({ name: "home" }) },
               { label: "Resource groups" },
               { label: "Virtual machines" },
             ],
@@ -204,9 +180,7 @@ export function BlobConsole() {
         ];
 
   let content: ReactNode;
-  if (finished) {
-    content = <CompletionView project={finished} />;
-  } else if (view.name === "home") {
+  if (view.name === "home") {
     content = (
       <AccountListView
         sim={sim}
@@ -308,35 +282,17 @@ export function BlobConsole() {
   const panelAccount = panel ? findAccount(sim, panel.account) : undefined;
 
   return (
-    <ConsoleShell
+    <LabConsoleFrame
+      labId="static-website"
+      provider="azure"
+      tasks={tasks}
+      console={state}
       productLabel="Azure Storage"
-      navTitle={inAccount && account && !finished ? account.name : "Cloud Sim portal"}
+      navTitle={inAccount && account ? account.name : "Cloud Sim portal"}
       regionLabel={regionLabel}
       navGroups={navGroups}
-      navOpen={navOpen}
-      onToggleNav={() => setNavOpen((open) => !open)}
-      guide={
-        <LabGuide
-          tasks={tasks}
-          questions={taskQuestions("static-website", "azure")}
-          answers={writeUp.answers}
-          onAnswer={writeUp.saveAnswer}
-          reflection={writeUp.reflection}
-          onReflectionChange={writeUp.updateReflection}
-          canFinish={writeUp.complete}
-          onFinish={() => void finishLab()}
-          finishing={finishing}
-          finished={Boolean(finished)}
-        />
-      }
+      buildProject={(documentation, completedAt) => buildProjectFromBlobSim(sim, completedAt, documentation)}
     >
-      {flash && !finished && (
-        <div className="mb-4">
-          <Alert kind={flash.kind} onDismiss={() => setFlash(null)}>
-            {flash.message}
-          </Alert>
-        </div>
-      )}
       {content}
 
       {panel?.kind === "upload" && panelAccount && (
@@ -444,7 +400,7 @@ export function BlobConsole() {
           }}
         />
       )}
-    </ConsoleShell>
+    </LabConsoleFrame>
   );
 }
 

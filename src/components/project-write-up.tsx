@@ -40,15 +40,23 @@ export function DownloadPdfButton({
   project,
   profile,
   className = "",
+  variant = "secondary",
 }: {
   project: CompletedProject;
   profile: PortfolioProfile;
   className?: string;
+  /** primary is the filled blue pill used for a card's main action. */
+  variant?: "primary" | "secondary";
 }) {
   const [status, setStatus] = useState<"idle" | "working" | "error">("idle");
 
+  // Projects saved before write-ups existed have no answers to put in a PDF.
   if (!project.writeUp) {
-    return null;
+    return (
+      <span className="max-w-60 text-[12.5px] leading-5 text-[#536780]">
+        No PDF for this project. It was saved before write-ups existed. Redo the lab to get one.
+      </span>
+    );
   }
 
   async function download() {
@@ -76,7 +84,11 @@ export function DownloadPdfButton({
         type="button"
         onClick={() => void download()}
         disabled={status === "working"}
-        className={`inline-flex min-h-10 items-center justify-center rounded-full border border-[#bfd0e7] bg-white px-4 text-sm font-semibold text-[#142d4e] transition hover:border-[#2453d4] hover:text-[#1d42b0] disabled:cursor-wait disabled:opacity-70 ${className}`}
+        className={`inline-flex min-h-10 items-center justify-center rounded-full px-4 text-sm font-semibold transition disabled:cursor-wait disabled:opacity-70 ${
+          variant === "primary"
+            ? "bg-[#2453d4] text-white hover:bg-[#1d42b0]"
+            : "border border-[#bfd0e7] bg-white text-[#142d4e] hover:border-[#2453d4] hover:text-[#1d42b0]"
+        } ${className}`}
       >
         {status === "working" ? "Preparing PDF..." : "Download PDF"}
       </button>

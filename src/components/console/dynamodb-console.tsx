@@ -102,7 +102,7 @@ const ddbCrumb = (go: (view: View) => void) => ({ label: "DynamoDB", onClick: ()
 export function DynamoDbConsole() {
   const [sim, setSim] = useState<DynamoState>(createInitialDynamoState);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const state = useConsole<View>({ name: "dashboard" });
+  const state = useConsole<View>({ name: "dashboard" }, { entries: { dynamodb: { name: "dashboard" } } });
   const { view, go, setFlash } = state;
   const tasks = useMemo(() => dynamoLabTasks(sim), [sim]);
 
