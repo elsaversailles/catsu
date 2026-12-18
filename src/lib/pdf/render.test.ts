@@ -153,7 +153,14 @@ describe("renderProjectPdf", () => {
     expect(text).toContain("Hosting my first website on Amazon S3");
     expect(text).toContain("Ana Cruz");
     expect(text).toContain("Completed in a simulated environment");
-    expect(text).toContain("This project took me about 27 minutes.");
+    expect(text).toContain("Project at a glance");
+    expect(text).toContain("Project overview");
+    expect(text).toContain("SERVICES USED");
+    expect(text).toContain("SKILLS PRACTISED");
+    expect(text).toContain("WHAT I LEARNED");
+    expect(text).toContain("Screenshot captured after completing this step");
+    expect(text).toContain("Project reflection");
+    expect(text).toContain("27 min");
     expect(text).toContain("The bucket policy resource needed /* at the end.");
     for (const section of project.writeUp!.sections) {
       expect(text).toContain(section.heading);
