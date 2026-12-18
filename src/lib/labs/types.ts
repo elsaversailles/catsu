@@ -11,7 +11,12 @@ export type LabId =
   | "file-pipeline"
   | "three-tier-app"
   | "container-cicd"
-  | "incident-response";
+  | "incident-response"
+  | "multi-region-app"
+  | "streaming-analytics"
+  | "kubernetes-microservices"
+  | "landing-zone"
+  | "saga-orchestration";
 
 export interface TaskQuestion {
   heading: string;

@@ -65,7 +65,7 @@ function Topics({ topics }: { topics: string }) {
 
 const shortDuration = (duration: string) => duration.replace("About ", "").replace(" minutes", " min");
 
-const WAVES: Array<{ wave: 1 | 2; label: string; title: string; body: string }> = [
+const WAVES: Array<{ wave: 1 | 2 | 3; label: string; title: string; body: string }> = [
   {
     wave: 1,
     label: "Wave 1 · Beginner",
@@ -77,6 +77,12 @@ const WAVES: Array<{ wave: 1 | 2; label: string; title: string; body: string }> 
     label: "Wave 2 · Intermediate",
     title: "Connect services into real systems",
     body: "Each lab links several services together, the way teams build production workloads.",
+  },
+  {
+    wave: 3,
+    label: "Wave 3 · Advanced",
+    title: "Design for failure, scale and governance",
+    body: "Multi-region resilience, streaming data, Kubernetes, landing zones and distributed transactions, with the trade-offs production teams make.",
   },
 ];
 

@@ -15,7 +15,7 @@ export function SiteHeader() {
           <span className="rounded-full bg-[#2453d4]/10 px-2.5 py-0.5 text-xs font-semibold text-[#1d42b0]">
             New
           </span>
-          <span>Wave 2: five intermediate labs for AWS and Azure.</span>
+          <span>Wave 3: five advanced labs for AWS and Azure.</span>
           <Link
             href="/labs"
             className="hidden font-semibold underline decoration-[#2453d4]/40 underline-offset-4 hover:text-[#1d42b0] sm:inline"

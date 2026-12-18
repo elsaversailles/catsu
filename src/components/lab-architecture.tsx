@@ -17,6 +17,16 @@ import { diagram as containerCicdAws } from "./diagrams/container-cicd-aws";
 import { diagram as containerCicdAzure } from "./diagrams/container-cicd-azure";
 import { diagram as incidentResponseAws } from "./diagrams/incident-response-aws";
 import { diagram as incidentResponseAzure } from "./diagrams/incident-response-azure";
+import { diagram as multiRegionAppAws } from "./diagrams/multi-region-app-aws";
+import { diagram as multiRegionAppAzure } from "./diagrams/multi-region-app-azure";
+import { diagram as streamingAnalyticsAws } from "./diagrams/streaming-analytics-aws";
+import { diagram as streamingAnalyticsAzure } from "./diagrams/streaming-analytics-azure";
+import { diagram as kubernetesMicroservicesAws } from "./diagrams/kubernetes-microservices-aws";
+import { diagram as kubernetesMicroservicesAzure } from "./diagrams/kubernetes-microservices-azure";
+import { diagram as landingZoneAws } from "./diagrams/landing-zone-aws";
+import { diagram as landingZoneAzure } from "./diagrams/landing-zone-azure";
+import { diagram as sagaOrchestrationAws } from "./diagrams/saga-orchestration-aws";
+import { diagram as sagaOrchestrationAzure } from "./diagrams/saga-orchestration-azure";
 
 const DIAGRAMS: Record<LabId, Record<Provider, LabDiagram>> = {
   "static-website": staticWebsiteDiagrams,
@@ -30,6 +40,11 @@ const DIAGRAMS: Record<LabId, Record<Provider, LabDiagram>> = {
   "three-tier-app": { aws: threeTierAppAws, azure: threeTierAppAzure },
   "container-cicd": { aws: containerCicdAws, azure: containerCicdAzure },
   "incident-response": { aws: incidentResponseAws, azure: incidentResponseAzure },
+  "multi-region-app": { aws: multiRegionAppAws, azure: multiRegionAppAzure },
+  "streaming-analytics": { aws: streamingAnalyticsAws, azure: streamingAnalyticsAzure },
+  "kubernetes-microservices": { aws: kubernetesMicroservicesAws, azure: kubernetesMicroservicesAzure },
+  "landing-zone": { aws: landingZoneAws, azure: landingZoneAzure },
+  "saga-orchestration": { aws: sagaOrchestrationAws, azure: sagaOrchestrationAzure },
 };
 
 function isLabId(value: string): value is LabId {
@@ -95,6 +110,26 @@ export const SERVICE_ICONS: Record<LabId, Record<Provider, { src: string; label:
   "incident-response": {
     aws: { src: "/icons/aws/cloudwatch.svg", label: "Amazon CloudWatch" },
     azure: { src: "/icons/azure/application-insights.svg", label: "Application Insights" },
+  },
+  "multi-region-app": {
+    aws: { src: "/icons/aws/route-53.svg", label: "Amazon Route 53" },
+    azure: { src: "/icons/azure/front-door.svg", label: "Azure Front Door and CDN Profiles" },
+  },
+  "streaming-analytics": {
+    aws: { src: "/icons/aws/kinesis.svg", label: "Amazon Kinesis Data Streams" },
+    azure: { src: "/icons/azure/event-hubs.svg", label: "Azure Event Hubs" },
+  },
+  "kubernetes-microservices": {
+    aws: { src: "/icons/aws/eks.svg", label: "Amazon Elastic Kubernetes Service" },
+    azure: { src: "/icons/azure/aks.svg", label: "Azure Kubernetes Service" },
+  },
+  "landing-zone": {
+    aws: { src: "/icons/aws/organizations.svg", label: "AWS Organizations" },
+    azure: { src: "/icons/azure/management-groups.svg", label: "Management Groups" },
+  },
+  "saga-orchestration": {
+    aws: { src: "/icons/aws/step-functions.svg", label: "AWS Step Functions" },
+    azure: { src: "/icons/azure/logic-apps.svg", label: "Azure Logic Apps" },
   },
 };
 

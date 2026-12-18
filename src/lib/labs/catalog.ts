@@ -1,5 +1,6 @@
 import type { LabId, Provider, TaskQuestion } from "./types";
 import { WAVE_2_LABS } from "./catalog-wave-2";
+import { WAVE_3_LABS } from "./catalog-wave-3";
 
 export interface LabProviderContent {
   /** Service named on the lab version card, for example "Amazon S3". */
@@ -24,8 +25,8 @@ export interface LabProviderContent {
 export interface LabDefinition {
   id: LabId;
   number: number;
-  /** Wave 1 is beginner labs; wave 2 is intermediate labs. */
-  wave: 1 | 2;
+  /** Wave 1 is beginner, wave 2 intermediate and wave 3 advanced. */
+  wave: 1 | 2 | 3;
   title: string;
   summary: string;
   duration: string;
@@ -747,10 +748,11 @@ export const LABS: LabDefinition[] = [
     },
   },
   ...WAVE_2_LABS,
+  ...WAVE_3_LABS,
 ];
 
 /** Labs in a wave, in order. */
-export function labsInWave(wave: 1 | 2): LabDefinition[] {
+export function labsInWave(wave: 1 | 2 | 3): LabDefinition[] {
   return LABS.filter((lab) => lab.wave === wave);
 }
 

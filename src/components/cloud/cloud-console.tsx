@@ -69,6 +69,26 @@ const LAB_CONSOLES: Record<LabId, Record<Provider, ComponentType>> = {
     aws: load(() => import("@/components/console/wave2/incident-response-aws").then((m) => m.IncidentResponseAwsConsole)),
     azure: load(() => import("@/components/console/wave2/incident-response-azure").then((m) => m.IncidentResponseAzureConsole)),
   },
+  "multi-region-app": {
+    aws: load(() => import("@/components/console/wave3/multi-region-app-aws").then((m) => m.MultiRegionAppAwsConsole)),
+    azure: load(() => import("@/components/console/wave3/multi-region-app-azure").then((m) => m.MultiRegionAppAzureConsole)),
+  },
+  "streaming-analytics": {
+    aws: load(() => import("@/components/console/wave3/streaming-analytics-aws").then((m) => m.StreamingAnalyticsAwsConsole)),
+    azure: load(() => import("@/components/console/wave3/streaming-analytics-azure").then((m) => m.StreamingAnalyticsAzureConsole)),
+  },
+  "kubernetes-microservices": {
+    aws: load(() => import("@/components/console/wave3/kubernetes-microservices-aws").then((m) => m.KubernetesMicroservicesAwsConsole)),
+    azure: load(() => import("@/components/console/wave3/kubernetes-microservices-azure").then((m) => m.KubernetesMicroservicesAzureConsole)),
+  },
+  "landing-zone": {
+    aws: load(() => import("@/components/console/wave3/landing-zone-aws").then((m) => m.LandingZoneAwsConsole)),
+    azure: load(() => import("@/components/console/wave3/landing-zone-azure").then((m) => m.LandingZoneAzureConsole)),
+  },
+  "saga-orchestration": {
+    aws: load(() => import("@/components/console/wave3/saga-orchestration-aws").then((m) => m.SagaOrchestrationAwsConsole)),
+    azure: load(() => import("@/components/console/wave3/saga-orchestration-azure").then((m) => m.SagaOrchestrationAzureConsole)),
+  },
 };
 
 export function isLabId(value: string | null): value is LabId {
