@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { SERVICE_ICONS } from "@/components/lab-architecture";
-import { LABS } from "@/lib/labs/catalog";
+import { labsInWave, type LabDefinition } from "@/lib/labs/catalog";
 import type { LabId } from "@/lib/labs/types";
 
 export const metadata: Metadata = {
-  title: "Wave 1 labs",
+  title: "Labs",
   description:
-    "Six beginner AWS and Azure portfolio labs: websites, identity, budgets, databases, servers and high availability.",
+    "Beginner and intermediate AWS and Azure portfolio labs: websites, identity, budgets, databases, serverless APIs, event pipelines, networking, CI/CD and troubleshooting.",
 };
 
 const cardClass =
@@ -65,11 +65,47 @@ function Topics({ topics }: { topics: string }) {
 
 const shortDuration = (duration: string) => duration.replace("About ", "").replace(" minutes", " min");
 
+const WAVES: Array<{ wave: 1 | 2; label: string; title: string; body: string }> = [
+  {
+    wave: 1,
+    label: "Wave 1 · Beginner",
+    title: "Learn the core services",
+    body: "One service at a time: storage, identity, budgets, databases, servers and high availability.",
+  },
+  {
+    wave: 2,
+    label: "Wave 2 · Intermediate",
+    title: "Connect services into real systems",
+    body: "Each lab links several services together, the way teams build production workloads.",
+  },
+];
+
+function LabCard({ lab }: { lab: LabDefinition }) {
+  return (
+    <li>
+      <Link href={`/labs/${lab.id}`} className={cardClass}>
+        <ProviderArt labId={lab.id} number={lab.number} />
+        <div className="flex flex-1 flex-col p-5">
+          <h3 className="text-lg font-semibold leading-6 tracking-tight text-slate-950">{lab.title}</h3>
+          <p className="mt-2 text-sm leading-6 text-slate-600">{lab.summary}</p>
+          <Topics topics={lab.topics} />
+          <div className="mt-auto flex items-center justify-between pt-5 text-sm">
+            <span className="text-slate-500">{shortDuration(lab.duration)}</span>
+            <span className="font-semibold text-teal-800">
+              Start lab <span aria-hidden="true">→</span>
+            </span>
+          </div>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
 export default function LabsPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
       <div className="max-w-3xl">
-        <p className="text-sm font-semibold text-teal-800">Wave 1 · Basic portfolio labs</p>
+        <p className="text-sm font-semibold text-teal-800">Portfolio labs</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
           Build your way into cloud.
         </h1>
@@ -79,28 +115,20 @@ export default function LabsPage() {
         </p>
       </div>
 
-      <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {LABS.map((lab) => (
-          <li key={lab.id}>
-            <Link href={`/labs/${lab.id}`} className={cardClass}>
-              <ProviderArt labId={lab.id} number={lab.number} />
-              <div className="flex flex-1 flex-col p-5">
-                <h2 className="text-lg font-semibold leading-6 tracking-tight text-slate-950">{lab.title}</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{lab.summary}</p>
-                <Topics topics={lab.topics} />
-                <div className="mt-auto flex items-center justify-between pt-5 text-sm">
-                  <span className="text-slate-500">{shortDuration(lab.duration)}</span>
-                  <span className="font-semibold text-teal-800">
-                    Start lab <span aria-hidden="true">→</span>
-                  </span>
-                </div>
-              </div>
-            </Link>
-          </li>
-        ))}
-
-      </ul>
-
+      {WAVES.map((group) => (
+        <section key={group.wave} aria-labelledby={`wave-${group.wave}`} className="mt-12">
+          <p className="text-sm font-semibold text-teal-800">{group.label}</p>
+          <h2 id={`wave-${group.wave}`} className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">
+            {group.title}
+          </h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{group.body}</p>
+          <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {labsInWave(group.wave).map((lab) => (
+              <LabCard key={lab.id} lab={lab} />
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

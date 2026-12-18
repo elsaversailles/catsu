@@ -146,13 +146,6 @@ export function PortfolioDashboard() {
         </div>
       </header>
 
-      <div className="-mt-6 flex flex-wrap items-start gap-3 sm:items-center rounded-2xl border border-[#f0d3a8] bg-[#fff8ef] px-4 py-3 text-[14px] leading-6 text-[#5c3511]">
-        <span className="rounded-full bg-[#80481b] px-2.5 py-0.5 text-[12px] font-semibold text-white">Prototype</span>
-        <p className="min-w-0 flex-1">
-          Your profile and projects are saved only in this browser. Public publishing and accounts come in the next slice.
-        </p>
-      </div>
-
       <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr]">
         <section aria-labelledby="details-heading" className={`${card} p-7`}>
           <h2 id="details-heading" className="font-display text-[21px] font-semibold tracking-[-0.02em] text-[#111]">

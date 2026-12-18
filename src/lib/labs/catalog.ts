@@ -1,4 +1,5 @@
 import type { LabId, Provider, TaskQuestion } from "./types";
+import { WAVE_2_LABS } from "./catalog-wave-2";
 
 export interface LabProviderContent {
   /** Service named on the lab version card, for example "Amazon S3". */
@@ -23,6 +24,8 @@ export interface LabProviderContent {
 export interface LabDefinition {
   id: LabId;
   number: number;
+  /** Wave 1 is beginner labs; wave 2 is intermediate labs. */
+  wave: 1 | 2;
   title: string;
   summary: string;
   duration: string;
@@ -40,6 +43,7 @@ export const LABS: LabDefinition[] = [
   {
     id: "static-website",
     number: 1,
+    wave: 1,
     title: "Host a static website",
     summary: "Create object storage, upload a page, and choose the right access and storage option.",
     duration: "About 30 minutes",
@@ -161,6 +165,7 @@ export const LABS: LabDefinition[] = [
   {
     id: "secure-account",
     number: 2,
+    wave: 1,
     title: "Lock down a new cloud account",
     summary: "Turn on MFA, set up users and groups, and give a teammate only the access she needs.",
     duration: "About 35 minutes",
@@ -276,6 +281,7 @@ export const LABS: LabDefinition[] = [
   {
     id: "budget-alerts",
     number: 3,
+    wave: 1,
     title: "Set a budget and stop surprise bills",
     summary: "Create a budget with early alerts, tag resources by project, and read costs by tag.",
     duration: "About 30 minutes",
@@ -392,6 +398,7 @@ export const LABS: LabDefinition[] = [
   {
     id: "nosql-database",
     number: 4,
+    wave: 1,
     title: "Store data in a NoSQL database",
     summary: "Design a table for an order app, add items, and compare a query with a scan.",
     duration: "About 30 minutes",
@@ -505,6 +512,7 @@ export const LABS: LabDefinition[] = [
   {
     id: "virtual-server",
     number: 5,
+    wave: 1,
     title: "Launch and right-size a virtual server",
     summary: "Launch a web server, lock down its firewall, then resize it to match real usage.",
     duration: "About 40 minutes",
@@ -623,6 +631,7 @@ export const LABS: LabDefinition[] = [
   {
     id: "high-availability",
     number: 6,
+    wave: 1,
     title: "Explain high availability",
     summary: "Spread a web app across failure zones, then watch it keep running when one zone fails.",
     duration: "About 40 minutes",
@@ -737,7 +746,13 @@ export const LABS: LabDefinition[] = [
       },
     },
   },
+  ...WAVE_2_LABS,
 ];
+
+/** Labs in a wave, in order. */
+export function labsInWave(wave: 1 | 2): LabDefinition[] {
+  return LABS.filter((lab) => lab.wave === wave);
+}
 
 export function getLab(id: LabId): LabDefinition {
   const lab = LABS.find((item) => item.id === id);

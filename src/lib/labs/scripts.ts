@@ -1,4 +1,5 @@
 import type { LabId, Provider } from "./types";
+import { WAVE_2_SCRIPTS } from "./scripts-wave-2";
 
 /**
  * Lab scripts: what each lab lets the learner open from Console Home, how
@@ -208,6 +209,7 @@ export const LAB_SCRIPTS: Record<LabId, Record<Provider, LabScript>> = {
       },
     },
   },
+  ...WAVE_2_SCRIPTS,
 };
 
 export function getLabScript(labId: LabId, provider: Provider): LabScript {

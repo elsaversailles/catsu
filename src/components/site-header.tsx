@@ -13,9 +13,9 @@ export function SiteHeader() {
       <div className="border-b border-[#d7e2f2] bg-[#edf4ff] text-[#274880]">
         <div className="mx-auto flex min-h-10 w-full max-w-[73.75rem] items-center justify-center gap-2 px-5 py-2 text-center text-xs sm:px-6 sm:text-sm min-[1200px]:px-10">
           <span className="rounded-full bg-[#2453d4]/10 px-2.5 py-0.5 text-xs font-semibold text-[#1d42b0]">
-            Wave 1
+            New
           </span>
-          <span>Simulated cloud labs for career switchers.</span>
+          <span>Wave 2: five intermediate labs for AWS and Azure.</span>
           <Link
             href="/labs"
             className="hidden font-semibold underline decoration-[#2453d4]/40 underline-offset-4 hover:text-[#1d42b0] sm:inline"

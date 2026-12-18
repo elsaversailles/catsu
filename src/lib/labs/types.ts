@@ -6,7 +6,12 @@ export type LabId =
   | "budget-alerts"
   | "nosql-database"
   | "virtual-server"
-  | "high-availability";
+  | "high-availability"
+  | "serverless-api"
+  | "file-pipeline"
+  | "three-tier-app"
+  | "container-cicd"
+  | "incident-response";
 
 export interface TaskQuestion {
   heading: string;

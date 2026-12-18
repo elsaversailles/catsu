@@ -49,6 +49,26 @@ const LAB_CONSOLES: Record<LabId, Record<Provider, ComponentType>> = {
     aws: load(() => import("@/components/console/asg-console").then((m) => m.AutoScalingConsole)),
     azure: load(() => import("@/components/console/vmss-console").then((m) => m.ScaleSetConsole)),
   },
+  "serverless-api": {
+    aws: load(() => import("@/components/console/wave2/serverless-api-aws").then((m) => m.ServerlessApiAwsConsole)),
+    azure: load(() => import("@/components/console/wave2/serverless-api-azure").then((m) => m.ServerlessApiAzureConsole)),
+  },
+  "file-pipeline": {
+    aws: load(() => import("@/components/console/wave2/file-pipeline-aws").then((m) => m.FilePipelineAwsConsole)),
+    azure: load(() => import("@/components/console/wave2/file-pipeline-azure").then((m) => m.FilePipelineAzureConsole)),
+  },
+  "three-tier-app": {
+    aws: load(() => import("@/components/console/wave2/three-tier-app-aws").then((m) => m.ThreeTierAppAwsConsole)),
+    azure: load(() => import("@/components/console/wave2/three-tier-app-azure").then((m) => m.ThreeTierAppAzureConsole)),
+  },
+  "container-cicd": {
+    aws: load(() => import("@/components/console/wave2/container-cicd-aws").then((m) => m.ContainerCicdAwsConsole)),
+    azure: load(() => import("@/components/console/wave2/container-cicd-azure").then((m) => m.ContainerCicdAzureConsole)),
+  },
+  "incident-response": {
+    aws: load(() => import("@/components/console/wave2/incident-response-aws").then((m) => m.IncidentResponseAwsConsole)),
+    azure: load(() => import("@/components/console/wave2/incident-response-azure").then((m) => m.IncidentResponseAzureConsole)),
+  },
 };
 
 export function isLabId(value: string | null): value is LabId {
