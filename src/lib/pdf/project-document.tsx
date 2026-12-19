@@ -2,26 +2,31 @@ import { Document, Font, Image as PdfImage, Link, Page, StyleSheet, Text, View, 
 import type { ReactElement, ReactNode } from "react";
 import type { CompletedProject, PortfolioProfile, ProjectWriteUp } from "@/lib/labs/types";
 
-/* Tutorials Dojo study-guide palette. */
-const blue = "#1c4587";
-const blueSoft = "#eef4fc";
-const text = "#1f3a68";
-const muted = "#4a5d7e";
-const orange = "#e06c00";
-const orangeSoft = "#fff4e8";
-const rule = "#9e9e9e";
-const border = "#d4dce8";
+/* TD Studio document template: paper/ink neutrals with a navy brand color. */
+const navy = "#1c4587";
+const navyTint = "#f3f6fb";
+const ink = "#1b1b1b";
+const ink2 = "#4a4a4a";
+const muted = "#545454";
+const paper2 = "#f5f5f5";
+const paper3 = "#e8e8e8";
+const edge = "#d4d4d4";
+const rule = "#e5e5e5";
 const link = "#1155cc";
+const ready = "#157f3c";
+const readyBg = "#e9f7ee";
 
 const FONT = "Roboto";
-/** A4 height in points. Fixed elements are placed from the top because react-pdf misplaces bottom-anchored elements. */
-const PAGE_HEIGHT = 841.89;
-const FOOTER_HEIGHT = 44;
+/** US Letter height in points. Fixed elements are placed from the top because react-pdf misplaces bottom-anchored elements. */
+const PAGE_HEIGHT = 792;
+/** 0.5in page margins, as in the TD Studio template. */
+const MARGIN = 36;
+const FOOTER_TOP = PAGE_HEIGHT - MARGIN - 22;
 export const PORTAL_URL = "https://portal.tutorialsdojo.com/";
 
 let fontsRegistered = false;
 
-/** Registers Roboto, the study guides' font. Needs the site's origin to load it. */
+/** Registers Roboto. Needs the site's origin to load it. */
 export function registerPdfFonts(origin: string): void {
   if (fontsRegistered) {
     return;
@@ -42,179 +47,201 @@ export function registerPdfFonts(origin: string): void {
 
 const styles = StyleSheet.create({
   page: {
-    paddingTop: 104,
-    paddingBottom: 64,
-    paddingHorizontal: 56,
+    paddingTop: MARGIN + 44,
+    paddingBottom: MARGIN + 40,
+    paddingHorizontal: MARGIN + 18,
     fontFamily: FONT,
-    fontSize: 10.25,
-    lineHeight: 1.48,
-    color: text,
+    fontSize: 10,
+    lineHeight: 1.6,
+    color: ink,
     backgroundColor: "#ffffff",
   },
-  // Running header: logo on the left, title and author right-aligned, then a rule.
+
+  // Cover page.
+  coverPage: {
+    paddingTop: MARGIN + 48,
+    paddingBottom: MARGIN + 40,
+    paddingHorizontal: MARGIN + 30,
+    fontFamily: FONT,
+    fontSize: 10,
+    lineHeight: 1.6,
+    color: ink,
+    backgroundColor: "#ffffff",
+  },
+  // The brand sits high; the title drops to the upper third so the page doesn't read top-heavy.
+  coverBrand: { flexDirection: "row", alignItems: "center", marginBottom: 120 },
+  coverLogo: { width: 34, height: 34, marginRight: 10 },
+  coverBrandBox: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 4,
+    backgroundColor: navy,
+    color: "#ffffff",
+    fontSize: 11,
+    fontWeight: 700,
+  },
+  coverTitle: { maxWidth: 380, fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: -0.5, color: navy },
+  coverSubtitle: { marginTop: 12, fontSize: 13, color: ink2 },
+  coverAuthor: { marginTop: 2, fontSize: 11, color: muted },
+  card: {
+    marginTop: 36,
+    borderWidth: 0.75,
+    borderColor: edge,
+    borderRadius: 8,
+    paddingTop: 14,
+    paddingHorizontal: 18,
+    paddingBottom: 4,
+  },
+  cardHeader: { marginBottom: 6, fontSize: 12, fontWeight: 700, color: navy },
+  // Facts sit in a two-column grid so each label stays next to its value.
+  factGrid: { flexDirection: "row", flexWrap: "wrap" },
+  fact: { width: "50%", paddingVertical: 8, paddingRight: 12, borderTopWidth: 0.5, borderTopColor: rule },
+  factLabel: { fontSize: 8.5, color: muted },
+  factValue: { marginTop: 1, fontSize: 11, fontWeight: 700, color: ink },
+  coverMeta: { marginTop: "auto", paddingTop: 24, borderTopWidth: 0.75, borderTopColor: rule },
+  badge: {
+    alignSelf: "flex-start",
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+    borderRadius: 11,
+    backgroundColor: readyBg,
+    color: ready,
+    fontSize: 8.5,
+    fontWeight: 700,
+    lineHeight: 1.3,
+  },
+  coverNote: { marginTop: 8, fontSize: 9, color: ink2 },
+
+  // Running header on content pages.
   header: {
     position: "absolute",
-    top: 28,
-    left: 40,
-    right: 40,
-    paddingBottom: 12,
+    top: MARGIN,
+    left: MARGIN + 18,
+    right: MARGIN + 18,
+    paddingBottom: 8,
     borderBottomWidth: 0.75,
     borderBottomColor: rule,
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
+    alignItems: "center",
   },
-  logo: { width: 40, height: 40 },
-  headerText: { flex: 1, marginLeft: 16, textAlign: "right" },
-  headerTitle: { fontSize: 9.5, fontWeight: 700, color: blue },
-  headerByline: { marginTop: 1, fontSize: 9.5, fontWeight: 700, fontStyle: "italic", color: blue },
+  headerTitle: { fontSize: 8.5, color: muted, maxWidth: "75%" },
+  headerBrand: { fontSize: 8.5, fontWeight: 700, color: navy },
 
-  // Opening summary.
-  eyebrow: { fontSize: 8.5, fontWeight: 700, letterSpacing: 0.8, color: orange, textTransform: "uppercase" },
-  title: { marginTop: 4, fontSize: 21, fontWeight: 700, lineHeight: 1.2, color: blue },
-  author: { marginTop: 5, fontSize: 10.5, color: muted },
-  badge: { marginTop: 10 },
-  pill: {
-    alignSelf: "flex-start",
-    paddingVertical: 2.5,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: orange,
-    color: "#ffffff",
-    fontSize: 8.25,
+  // Headings and text.
+  h1: {
+    marginBottom: 14,
+    paddingBottom: 8,
+    borderBottomWidth: 0.75,
+    borderBottomColor: rule,
+    fontSize: 20,
     fontWeight: 700,
+    lineHeight: 1.2,
+    letterSpacing: -0.4,
+    color: navy,
   },
-  summaryCard: {
-    marginTop: 16,
-    borderWidth: 0.75,
-    borderColor: border,
-    borderRadius: 5,
-    backgroundColor: blueSoft,
-    padding: 12,
-  },
-  summaryTitle: { marginBottom: 8, fontSize: 11.5, fontWeight: 700, color: blue },
-  metaRow: { flexDirection: "row" },
-  metaColumn: { width: "33.333%", paddingRight: 8 },
-  metaColumnBorder: { borderRightWidth: 0.6, borderRightColor: border },
-  metaColumnMiddle: { paddingLeft: 10 },
-  metaColumnLast: { paddingLeft: 10, paddingRight: 0 },
-  metaLabel: { marginBottom: 2, fontSize: 7.75, fontWeight: 700, letterSpacing: 0.5, color: muted, textTransform: "uppercase" },
-  metaValue: { fontSize: 10, fontWeight: 700, color: blue },
+  section: { marginTop: 18 },
+  h2: { marginBottom: 8, fontSize: 14, fontWeight: 700, lineHeight: 1.25, color: navy },
+  paragraph: { marginBottom: 4 },
+  label: { marginBottom: 3, fontSize: 7.75, fontWeight: 700, letterSpacing: 0.6, color: muted, textTransform: "uppercase" },
 
-  // Reusable content sections.
-  section: { marginTop: 16 },
-  sectionHeader: { marginBottom: 7, flexDirection: "row", alignItems: "center" },
-  sectionMarker: { width: 4, height: 15, marginRight: 7, borderRadius: 2, backgroundColor: orange },
-  heading: { fontSize: 12, fontWeight: 700, color: blue },
-  body: { paddingLeft: 11 },
-  paragraph: { marginBottom: 3 },
-  overviewCard: {
-    borderLeftWidth: 2.5,
-    borderLeftColor: orange,
-    backgroundColor: orangeSoft,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+  // Scenario box: a navy-tinted panel with a full hairline border.
+  scenario: {
+    backgroundColor: navyTint,
+    borderWidth: 0.75,
+    borderColor: "#d6dfee",
+    borderRadius: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
   },
-  tags: { marginTop: 3, flexDirection: "row", flexWrap: "wrap" },
-  tag: {
+  scenarioTitle: { marginBottom: 4, fontSize: 8, fontWeight: 700, letterSpacing: 0.6, color: navy, textTransform: "uppercase" },
+
+  // Chips.
+  chips: { flexDirection: "row", flexWrap: "wrap", marginBottom: 8 },
+  chip: {
     marginRight: 5,
     marginBottom: 5,
-    paddingVertical: 2.5,
-    paddingHorizontal: 6,
-    borderWidth: 0.6,
-    borderColor: border,
-    borderRadius: 8,
-    backgroundColor: "#ffffff",
+    paddingVertical: 2,
+    paddingHorizontal: 7,
+    borderWidth: 0.75,
+    borderColor: navy,
+    borderRadius: 4,
+    backgroundColor: navyTint,
+    color: navy,
     fontSize: 8.25,
-    color: blue,
+    lineHeight: 1.3,
   },
 
-  // Reflection: completion time plus two compact cards.
-  reflectionSection: { marginTop: 10 },
-  reflectionHeading: { flex: 1, fontSize: 12, fontWeight: 700, color: blue },
-  reflectionDuration: { fontSize: 8.5, fontWeight: 700, color: orange },
-  reflectionRow: { paddingLeft: 11, flexDirection: "row" },
-  reflectionCard: {
-    width: "49%",
-    borderWidth: 0.65,
-    borderColor: border,
-    borderRadius: 4,
-    padding: 6,
-    backgroundColor: "#fafbfd",
-  },
-  reflectionCardRight: { marginLeft: "2%" },
-  reflectionLabel: { marginBottom: 2, fontSize: 8.5, fontWeight: 700, color: blue },
-  reflectionText: { fontSize: 8.75, lineHeight: 1.35, color: text },
-
-  // Resource summary table.
-  resourceTable: {
+  // Table with a navy header row and zebra stripes.
+  table: { borderWidth: 0.75, borderColor: edge, borderRadius: 6 },
+  tableHead: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    borderWidth: 0.65,
-    borderColor: border,
-    borderRadius: 4,
-    backgroundColor: "#f7f9fc",
-    padding: 4,
+    backgroundColor: navy,
+    borderTopLeftRadius: 5,
+    borderTopRightRadius: 5,
   },
-  resourceItem: {
-    width: "33.333%",
-    minHeight: 35,
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-  },
-  resourceLabel: { marginBottom: 1, fontSize: 7.25, fontWeight: 700, letterSpacing: 0.3, color: muted, textTransform: "uppercase" },
-  resourceValue: { fontSize: 8.25, fontWeight: 700, lineHeight: 1.25, color: text },
+  th: { paddingVertical: 6, paddingHorizontal: 10, fontSize: 8.5, fontWeight: 700, color: "#ffffff" },
+  tr: { flexDirection: "row", borderTopWidth: 0.5, borderTopColor: rule },
+  trEven: { backgroundColor: paper2 },
+  td: { paddingVertical: 6, paddingHorizontal: 10, fontSize: 9 },
+  colLabel: { width: "32%", color: muted },
+  colValue: { flex: 1, fontWeight: 700 },
 
-  // Task pages.
-  stepSection: { marginTop: 4 },
-  stepHeader: { marginBottom: 7, flexDirection: "row", alignItems: "center" },
-  stepNumber: { marginRight: 8 },
-  stepHeading: { flex: 1, fontSize: 14, fontWeight: 700, color: blue },
-  imageFrame: {
-    padding: 5,
-    borderWidth: 0.7,
-    borderColor: border,
+  // Reflection cards.
+  reflectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  duration: { fontSize: 9, fontWeight: 700, color: muted },
+  reflectionRow: { flexDirection: "row" },
+  reflectionCard: { width: "49%", borderWidth: 0.75, borderColor: edge, borderRadius: 6, padding: 10 },
+  reflectionCardRight: { marginLeft: "2%" },
+  reflectionLabel: { marginBottom: 3, fontSize: 9, fontWeight: 700, color: navy },
+  reflectionText: { fontSize: 9, lineHeight: 1.45, color: ink },
+
+  // Step pages.
+  // Generous space before each step, tight space inside it.
+  step: { marginTop: 28 },
+  stepAfterBreak: { marginTop: 4 },
+  stepHeader: { marginBottom: 10, flexDirection: "row", alignItems: "center" },
+  stepNo: {
+    marginRight: 8,
+    paddingVertical: 2,
+    paddingHorizontal: 7,
     borderRadius: 4,
-    backgroundColor: "#f7f9fc",
+    backgroundColor: paper3,
+    color: muted,
+    fontSize: 8.5,
+    fontWeight: 700,
+    lineHeight: 1.3,
   },
-  image: { width: "100%", maxHeight: 488, objectFit: "contain" },
+  stepHeading: { flex: 1, fontSize: 15, fontWeight: 700, lineHeight: 1.25, color: navy },
+  imageFrame: { padding: 6, borderWidth: 0.75, borderColor: edge, borderRadius: 6, backgroundColor: paper2 },
+  image: { width: "100%", maxHeight: 380, objectFit: "contain" },
   imageCaption: { marginTop: 4, textAlign: "center", fontSize: 7.75, fontStyle: "italic", color: muted },
-  answerCard: {
-    marginTop: 9,
-    borderLeftWidth: 2.5,
-    borderLeftColor: orange,
-    backgroundColor: orangeSoft,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-  },
-  answerLabel: { marginBottom: 2, fontSize: 7.75, fontWeight: 700, letterSpacing: 0.45, color: orange, textTransform: "uppercase" },
+  answerBox: { marginTop: 10 },
   question: { marginBottom: 5, fontSize: 9, fontStyle: "italic", color: muted },
-  answerText: { fontSize: 9.75, color: text },
+  answerText: { fontSize: 9.75, color: ink },
 
-  // Footer: a rule, portal link on the left and page number on the right.
+  // Footer: rule, credit and portal link on the left, page number on the right.
   footer: {
     position: "absolute",
-    top: PAGE_HEIGHT - 28 - FOOTER_HEIGHT,
-    height: FOOTER_HEIGHT,
-    left: 40,
-    right: 40,
-    paddingTop: 14,
+    top: FOOTER_TOP,
+    left: MARGIN + 18,
+    right: MARGIN + 18,
+    paddingTop: 8,
     borderTopWidth: 0.75,
     borderTopColor: rule,
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    fontSize: 9.5,
+    fontSize: 8,
+    color: muted,
   },
   footerLink: { color: link, textDecoration: "underline" },
   pageNumber: {
     position: "absolute",
-    top: PAGE_HEIGHT - 28 - FOOTER_HEIGHT + 14 + 0.75,
-    right: 40,
-    width: 40,
+    top: FOOTER_TOP + 8.75,
+    right: MARGIN + 18,
+    width: 60,
     textAlign: "right",
-    fontSize: 9.5,
-    color: blue,
+    fontSize: 8,
+    color: muted,
   },
 });
 
@@ -239,20 +266,11 @@ function Paragraphs({ text: value, style }: { text: string; style?: ParagraphSty
   );
 }
 
-function SectionHeading({ children }: { children: ReactNode }) {
+function Chips({ values }: { values: string[] }) {
   return (
-    <View style={styles.sectionHeader}>
-      <View style={styles.sectionMarker} />
-      <Text style={styles.heading}>{children}</Text>
-    </View>
-  );
-}
-
-function Tags({ values }: { values: string[] }) {
-  return (
-    <View style={styles.tags}>
+    <View style={styles.chips}>
       {values.map((value) => (
-        <Text key={value} style={styles.tag}>
+        <Text key={value} style={styles.chip}>
           {value}
         </Text>
       ))}
@@ -260,14 +278,40 @@ function Tags({ values }: { values: string[] }) {
   );
 }
 
+function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <View style={styles.section} wrap={false}>
+      <View style={styles.reflectionHead}>
+        <Text style={styles.h2}>{title}</Text>
+        {aside}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function ResourceTable({ project }: { project: CompletedProject }) {
+  return (
+    <Section title="What I built">
+      <View style={styles.table}>
+        <View style={styles.tableHead}>
+          <Text style={[styles.th, styles.colLabel, { color: "#ffffff" }]}>Resource</Text>
+          <Text style={[styles.th, styles.colValue]}>Value</Text>
+        </View>
+        {project.resources.map((resource, index) => (
+          <View key={resource.label} style={index % 2 === 1 ? [styles.tr, styles.trEven] : styles.tr}>
+            <Text style={[styles.td, styles.colLabel]}>{resource.label}</Text>
+            <Text style={[styles.td, styles.colValue]}>{resource.value}</Text>
+          </View>
+        ))}
+      </View>
+    </Section>
+  );
+}
+
 function Reflection({ writeUp }: { writeUp: ProjectWriteUp }) {
   return (
-    <View style={[styles.section, styles.reflectionSection]} wrap={false}>
-      <View style={styles.sectionHeader}>
-        <View style={styles.sectionMarker} />
-        <Text style={styles.reflectionHeading}>Project reflection</Text>
-        <Text style={styles.reflectionDuration}>{writeUp.minutes} min</Text>
-      </View>
+    <Section title="Project reflection" aside={<Text style={styles.duration}>{writeUp.minutes} min</Text>}>
       <View style={styles.reflectionRow}>
         <View style={styles.reflectionCard}>
           <Text style={styles.reflectionLabel}>Most challenging</Text>
@@ -278,23 +322,30 @@ function Reflection({ writeUp }: { writeUp: ProjectWriteUp }) {
           <Paragraphs text={writeUp.rewarding} style={styles.reflectionText} />
         </View>
       </View>
+    </Section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.fact}>
+      <Text style={styles.factLabel}>{label}</Text>
+      <Text style={styles.factValue}>{value}</Text>
     </View>
   );
 }
 
-function Resources({ project }: { project: CompletedProject }) {
+function Footer() {
   return (
-    <View style={styles.section} wrap={false}>
-      <SectionHeading>What I built</SectionHeading>
-      <View style={[styles.body, styles.resourceTable]}>
-        {project.resources.map((resource) => (
-          <View key={resource.label} style={styles.resourceItem}>
-            <Text style={styles.resourceLabel}>{resource.label}</Text>
-            <Text style={styles.resourceValue}>{resource.value}</Text>
-          </View>
-        ))}
+    <>
+      <View style={styles.footer} fixed>
+        <Text>Generated by Portfolio Labs · </Text>
+        <Link src={PORTAL_URL}>
+          <Text style={styles.footerLink}>{PORTAL_URL}</Text>
+        </Link>
       </View>
-    </View>
+      <Text style={styles.pageNumber} render={({ pageNumber }) => `Page ${pageNumber}`} fixed />
+    </>
   );
 }
 
@@ -311,6 +362,14 @@ export function ProjectDocument({
   logo?: string;
 }): ReactElement<DocumentProps> {
   const writeUp = project.writeUp;
+  const labLine = `Lab ${project.labNumber}: ${project.labTitle}`;
+  const details: { label: string; value: string }[] = [
+    { label: "Cloud", value: project.providerName },
+    { label: "Primary service", value: project.serviceName },
+    { label: "Completed", value: formatDate(project.completedAt) },
+    ...(writeUp ? [{ label: "Duration", value: `${writeUp.minutes} min` }] : []),
+  ];
+
   return (
     <Document
       title={project.projectTitle}
@@ -319,96 +378,109 @@ export function ProjectDocument({
       creator="Portfolio Labs by Tutorials Dojo"
       producer="Portfolio Labs by Tutorials Dojo"
     >
-      <Page size="A4" style={styles.page}>
+      {/* Cover page */}
+      <Page size="LETTER" style={styles.coverPage}>
+        <View style={styles.coverBrand}>
+          {logo && <PdfImage src={logo} style={styles.coverLogo} />}
+          <Text style={styles.coverBrandBox}>Portfolio Labs</Text>
+        </View>
+
+        <Text style={styles.coverTitle}>{project.projectTitle}</Text>
+        <Text style={styles.coverSubtitle}>{labLine}</Text>
+        {profile.displayName ? (
+          <Text style={styles.coverAuthor}>
+            {profile.displayName}
+            {profile.headline ? `  ·  ${profile.headline}` : ""}
+          </Text>
+        ) : null}
+
+        <View style={styles.card} wrap={false}>
+          <Text style={styles.cardHeader}>Project at a glance</Text>
+          <View style={styles.factGrid}>
+            {details.map((row) => (
+              <Fact key={row.label} label={row.label} value={row.value} />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.coverMeta}>
+          <Text style={styles.badge}>Completed in a simulated environment</Text>
+          <Text style={styles.coverNote}>
+            This project was completed in a simulated cloud console. No real cloud resources were created or billed.
+          </Text>
+        </View>
+        <Footer />
+      </Page>
+
+      {/* Write-up pages */}
+      <Page size="LETTER" style={styles.page}>
         <View style={styles.header} fixed>
-          {logo && <PdfImage src={logo} style={styles.logo} />}
-          <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>Portfolio Labs by Tutorials Dojo: {project.projectTitle}</Text>
-            {profile.displayName ? <Text style={styles.headerByline}>by {profile.displayName}</Text> : null}
-          </View>
+          <Text style={styles.headerTitle}>{labLine}</Text>
+          <Text style={styles.headerBrand}>Portfolio Labs</Text>
         </View>
 
-        <Text style={styles.eyebrow}>Portfolio project</Text>
-        <Text style={styles.title}>{project.projectTitle}</Text>
-        <Text style={styles.author}>
-          {profile.displayName}
-          {profile.headline ? `  ·  ${profile.headline}` : ""}
-        </Text>
-        <Text style={[styles.pill, styles.badge]}>Completed in a simulated environment</Text>
-
-        <View style={styles.summaryCard} wrap={false}>
-          <Text style={styles.summaryTitle}>Project at a glance</Text>
-          <View style={styles.metaRow}>
-            <View style={[styles.metaColumn, styles.metaColumnBorder]}>
-              <Text style={styles.metaLabel}>Cloud</Text>
-              <Text style={styles.metaValue}>{project.providerName}</Text>
-            </View>
-            <View style={[styles.metaColumn, styles.metaColumnBorder, styles.metaColumnMiddle]}>
-              <Text style={styles.metaLabel}>Primary service</Text>
-              <Text style={styles.metaValue}>{project.serviceName}</Text>
-            </View>
-            <View style={[styles.metaColumn, styles.metaColumnLast]}>
-              <Text style={styles.metaLabel}>Completed</Text>
-              <Text style={styles.metaValue}>{formatDate(project.completedAt)}</Text>
-            </View>
-          </View>
-        </View>
+        <Text style={styles.h1}>Project summary</Text>
 
         {writeUp && (
           <>
-            <View style={styles.section} wrap={false}>
-              <SectionHeading>Project overview</SectionHeading>
-              <View style={[styles.body, styles.overviewCard]}>
+            <View wrap={false}>
+              <Text style={styles.h2}>Project overview</Text>
+              <View style={styles.scenario}>
                 <Paragraphs text={writeUp.intro} />
               </View>
             </View>
 
-            <View style={styles.section} wrap={false}>
-              <SectionHeading>Tools and concepts</SectionHeading>
-              <View style={styles.body}>
-                <Text style={styles.metaLabel}>Services used</Text>
-                <Tags values={writeUp.services} />
-                <Text style={styles.metaLabel}>Skills practised</Text>
-                <Tags values={writeUp.concepts} />
-              </View>
-            </View>
-
-            <Resources project={project} />
-            <Reflection writeUp={writeUp} />
-
-            {writeUp.sections.map((section, index) => {
-              const image = section.imageKey ? images[section.imageKey] : undefined;
-              return (
-                <View key={section.taskId} style={styles.stepSection} break={Boolean(image)} wrap>
-                  <View style={styles.stepHeader} wrap={false}>
-                    <Text style={[styles.pill, styles.stepNumber]}>Step {index + 1}</Text>
-                    <Text style={styles.stepHeading}>{section.heading}</Text>
-                  </View>
-                  {image && (
-                    <View style={styles.imageFrame} wrap={false}>
-                      <PdfImage src={image} style={styles.image} />
-                      <Text style={styles.imageCaption}>Screenshot captured after completing this step</Text>
-                    </View>
-                  )}
-                  <View style={styles.answerCard} wrap={false}>
-                    <Text style={styles.answerLabel}>What I learned</Text>
-                    <Text style={styles.question}>{section.question}</Text>
-                    <Paragraphs text={section.answer} style={styles.answerText} />
-                  </View>
-                </View>
-              );
-            })}
+            <Section title="Tools and concepts">
+              <Text style={styles.label}>Services used</Text>
+              <Chips values={writeUp.services} />
+              <Text style={styles.label}>Skills practised</Text>
+              <Chips values={writeUp.concepts} />
+            </Section>
           </>
         )}
 
-        {!writeUp && <Resources project={project} />}
+        <ResourceTable project={project} />
+        {writeUp && <Reflection writeUp={writeUp} />}
 
-        <View style={styles.footer} fixed>
-          <Link src={PORTAL_URL}>
-            <Text style={styles.footerLink}>{PORTAL_URL}</Text>
-          </Link>
-        </View>
-        <Text style={styles.pageNumber} render={({ pageNumber }) => `${pageNumber}`} fixed />
+        {writeUp?.sections.map((section, index) => {
+          const image = section.imageKey ? images[section.imageKey] : undefined;
+          // Steps start on a new page when they carry a screenshot, and the first step always does.
+          const pageStart = Boolean(image) || index === 0;
+          const header = (
+            <View style={styles.stepHeader}>
+              <Text style={styles.stepNo}>Step {index + 1}</Text>
+              <Text style={styles.stepHeading}>{section.heading}</Text>
+            </View>
+          );
+          return (
+            // Text-only steps never split, so a heading can't be stranded at the bottom of a page.
+            <View
+              key={section.taskId}
+              style={pageStart ? styles.stepAfterBreak : styles.step}
+              break={pageStart}
+              wrap={Boolean(image)}
+            >
+              {image ? (
+                <View wrap={false}>
+                  {header}
+                  <View style={styles.imageFrame}>
+                    <PdfImage src={image} style={styles.image} />
+                    <Text style={styles.imageCaption}>Screenshot captured after completing this step</Text>
+                  </View>
+                </View>
+              ) : (
+                header
+              )}
+              <View style={[styles.scenario, styles.answerBox]} wrap={false}>
+                <Text style={styles.scenarioTitle}>What I learned</Text>
+                <Text style={styles.question}>{section.question}</Text>
+                <Paragraphs text={section.answer} style={styles.answerText} />
+              </View>
+            </View>
+          );
+        })}
+
+        <Footer />
       </Page>
     </Document>
   );
