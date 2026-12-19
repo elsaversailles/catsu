@@ -62,7 +62,7 @@ import {
 import { AwsConsoleFrame } from "./aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
-import { nowIso, useConsole, type Flash } from "./kit";
+import { nowIso, useConsole, useLabState, type Flash } from "./kit";
 
 type UserTab = "permissions" | "groups" | "security";
 
@@ -144,7 +144,7 @@ function wizardStrings(title: string, submitButton: string) {
 }
 
 export function IamConsole() {
-  const [sim, setSim] = useState<IamState>(createInitialIamState);
+  const [sim, setSim] = useLabState<IamState>(createInitialIamState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "dashboard" }, { entries: { iam: { name: "dashboard" } } });
   const { view, go, setFlash } = state;
@@ -165,7 +165,7 @@ export function IamConsole() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   const section = view.name;

@@ -7,13 +7,25 @@
  * theme, with neutral icons.
  */
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { getLab } from "@/lib/labs/catalog";
 import { buildLabProject, type LabTask, type ProjectDocumentation } from "@/lib/labs/project";
 import type { CompletedProject, LabId, ProjectResource, Provider } from "@/lib/labs/types";
 import { taskQuestions } from "@/lib/labs/write-up";
+import { imageStore } from "@/lib/image-store";
+import { isRestorable, UPDATED_NOTICE } from "@/lib/progress/lab-snapshot";
 import { usePortfolio } from "@/lib/portfolio-store";
-import { useCloud } from "./cloud-context";
+import { useCloud, type LabProgress } from "./cloud-context";
 import { ConsoleShell, type NavGroup } from "./console-shell";
 import { findService, servicesFor } from "@/lib/cloud/services";
 import { GridIcon, RefreshIcon, SearchIcon, StorageGlyph } from "./icons";
@@ -85,6 +97,38 @@ export function useConsole<View>(initialView: View, options: ConsoleOptions<View
 
 export type ConsoleState<View> = ReturnType<typeof useConsole<View>>;
 
+
+
+/**
+ * A console's sim state. Without saved progress (no unified console around
+ * it) this is `useState(createInitial)`. Inside a lab that saves progress it
+ * starts from the saved sim when that still fits the lab, and reports changes.
+ */
+export function useLabState<S>(createInitial: () => S) {
+  const cloud = useCloud();
+  const progress = cloud?.progress;
+  const [sim, setSim] = useState<S>(() => {
+    const fresh = createInitial();
+    const saved = progress?.restored();
+    if (!cloud || !progress || !saved) {
+      return fresh;
+    }
+    if (isRestorable(saved, cloud.labId, cloud.provider, fresh)) {
+      return saved.sim as S;
+    }
+    progress.discard(UPDATED_NOTICE);
+    return fresh;
+  });
+  const startSim = useRef(sim);
+  const report = progress?.report;
+  useEffect(() => {
+    if (report && sim !== startSim.current) {
+      report({ sim });
+    }
+  }, [report, sim]);
+  return [sim, setSim] as const;
+}
+
 export const nowIso = () => new Date().toISOString();
 
 /**
@@ -110,6 +154,19 @@ export interface LabFrameProps<View> {
   resources?: () => ProjectResource[];
   buildProject?: (documentation: ProjectDocumentation, completedAt: string) => CompletedProject;
   children: ReactNode;
+}
+
+/** "Progress saved on this browser", or why a saved lab started over. */
+function SaveLine({ progress }: { progress: LabProgress }) {
+  const { status, notice } = useSyncExternalStore(progress.subscribeSaveState, progress.saveState, progress.saveState);
+  if (!notice && status === "idle") {
+    return null;
+  }
+  return (
+    <p className="mt-3 text-[11.5px] leading-4 text-[#536780]">
+      {notice ?? (status === "saved" ? "Progress saved on this browser." : "Couldn't save your progress on this browser.")}
+    </p>
+  );
 }
 
 /**
@@ -161,9 +218,21 @@ export function useLabFrame<View>({
       : buildLabProject({ labId, provider, completedAt, resources: resources?.() ?? [], documentation });
     setFinishing(false);
     saveProject(project);
+    cloud?.progress?.clear();
     setFinished(project);
     state.setFlash(null);
     window.scrollTo?.({ top: 0 });
+  }
+
+  const progress = cloud?.progress;
+  const saveLine = progress && !finished && <SaveLine progress={progress} />;
+
+  function startOver() {
+    if (!progress) {
+      return;
+    }
+    void imageStore.removePrefix(`draft:${labId}:${provider}:`);
+    progress.reset();
   }
 
   const whereToGo = cloud && onHome && (
@@ -183,6 +252,8 @@ export function useLabFrame<View>({
       labNumber={lab.number}
       labTitle={lab.title}
       notice={whereToGo || undefined}
+      saveStatus={saveLine || undefined}
+      onStartOver={progress && !finished ? startOver : undefined}
       onShowMe={cloud?.tour && !finished ? (task) => tour.showTask(task) : undefined}
       tasks={tasks}
       questions={questions}

@@ -91,7 +91,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { Crumbs, Details, NOT_IN_LAB } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { nowIso, useConsole, type Flash } from "../kit";
+import { nowIso, useConsole, useLabState, type Flash } from "../kit";
 
 type BucketTab = "objects" | "properties" | "permissions";
 type PolicyTab = "details" | "targets";
@@ -229,7 +229,7 @@ function OutcomeTable({ title, outcomes, description }: { title: string; outcome
 }
 
 export function LandingZoneAwsConsole() {
-  const [sim, setSim] = useState<LandingZoneState>(createInitialLandingZoneState);
+  const [sim, setSim] = useLabState<LandingZoneState>(createInitialLandingZoneState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "org-accounts" },
@@ -256,7 +256,7 @@ export function LandingZoneAwsConsole() {
       else setFlash(message);
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
   const act = (result: SimResult, success: string) => {
     const error = run(result, success);

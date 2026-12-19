@@ -83,7 +83,7 @@ import {
 import { AwsConsoleFrame } from "./aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
-import { nowIso, useConsole } from "./kit";
+import { nowIso, useConsole, useLabState } from "./kit";
 
 type View =
   | { name: "home" }
@@ -144,7 +144,7 @@ function EmptyState({ title, body, action }: { title: string; body: ReactNode; a
 }
 
 export function BillingConsole() {
-  const [sim, setSim] = useState<BudgetsState>(createInitialBudgetsState);
+  const [sim, setSim] = useLabState<BudgetsState>(createInitialBudgetsState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [search, setSearch] = useState<ResourceSearch | null>(null);
   const state = useConsole<View>({ name: "home" }, { entries: { billing: { name: "home" } } });

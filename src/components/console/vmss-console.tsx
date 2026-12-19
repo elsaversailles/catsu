@@ -118,6 +118,7 @@ import {
   StatusIndicator,
   Tabs,
   useConsole,
+  useLabState,
 } from "./kit";
 import { Breadcrumbs, FormSection } from "./page-parts";
 import { Alert, Button, Card, Field, KeyValue, StatusPill, TextInput } from "./ui";
@@ -160,7 +161,7 @@ const toInt = (value: string) => (value.trim() === "" ? Number.NaN : Number(valu
 const refresh = <Command label="Refresh" icon={<RefreshIcon width={14} height={14} />} onClick={() => undefined} />;
 
 export function ScaleSetConsole() {
-  const [sim, setSim] = useState<VmssState>(createInitialVmssState);
+  const [sim, setSim] = useLabState<VmssState>(createInitialVmssState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "home" }, {
     entries: { vmss: { name: "vmss-list" }, lb: { name: "lb-list" }, chaos: { name: "chaos" } },

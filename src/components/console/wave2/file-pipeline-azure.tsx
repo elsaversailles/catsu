@@ -103,6 +103,7 @@ import {
   textareaClass,
   Toggle,
   useConsole,
+  useLabState,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
 import { Alert, Button, Card, Field, KeyValue, StatusPill, TextInput } from "../ui";
@@ -222,7 +223,7 @@ const AREA_ICON: Record<Area, ReactNode> = {
 /* ------------------------------------------------------------------------ */
 
 export function FilePipelineAzureConsole() {
-  const [sim, setSim] = useState<FilePipelineState>(createInitialFilePipelineState);
+  const [sim, setSim] = useLabState<FilePipelineState>(createInitialFilePipelineState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "storage-list" }, {
     entries: {

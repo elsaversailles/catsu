@@ -107,6 +107,7 @@ import {
   Tabs,
   textareaClass,
   useConsole,
+  useLabState,
   type Flash,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
@@ -318,7 +319,7 @@ function afterNavigate(state: IncidentState, view: View): IncidentState {
 }
 
 export function IncidentResponseAzureConsole() {
-  const [sim, setSim] = useState<IncidentState>(createInitialIncidentState);
+  const [sim, setSim] = useLabState<IncidentState>(createInitialIncidentState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [logsDraft, setLogsDraft] = useState("");
   const state = useConsole<View>(

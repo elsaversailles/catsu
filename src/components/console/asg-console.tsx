@@ -98,7 +98,7 @@ import {
 import { AwsConsoleFrame } from "./aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, MetricGraph, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
-import { formatHourly, nowIso, useConsole, type StatusTone } from "./kit";
+import { formatHourly, nowIso, useConsole, useLabState, type StatusTone } from "./kit";
 
 type GroupTab = "details" | "activity" | "scaling" | "instances" | "monitoring" | "refresh";
 type LbTab = "listeners" | "network" | "resource-map" | "security" | "monitoring" | "integrations" | "attributes" | "tags";
@@ -156,7 +156,7 @@ const HEALTH_TONES: Record<Target["health"], StatusTone> = {
 const ALARM_TONES: Record<AlarmState, StatusTone> = { OK: "ok", ALARM: "error", INSUFFICIENT_DATA: "neutral" };
 
 export function AutoScalingConsole() {
-  const [sim, setSim] = useState<AsgState>(createInitialAsgState);
+  const [sim, setSim] = useLabState<AsgState>(createInitialAsgState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "dashboard" }, { entries: { ec2: { name: "dashboard" } } });
   const { view, go, setFlash } = state;

@@ -119,7 +119,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB, WebsitePreviewModal } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { useConsole, type Flash } from "../kit";
+import { useConsole, useLabState, type Flash } from "../kit";
 
 type View =
   | { name: "vpcs" }
@@ -395,7 +395,7 @@ type Dialog =
   | null;
 
 export function ThreeTierAppAwsConsole() {
-  const [sim, setSim] = useState<ThreeTierState>(createInitialThreeTierState);
+  const [sim, setSim] = useLabState<ThreeTierState>(createInitialThreeTierState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [albDraft, setAlbDraft] = useState<AlbDraft | null>(null);
   const state = useConsole<View>(
@@ -420,7 +420,7 @@ export function ThreeTierAppAwsConsole() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   const area = areaOf(view);

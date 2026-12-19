@@ -97,7 +97,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { ConfirmModal, copyText, Crumbs, Details, NOT_IN_LAB, Status } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { nowIso, useConsole, type Flash } from "../kit";
+import { nowIso, useConsole, useLabState, type Flash } from "../kit";
 
 type BucketTab = "objects" | "properties";
 type QueueTab = "triggers" | "dlq" | "policy";
@@ -192,7 +192,7 @@ function ProcessButton({ sim, onProcess }: { sim: FilePipelineState; onProcess: 
 /* ---------------------------------------------------------------------- */
 
 export function FilePipelineAwsConsole() {
-  const [sim, setSim] = useState<FilePipelineState>(createInitialFilePipelineState);
+  const [sim, setSim] = useLabState<FilePipelineState>(createInitialFilePipelineState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "s3-buckets" },
@@ -227,7 +227,7 @@ export function FilePipelineAwsConsole() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   const processEvents = () => {

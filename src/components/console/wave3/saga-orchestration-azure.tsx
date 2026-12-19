@@ -109,6 +109,7 @@ import {
   Select,
   StatusIndicator,
   useConsole,
+  useLabState,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
 import { Alert, Button, Card, Field, KeyValue, TextInput } from "../ui";
@@ -243,7 +244,7 @@ function statusTone(status: OrchestrationInstance["status"]) {
 /* ------------------------------------------------------------------------ */
 
 export function SagaOrchestrationAzureConsole() {
-  const [sim, setSim] = useState<SagaState>(createInitialSagaState);
+  const [sim, setSim] = useLabState<SagaState>(createInitialSagaState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "logic-list" }, {
     entries: {

@@ -113,6 +113,7 @@ import {
   textareaClass,
   Toggle,
   useConsole,
+  useLabState,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
 import { Alert, Button, Card, Field, KeyValue, StatusPill, TextInput } from "../ui";
@@ -194,7 +195,7 @@ const AREA_ICON: Record<Area, ReactNode> = {
 };
 
 export function ServerlessApiAzureConsole() {
-  const [sim, setSim] = useState<ServerlessState>(createInitialServerlessState);
+  const [sim, setSim] = useLabState<ServerlessState>(createInitialServerlessState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "cosmos-list" },

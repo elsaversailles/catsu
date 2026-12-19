@@ -105,6 +105,7 @@ import {
   textareaClass,
   Toggle,
   useConsole,
+  useLabState,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
 import { Alert, Button, Card, Field, KeyValue, StatusPill, TextInput } from "../ui";
@@ -217,7 +218,7 @@ function areaOf(view: View): Area {
 /* ------------------------------------------------------------------------ */
 
 export function StreamingAnalyticsAzureConsole() {
-  const [sim, setSim] = useState<StreamingAnalyticsState>(createInitialStreamingAnalyticsState);
+  const [sim, setSim] = useLabState<StreamingAnalyticsState>(createInitialStreamingAnalyticsState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "eh-namespaces" }, {
     entries: {

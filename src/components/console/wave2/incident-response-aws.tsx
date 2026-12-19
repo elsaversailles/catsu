@@ -131,7 +131,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { useConsole, type Flash } from "../kit";
+import { useConsole, useLabState, type Flash } from "../kit";
 
 type FnTab = "code" | "test" | "monitor" | "configuration" | "aliases" | "versions";
 
@@ -2513,7 +2513,7 @@ function VersionView({ fn, version, onBack, onFunction }: { fn: LambdaFunction; 
 const area = (view: View): "cw" | "fn" => (view.name.startsWith("fn") ? "fn" : "cw");
 
 export function IncidentResponseAwsConsole() {
-  const [sim, setSim] = useState<IncidentState>(createInitialIncidentState);
+  const [sim, setSim] = useLabState<IncidentState>(createInitialIncidentState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dashboardRange, setDashboardRange] = useState(180);
   const [traceRange, setTraceRange] = useState(30);

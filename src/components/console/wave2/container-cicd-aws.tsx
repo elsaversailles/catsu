@@ -123,7 +123,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { nowIso, useConsole, type Flash } from "../kit";
+import { nowIso, useConsole, useLabState, type Flash } from "../kit";
 
 type ProjectTab = "history" | "details" | "buildspec";
 type ClusterTab = "services" | "tasks";
@@ -234,7 +234,7 @@ const TASK_STATUS: Record<TaskStatus, { type: StatusIndicatorProps.Type; label: 
 const Indicator = ({ value }: { value: { type: StatusIndicatorProps.Type; label: string } }) => <StatusIndicator type={value.type}>{value.label}</StatusIndicator>;
 
 export function ContainerCicdAwsConsole() {
-  const [sim, setSim] = useState<CicdState>(createInitialCicdState);
+  const [sim, setSim] = useLabState<CicdState>(createInitialCicdState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "ecr-repos" },
@@ -265,7 +265,7 @@ export function ContainerCicdAwsConsole() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   const doRefresh = () => {

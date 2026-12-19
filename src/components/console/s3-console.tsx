@@ -55,7 +55,7 @@ import {
 } from "@/lib/console/s3-sim";
 import { AwsConsoleFrame } from "./aws/aws-frame";
 import { ConfirmModal, copyText, Crumbs, Details, NOT_IN_LAB, Status, WebsitePreviewModal } from "./aws/aws-ui";
-import { useConsole, type Flash } from "./kit";
+import { useConsole, useLabState, type Flash } from "./kit";
 
 type BucketTab = "objects" | "properties" | "permissions";
 
@@ -101,7 +101,7 @@ function FormButtons({ onCancel, submitLabel }: { onCancel: () => void; submitLa
 }
 
 export function S3Console() {
-  const [sim, setSim] = useState<S3SimState>(createInitialSimState);
+  const [sim, setSim] = useLabState<S3SimState>(createInitialSimState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "list" }, { entries: { s3: { name: "list" } } });
   const { view, setView, go, setFlash } = state;
@@ -122,7 +122,7 @@ export function S3Console() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   const now = () => new Date().toISOString();

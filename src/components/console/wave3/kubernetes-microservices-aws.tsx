@@ -90,7 +90,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { Crumbs, Details } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { nowIso, useConsole, type Flash } from "../kit";
+import { nowIso, useConsole, useLabState, type Flash } from "../kit";
 
 type ClusterPage = "overview" | "workloads" | "networking" | "meshes" | "network-policies" | "canary";
 
@@ -177,7 +177,7 @@ function FormActions({ onCancel, submitLabel, cancelLabel = "Cancel" }: { onCanc
 }
 
 export function KubernetesMicroservicesAwsConsole() {
-  const [sim, setSim] = useState(createInitialKubernetesMicroservicesAwsState);
+  const [sim, setSim] = useLabState(createInitialKubernetesMicroservicesAwsState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "eks-clusters" },
@@ -201,7 +201,7 @@ export function KubernetesMicroservicesAwsConsole() {
       else setFlash(message);
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
   const act = (result: SimResult, success?: Flash | string) => {
     const problem = run(result, success);

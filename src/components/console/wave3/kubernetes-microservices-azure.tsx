@@ -102,6 +102,7 @@ import {
   textareaClass,
   Toggle,
   useConsole,
+  useLabState,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
 import { Alert, Button, Card, Field, KeyValue, StatusPill, TextInput } from "../ui";
@@ -177,7 +178,7 @@ function areaOf(view: View): "home" | "aks" | "acr" | "agc" {
 /* ---------------------------------------------------------------------- */
 
 export function KubernetesMicroservicesAzureConsole() {
-  const [sim, setSim] = useState<AksShopState>(createInitialKubernetesMicroservicesAzureState);
+  const [sim, setSim] = useLabState<AksShopState>(createInitialKubernetesMicroservicesAzureState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "aks-list" },

@@ -66,6 +66,7 @@ import {
   Tabs,
   textareaClass,
   useConsole,
+  useLabState,
 } from "./kit";
 import { Breadcrumbs, FormSection } from "./page-parts";
 import { Alert, Button, Card, Field, KeyValue, TextInput } from "./ui";
@@ -113,7 +114,7 @@ function deploymentNameFor(iso: string) {
 }
 
 export function CosmosConsole() {
-  const [sim, setSim] = useState<CosmosState>(createInitialCosmosState);
+  const [sim, setSim] = useLabState<CosmosState>(createInitialCosmosState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "list" }, { entries: { cosmos: { name: "list" } } });
   const { view, go, setFlash } = state;

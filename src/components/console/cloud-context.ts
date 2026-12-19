@@ -4,6 +4,40 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { CloudService } from "@/lib/cloud/services";
 import type { LabScript } from "@/lib/labs/scripts";
 import type { LabId, Provider } from "@/lib/labs/types";
+import type { LabSnapshot } from "@/lib/progress/lab-snapshot";
+
+export type SaveStatus = "idle" | "saved" | "failed";
+
+/** One part of a lab reporting its state: the sim, the write-up, or the place in the console. */
+export type ProgressPart = Partial<
+  Pick<LabSnapshot, "sim" | "answers" | "reflection" | "startedAt" | "captured" | "place" | "recent">
+>;
+
+/** Saved progress for the lab on screen. Absent when a console renders without a saving lab. */
+export interface LabProgress {
+  /** The snapshot found when the lab opened (null for a new lab). */
+  initial: LabSnapshot | null;
+  /** The snapshot parts should restore from. Null once it has been discarded or cleared. */
+  restored(): LabSnapshot | null;
+  report(part: ProgressPart): void;
+  /** Deletes the snapshot and stops saving, without remounting. */
+  clear(): void;
+  /** Deletes the snapshot and remounts the lab fresh. */
+  reset(): void;
+  /** The saved copy can't be used: delete it and tell the learner why. */
+  discard(reason: string): void;
+  /**
+   * Whether the last save worked, and why a saved copy was dropped. Read it
+   * with `useSyncExternalStore`, so a save re-renders only what shows it.
+   */
+  saveState(): SaveState;
+  subscribeSaveState(listener: () => void): () => void;
+}
+
+export interface SaveState {
+  status: SaveStatus;
+  notice: string | null;
+}
 
 /**
  * Set by the unified console (`/console/aws` and `/console/azure`). When a
@@ -33,6 +67,8 @@ export interface CloudContextValue {
   clearNotice: () => void;
   /** Turns the spotlight tour on. Off in tests. */
   tour: boolean;
+  /** Saved progress for this lab. */
+  progress?: LabProgress;
 }
 
 export const CloudContext = createContext<CloudContextValue | null>(null);

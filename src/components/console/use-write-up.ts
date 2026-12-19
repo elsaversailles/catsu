@@ -14,6 +14,7 @@ import {
   type Reflection,
   type ReflectionKey,
 } from "@/lib/labs/write-up";
+import { useCloud } from "./cloud-context";
 
 interface Task {
   id: string;
@@ -34,16 +35,33 @@ const nextFrame = (callback: () => void) => {
  * the closing reflection, and how long the lab took.
  */
 export function useWriteUp(labId: LabId, provider: Provider, tasks: Task[]) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [reflection, setReflection] = useState<Reflection>({ intro: "", hardest: "", rewarding: "" });
-  const [captured, setCaptured] = useState<string[]>([]);
+  const progress = useCloud()?.progress;
+  // Read once: a discarded or finished lab has nothing to restore.
+  const [saved] = useState(() => progress?.restored() ?? null);
+  const [answers, setAnswers] = useState<Record<string, string>>(() => saved?.answers ?? {});
+  const [reflection, setReflection] = useState<Reflection>(
+    () => saved?.reflection ?? { intro: "", hardest: "", rewarding: "" },
+  );
+  const [captured, setCaptured] = useState<string[]>(() => saved?.captured ?? []);
   // Set after mount: reading the clock during render would block prerendering.
-  const startedAt = useRef<number | null>(null);
-  const previouslyDone = useRef<Set<string>>(new Set());
+  const startedAt = useRef<number | null>(saved?.startedAt ?? null);
+  // Tasks already done in a restored lab must not take new screenshots.
+  const previouslyDone = useRef<Set<string>>(
+    new Set(saved ? tasks.filter((task) => task.done).map((task) => task.id) : []),
+  );
+  const start = useRef({ answers, reflection, captured });
 
   useEffect(() => {
     startedAt.current ??= Date.now();
   }, []);
+
+  const report = progress?.report;
+  useEffect(() => {
+    const first = start.current;
+    if (report && (answers !== first.answers || reflection !== first.reflection || captured !== first.captured)) {
+      report({ answers, reflection, captured, startedAt: startedAt.current ?? Date.now() });
+    }
+  }, [answers, captured, reflection, report]);
 
   useEffect(() => {
     const done = tasks.filter((task) => task.done).map((task) => task.id);

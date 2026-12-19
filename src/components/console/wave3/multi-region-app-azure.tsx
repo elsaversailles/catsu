@@ -85,6 +85,7 @@ import {
   StatusIndicator,
   Toggle,
   useConsole,
+  useLabState,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
 import { Alert, Button, Card, Field, KeyValue, StatusPill, TextInput } from "../ui";
@@ -166,7 +167,7 @@ const rtoLabel = (seconds: number) => (seconds >= 60 ? `${Math.floor(seconds / 6
 const hostFor = (name: string) => `${name}.azurewebsites.net`;
 
 export function MultiRegionAppAzureConsole() {
-  const [sim, setSim] = useState(createInitialMultiRegionState);
+  const [sim, setSim] = useLabState(createInitialMultiRegionState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "fd-list" },

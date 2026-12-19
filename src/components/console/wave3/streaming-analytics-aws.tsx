@@ -89,7 +89,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { Crumbs, Details, NOT_IN_LAB, Status } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { nowIso, useConsole, type Flash } from "../kit";
+import { nowIso, useConsole, useLabState, type Flash } from "../kit";
 
 type View =
   | { name: "kinesis-streams" }
@@ -179,7 +179,7 @@ function ResultTable({ result }: { result: AthenaResult }) {
 }
 
 export function StreamingAnalyticsAwsConsole() {
-  const [sim, setSim] = useState<StreamingAnalyticsState>(createInitialStreamingAnalyticsState);
+  const [sim, setSim] = useLabState<StreamingAnalyticsState>(createInitialStreamingAnalyticsState);
   const state = useConsole<View>(
     { name: "kinesis-streams" },
     {

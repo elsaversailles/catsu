@@ -157,6 +157,7 @@ import {
   Tabs,
   Toggle,
   useConsole,
+  useLabState,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
 import { Alert, Button, Card, Field, KeyValue, StatusPill, TextInput } from "../ui";
@@ -309,7 +310,7 @@ const NW_PAGE_LABEL: Record<NwPage, string> = { overview: "Overview", connection
 /* ---------------------------------------------------------------------- */
 
 export function ThreeTierAppAzureConsole() {
-  const [sim, setSim] = useState<ThreeTierState>(createInitialThreeTierState);
+  const [sim, setSim] = useLabState<ThreeTierState>(createInitialThreeTierState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "vnet-list" },

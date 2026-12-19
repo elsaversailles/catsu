@@ -65,6 +65,23 @@ export const imageStore = {
     await run("readwrite", (store) => store.delete(key));
   },
 
+  /** Removes every image whose key starts with `prefix`. */
+  async removePrefix(prefix: string): Promise<void> {
+    for (const key of [...memory.keys()]) {
+      if (key.startsWith(prefix)) {
+        memory.delete(key);
+      }
+    }
+    if (!(await openDb())) {
+      return;
+    }
+    const keys = await run<IDBValidKey[]>("readonly", (store) =>
+      store.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`)),
+    );
+    for (const key of keys ?? []) {
+      await run("readwrite", (store) => store.delete(key));
+    }
+  },
   async copy(from: string, to: string): Promise<boolean> {
     const value = await imageStore.get(from);
     if (!value) {

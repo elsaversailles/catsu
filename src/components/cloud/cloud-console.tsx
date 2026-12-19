@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, type ComponentType } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { CloudContext, type CloudContextValue } from "@/components/console/cloud-context";
 import { servicesFor, type CloudService } from "@/lib/cloud/services";
 import { LABS, PROVIDER_NAMES } from "@/lib/labs/catalog";
@@ -11,6 +11,7 @@ import { consoleHref, getLabScript } from "@/lib/labs/scripts";
 import type { LabId, Provider } from "@/lib/labs/types";
 import { AwsHome } from "./aws-home";
 import { AzureHome } from "./azure-home";
+import { useLabProgress } from "./use-lab-progress";
 
 function Loading() {
   return (
@@ -91,6 +92,31 @@ const LAB_CONSOLES: Record<LabId, Record<Provider, ComponentType>> = {
   },
 };
 
+/** Catches a crash while rendering a restored lab so the learner gets a fresh one instead. */
+class RestoreBoundary extends Component<
+  { active: boolean; onFail: () => void; children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch() {
+    if (this.props.active) {
+      this.props.onFail();
+    }
+  }
+  render() {
+    if (this.state.error) {
+      if (!this.props.active) {
+        throw this.state.error;
+      }
+      return null;
+    }
+    return this.props.children;
+  }
+}
+
 export function isLabId(value: string | null): value is LabId {
   return LABS.some((lab) => lab.id === value);
 }
@@ -113,13 +139,45 @@ export function CloudLab({
 }) {
   const script = getLabScript(labId, provider);
   const services = servicesFor(provider);
-  const [place, setPlace] = useState<"home" | "service">("home");
-  const [recent, setRecent] = useState<string[]>([]);
+  const { progress: saved, attempt } = useLabProgress(labId, provider);
+  const initial = saved.initial;
+  // Reopen the service the learner was in, if the lab still allows it.
+  const resumeService =
+    initial?.place === "service" && initial.recent[0] && script.services.includes(initial.recent[0])
+      ? initial.recent[0]
+      : null;
+  const [place, setPlace] = useState<"home" | "service">(resumeService ? "service" : "home");
+  const [recent, setRecent] = useState<string[]>(() => initial?.recent ?? []);
   const [notice, setNotice] = useState<string | null>(null);
   const entryHandlers = useRef(new Set<(serviceId: string) => void>());
 
+  // The service console may load after this component. It gets the entry page when it registers.
+  const pendingEntry = useRef<string | null>(resumeService);
+  const startPlace = useRef({ place, recent });
+  const { report } = saved;
+  useEffect(() => {
+    if (place !== startPlace.current.place || recent !== startPlace.current.recent) {
+      report({ place, recent });
+    }
+  }, [place, recent, report]);
+  // Starting over also puts the console back on Home.
+  const progress = useMemo(
+    () => ({
+      ...saved,
+      reset: () => {
+        saved.reset();
+        setPlace("home");
+        setRecent([]);
+      },
+    }),
+    [saved],
+  );
   const registerEntry = useCallback((handler: (serviceId: string) => void) => {
     entryHandlers.current.add(handler);
+    if (pendingEntry.current) {
+      handler(pendingEntry.current);
+      pendingEntry.current = null;
+    }
     return () => {
       entryHandlers.current.delete(handler);
     };
@@ -176,14 +234,17 @@ export function CloudLab({
       home,
       notice,
       clearNotice: () => setNotice(null),
-      tour,
+      tour: tour && !initial,
+      progress,
     }),
-    [goHome, home, labId, notice, openService, place, provider, recent, registerEntry, script, services, tour],
+    [goHome, home, initial, labId, notice, openService, place, progress, provider, recent, registerEntry, script, services, tour],
   );
 
   return (
     <CloudContext.Provider value={value}>
-      <Console />
+      <RestoreBoundary key={attempt} active={Boolean(initial)} onFail={progress.reset}>
+        <Console />
+      </RestoreBoundary>
     </CloudContext.Provider>
   );
 }

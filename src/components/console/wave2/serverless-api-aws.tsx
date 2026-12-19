@@ -104,7 +104,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB, Status } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { nowIso, useConsole, type Flash } from "../kit";
+import { nowIso, useConsole, useLabState, type Flash } from "../kit";
 
 type FnTab = "code" | "configuration";
 type ConfigTab = "general" | "triggers" | "permissions" | "environment";
@@ -202,7 +202,7 @@ function area(view: View): "ddb" | "fn" | "api" {
 }
 
 export function ServerlessApiAwsConsole() {
-  const [sim, setSim] = useState<ServerlessState>(createInitialServerlessState);
+  const [sim, setSim] = useLabState<ServerlessState>(createInitialServerlessState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [lastMethod, setLastMethod] = useState<Record<string, { resourceId: string; method: HttpMethod }>>({});
   const state = useConsole<View>(
@@ -227,7 +227,7 @@ export function ServerlessApiAwsConsole() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   const toResources = (apiId: string, resourceId: string, method: HttpMethod | null, tab: MethodTab = "method-request", message?: Flash) => {

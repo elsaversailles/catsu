@@ -90,6 +90,8 @@ export function LabGuide({
   labNumber = 1,
   labTitle = "Host a static website",
   notice,
+  saveStatus,
+  onStartOver,
   onShowMe,
   tasks,
   questions,
@@ -106,6 +108,10 @@ export function LabGuide({
   labTitle?: string;
   /** Shown above the tasks, like directions to the lab's service. */
   notice?: ReactNode;
+  /** Whether progress is saved, shown under the notice. Brings its own spacing. */
+  saveStatus?: ReactNode;
+  /** Deletes this lab's saved progress and starts again. Shown only when given. */
+  onStartOver?: () => void;
   /** Spotlights where the current task starts. */
   onShowMe?: (task: GuideTask) => void;
   tasks: GuideTask[];
@@ -120,6 +126,7 @@ export function LabGuide({
   finished: boolean;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+  const [confirmingStartOver, setConfirmingStartOver] = useState(false);
   const focus = guideFocus(tasks, answers);
   const focusIndex = focus.kind === "reflection" ? tasks.length : focus.index;
   const completeCount = tasks.filter((task) => task.done && isAnswerValid(answers[task.id])).length;
@@ -134,6 +141,7 @@ export function LabGuide({
         screenshots become your project PDF.
       </p>
       {notice && <div className="mt-4">{notice}</div>}
+      {saveStatus}
 
       <div className="mt-4 flex items-center justify-between text-[12px] font-medium text-[#536780]">
         <span>
@@ -263,6 +271,35 @@ export function LabGuide({
           );
         })}
       </ol>
+
+      {onStartOver && (
+        <div className="mt-3">
+          {confirmingStartOver ? (
+            <div className="rounded-lg border border-[#d7e2f2] px-3 py-2.5">
+              <p className="text-[12.5px] leading-5 text-[#334a68]">
+                Start this lab again? Your resources, answers and reflection for this lab are deleted. Finished
+                projects in your portfolio are kept.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button variant="primary" onClick={onStartOver}>
+                  Yes, start over
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmingStartOver(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingStartOver(true)}
+              className="text-[12px] font-semibold text-[#2453d4] hover:underline"
+            >
+              Start over
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="mt-5 border-t border-[#d7e2f2] pt-4">
         <h3 className="text-[14px] font-semibold">Project reflection</h3>

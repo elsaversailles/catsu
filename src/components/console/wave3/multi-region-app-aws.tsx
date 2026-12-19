@@ -79,7 +79,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { Crumbs, Details, NOT_IN_LAB } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { nowIso, useConsole, type Flash } from "../kit";
+import { nowIso, useConsole, useLabState, type Flash } from "../kit";
 
 type BucketTab = "objects" | "properties" | "management" | "permissions" | "metrics";
 type TableTab = "overview" | "global" | "indexes" | "monitor" | "backups" | "additional";
@@ -148,7 +148,7 @@ const area = (view: View): "route53" | "dynamodb" | "s3" =>
   view.name.startsWith("ddb") ? "dynamodb" : view.name.startsWith("s3") ? "s3" : "route53";
 
 export function MultiRegionAppAwsConsole() {
-  const [sim, setSim] = useState<MultiRegionState>(createInitialMultiRegionState);
+  const [sim, setSim] = useLabState<MultiRegionState>(createInitialMultiRegionState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "r53-zones" },
@@ -177,7 +177,7 @@ export function MultiRegionAppAwsConsole() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   const section = area(view);

@@ -97,6 +97,7 @@ import {
   textareaClass,
   Toggle,
   useConsole,
+  useLabState,
   type Flash,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
@@ -179,7 +180,7 @@ function runFlash(before: CicdState, after: CicdState, prefix: string): Flash {
 }
 
 export function ContainerCicdAzureConsole() {
-  const [sim, setSim] = useState<CicdState>(createInitialCicdState);
+  const [sim, setSim] = useLabState<CicdState>(createInitialCicdState);
   const [deleting, setDeleting] = useState<string | null>(null);
   const state = useConsole<View>(
     { name: "acr-list" },

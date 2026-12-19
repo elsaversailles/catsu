@@ -90,7 +90,7 @@ import {
 import { AwsConsoleFrame } from "./aws/aws-frame";
 import { Crumbs, Details, MetricGraph, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
-import { formatHourly, formatMonthly, nowIso, useConsole, type StatusTone } from "./kit";
+import { formatHourly, formatMonthly, nowIso, useConsole, useLabState, type StatusTone } from "./kit";
 
 type InstanceTab = "details" | "status" | "monitoring" | "security" | "networking" | "storage" | "tags";
 type GroupTab = "inbound" | "outbound" | "tags";
@@ -216,7 +216,7 @@ function RefreshButton({ onClick }: { onClick?: () => void }) {
 }
 
 export function Ec2Console() {
-  const [sim, setSim] = useState<Ec2State>(createInitialEc2State);
+  const [sim, setSim] = useLabState<Ec2State>(createInitialEc2State);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "dashboard" }, { entries: { ec2: { name: "dashboard" } } });
   const { view, setFlash } = state;

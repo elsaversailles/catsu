@@ -68,6 +68,7 @@ import {
   Tabs,
   Toggle,
   useConsole,
+  useLabState,
 } from "./kit";
 import { Breadcrumbs, FormSection } from "./page-parts";
 import { Alert, Button, Card, Field, inputClass, KeyValue, StatusPill, TextInput } from "./ui";
@@ -126,7 +127,7 @@ function resourceCrumbs(go: Go, scope: ResourceKind) {
 }
 
 export function EntraConsole() {
-  const [sim, setSim] = useState<EntraState>(createInitialEntraState);
+  const [sim, setSim] = useLabState<EntraState>(createInitialEntraState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "home" }, {
     entries: { entra: { name: "entra", tab: "overview" }, "resource-groups": { name: "resource-groups" } },

@@ -65,6 +65,7 @@ import {
   Tabs,
   textareaClass,
   useConsole,
+  useLabState,
 } from "./kit";
 import { Breadcrumbs } from "./page-parts";
 import { Alert, Button, Card, Field, IconButton, KeyValue, TextInput } from "./ui";
@@ -133,7 +134,7 @@ function BladeTitle({ title, subtitle }: { title: string; subtitle?: string }) {
 /* ---------------------------------------------------------------------- */
 
 export function CostConsole() {
-  const [sim, setSim] = useState<CostState>(createInitialCostState);
+  const [sim, setSim] = useLabState<CostState>(createInitialCostState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "budgets" }, { entries: { cost: { name: "budgets" }, "resource-groups": { name: "resource-groups" } } });
   const { view, go, setFlash } = state;

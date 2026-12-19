@@ -92,6 +92,7 @@ import {
   textareaClass,
   Toggle,
   useConsole,
+  useLabState,
 } from "../kit";
 import { Breadcrumbs, FormSection } from "../page-parts";
 import { Alert, Button, Card, Field, StatusPill, TextInput } from "../ui";
@@ -165,7 +166,7 @@ const AREA_LABELS: Record<Exclude<Area, "home">, string> = {
 };
 
 export function LandingZoneAzureConsole() {
-  const [sim, setSim] = useState(createInitialLandingZoneState);
+  const [sim, setSim] = useLabState(createInitialLandingZoneState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "mg-list" },

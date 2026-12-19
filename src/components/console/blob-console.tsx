@@ -38,7 +38,7 @@ import {
 } from "@/lib/console/blob-sim";
 import { renderIndexHtml } from "@/lib/console/s3-sim";
 import type { NavGroup } from "./console-shell";
-import { LabConsoleFrame, useConsole, type Flash } from "./kit";
+import { LabConsoleFrame, useConsole, useLabState, type Flash } from "./kit";
 import { ConfirmDialog, Modal, WebsitePreviewDialog } from "./dialogs";
 import { CopyIcon, ExternalIcon, FileIcon, RefreshIcon, StorageGlyph } from "./icons";
 import { Breadcrumbs, FormSection } from "./page-parts";
@@ -90,7 +90,7 @@ const anonymousLabels = {
 };
 
 export function BlobConsole() {
-  const [sim, setSim] = useState<BlobSimState>(createInitialBlobState);
+  const [sim, setSim] = useLabState<BlobSimState>(createInitialBlobState);
   const [panel, setPanel] = useState<Panel>(null);
   const state = useConsole<View>({ name: "home" }, { entries: { storage: { name: "home" } } });
   const { view, go, setFlash } = state;
@@ -112,7 +112,7 @@ export function BlobConsole() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   const account = "account" in view ? findAccount(sim, view.account) : undefined;

@@ -94,6 +94,7 @@ import {
   Tabs,
   textareaClass,
   useConsole,
+  useLabState,
   type Flash,
 } from "./kit";
 import { Breadcrumbs, FormSection } from "./page-parts";
@@ -130,7 +131,7 @@ const shortSize = (size: VmSize | undefined) => (size ? `${size.name} (${size.vc
 const displayPorts = (ports: string) => (ports === "*" ? "Any" : ports);
 
 export function VmConsole() {
-  const [sim, setSim] = useState<VmState>(createInitialVmState);
+  const [sim, setSim] = useLabState<VmState>(createInitialVmState);
   const [panel, setPanel] = useState<Panel>(null);
   const state = useConsole<View>({ name: "list" }, { entries: { vm: { name: "list" } } });
   const { view, go, setFlash } = state;

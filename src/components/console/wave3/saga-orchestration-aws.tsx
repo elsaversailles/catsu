@@ -91,7 +91,7 @@ import {
 import { AwsConsoleFrame } from "../aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB } from "../aws/aws-ui";
 import type { NavGroup } from "../console-shell";
-import { nowIso, useConsole, type Flash } from "../kit";
+import { nowIso, useConsole, useLabState, type Flash } from "../kit";
 
 type MachineTab = "executions" | "definition" | "configuration";
 type Area = "step-functions" | "lambda" | "dynamodb" | "sqs" | "eventbridge";
@@ -210,7 +210,7 @@ const ExecutionStatus = ({ execution }: { execution: Execution }) => (
 /* ---------------------------------------------------------------------- */
 
 export function SagaOrchestrationAwsConsole() {
-  const [sim, setSim] = useState<SagaState>(createInitialSagaState);
+  const [sim, setSim] = useLabState<SagaState>(createInitialSagaState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>(
     { name: "sfn-machines" },
@@ -241,7 +241,7 @@ export function SagaOrchestrationAwsConsole() {
       }
       return null;
     },
-    [go, setFlash],
+    [go, setFlash, setSim],
   );
 
   /** The header buttons on the State machines list act on the selected (or only) state machine. */

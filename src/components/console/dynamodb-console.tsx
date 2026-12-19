@@ -74,7 +74,7 @@ import {
 import { AwsConsoleFrame } from "./aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
-import { nowIso, useConsole, type Flash } from "./kit";
+import { nowIso, useConsole, useLabState, type Flash } from "./kit";
 
 type TableTab = "overview" | "indexes" | "monitor" | "global-tables" | "backups" | "exports" | "additional-settings";
 
@@ -149,7 +149,7 @@ function FormButtons({ onCancel, submitLabel }: { onCancel: () => void; submitLa
 }
 
 export function DynamoDbConsole() {
-  const [sim, setSim] = useState<DynamoState>(createInitialDynamoState);
+  const [sim, setSim] = useLabState<DynamoState>(createInitialDynamoState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "dashboard" }, { entries: { dynamodb: { name: "dashboard" } } });
   const { view, go, setFlash } = state;
