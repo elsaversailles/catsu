@@ -16,6 +16,7 @@ import type {
 import { imageStore } from "./image-store";
 
 const STORAGE_KEY = "portfolio-labs:portfolio:v1";
+const BACKUP_KEY = "portfolio-labs:portfolio:backup";
 const CHANGE_EVENT = "portfolio-labs:change";
 
 export const emptyPortfolio: PortfolioData = {
@@ -84,6 +85,44 @@ function writePortfolio(portfolio: PortfolioData) {
   }
 }
 
+function backupAndClearPortfolio(): PortfolioData | null {
+  try {
+    const current = getStoredPortfolio();
+    if (current) {
+      window.localStorage.setItem(BACKUP_KEY, current);
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.dispatchEvent(new Event(CHANGE_EVENT));
+      return readPortfolio(current);
+    }
+  } catch {
+    // The prototype can still run in memory when browser storage is blocked.
+  }
+  return null;
+}
+
+function restorePortfolio(): boolean {
+  try {
+    const backup = window.localStorage.getItem(BACKUP_KEY);
+    if (backup) {
+      window.localStorage.setItem(STORAGE_KEY, backup);
+      window.localStorage.removeItem(BACKUP_KEY);
+      window.dispatchEvent(new Event(CHANGE_EVENT));
+      return true;
+    }
+  } catch {
+    // Storage might be blocked
+  }
+  return false;
+}
+
+function clearBackup() {
+  try {
+    window.localStorage.removeItem(BACKUP_KEY);
+  } catch {
+    // Storage might be blocked
+  }
+}
+
 function subscribeToHydration(): () => void {
   return () => {};
 }
@@ -93,7 +132,7 @@ interface PortfolioContextValue {
   hydrated: boolean;
   saveProject: (project: CompletedProject) => void;
   updateProfile: (profile: Partial<PortfolioProfile>) => void;
-  clearPortfolio: () => void;
+  clearPortfolio: () => { cleared: PortfolioData | null; undo: () => boolean };
 }
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
@@ -135,8 +174,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearPortfolio = useCallback(() => {
-    writePortfolio(emptyPortfolio);
+    const cleared = backupAndClearPortfolio();
     void imageStore.clear();
+    return {
+      cleared,
+      undo: () => restorePortfolio(),
+    };
   }, []);
 
   const value = useMemo(

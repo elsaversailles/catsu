@@ -2,17 +2,14 @@ import Link from "next/link";
 
 const benefits = [
   {
-    number: "01",
     title: "No account. No bill.",
     body: "Build in a simplified simulator that runs in your browser. Nothing touches a real AWS or Azure account, and nothing can run up a charge.",
   },
   {
-    number: "02",
     title: "One project, two clouds",
     body: "Run the same project with AWS terms or Azure terms. Compare the services without signing up for either platform.",
   },
   {
-    number: "03",
     title: "Proof, not just a badge",
     body: "Keep a project page with your resources, your decisions, and a clear simulated-work label. It is something you can explain in an interview.",
   },
@@ -59,7 +56,7 @@ export default function Home() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/labs/static-website"
-                className="inline-flex min-h-[3.25rem] items-center justify-center rounded-full bg-white px-6 py-3 text-center text-[15px] font-semibold text-[#142d4e] shadow-[0_10px_28px_-12px_rgb(4_12_32/0.55)] transition hover:bg-[#edf3ff]"
+                className="inline-flex min-h-[3.25rem] items-center justify-center rounded-full bg-white px-6 py-3 text-center text-[15px] font-semibold text-[#142d4e] shadow-[0_4px_10px_-6px_rgb(4_12_32/0.55)] transition hover:bg-[#edf3ff]"
               >
                 Start Lab 1: Host a static website
               </Link>
@@ -145,13 +142,10 @@ export default function Home() {
         <div className="mt-12 grid gap-5 text-left md:grid-cols-3">
           {benefits.map((benefit) => (
             <article
-              key={benefit.number}
+              key={benefit.title}
               className="rounded-2xl bg-white p-7 shadow-[var(--td-shadow-lift)]"
             >
-              <p className="font-mono text-sm font-medium text-[#2453d4]">
-                {benefit.number}
-              </p>
-              <h3 className="mt-5 text-[1.375rem] font-semibold leading-snug tracking-tight text-[#111]">
+              <h3 className="text-[1.375rem] font-semibold leading-snug tracking-tight text-[#111]">
                 {benefit.title}
               </h3>
               <p className="mt-3 text-[15px] leading-7 text-[#4b607a]">
@@ -176,15 +170,18 @@ export default function Home() {
               about when someone asks what you have built.
             </p>
           </div>
-          <ol>
+          <ol className="relative">
             {path.map((step, index) => (
               <li
                 key={step.number}
-                className={`grid gap-4 py-7 sm:grid-cols-[48px_1fr] ${
+                className={`relative grid gap-4 py-7 sm:grid-cols-[48px_1fr] ${
                   index === 0 ? "pt-0" : "border-t border-[#d7e2f2]"
                 }`}
               >
-                <span className="grid size-10 place-items-center rounded-full bg-[#edf3ff] text-sm font-semibold text-[#2453d4]">
+                {index < path.length - 1 && (
+                  <span className="absolute left-[23px] top-[52px] hidden h-[calc(100%-24px)] w-0.5 bg-[#d7e2f2] sm:block" aria-hidden="true" />
+                )}
+                <span className="relative grid size-10 place-items-center rounded-full bg-[#2453d4] text-sm font-semibold text-white ring-4 ring-[#edf3ff]">
                   {step.number}
                 </span>
                 <div>

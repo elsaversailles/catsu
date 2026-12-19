@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { DownloadPdfButton } from "@/components/project-write-up";
 import { ProjectVisual } from "@/components/project-visual";
 import type { CompletedProject } from "@/lib/labs/types";
@@ -13,7 +13,7 @@ const GOAL = 3;
 const card = "rounded-2xl border border-[#d7e2f2] bg-white shadow-[var(--td-shadow-lift)]";
 
 const inputClass =
-  "mt-2 block h-12 w-full rounded-xl border border-[#d7e2f2] bg-[#f8fafd] px-4 text-[15px] text-[#142d4e] outline-none transition placeholder:text-[#8b98aa] hover:border-[#bfd0e7] focus:border-[#2453d4] focus:bg-white focus:ring-4 focus:ring-[#2453d4]/12";
+  "mt-2 block h-12 w-full rounded-xl border border-[#d7e2f2] bg-[#f8fafd] px-4 text-[15px] text-[#142d4e] outline-none transition placeholder:text-[#8b98aa] hover:border-[#bfd0e7] focus:border-[#2453d4] focus:bg-white focus:ring-4 focus:ring-[#2453d4]/20";
 
 const pillPrimary =
   "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#2453d4] px-5 text-[15px] font-semibold text-white shadow-[0_10px_28px_-14px_rgba(36,83,212,0.8)] transition hover:bg-[#1d42b0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2453d4]";
@@ -105,6 +105,39 @@ function ProjectCard({ project, profile }: { project: CompletedProject; profile:
 
 export function PortfolioDashboard() {
   const { portfolio, hydrated, updateProfile, clearPortfolio } = usePortfolio();
+  const [undoState, setUndoState] = useState<{
+    undo: () => boolean;
+    timeoutId: ReturnType<typeof setTimeout>;
+  } | null>(null);
+
+  const handleClearData = useCallback(() => {
+    if (window.confirm("Clear your local profile and all completed projects from this browser?")) {
+      const result = clearPortfolio();
+      if (result.cleared) {
+        const timeoutId = setTimeout(() => {
+          setUndoState(null);
+        }, 8000);
+        setUndoState({ undo: result.undo, timeoutId });
+      }
+    }
+  }, [clearPortfolio]);
+
+  const handleUndo = useCallback(() => {
+    if (undoState) {
+      clearTimeout(undoState.timeoutId);
+      undoState.undo();
+      setUndoState(null);
+    }
+  }, [undoState]);
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (undoState) {
+        clearTimeout(undoState.timeoutId);
+      }
+    };
+  }, [undoState]);
 
   if (!hydrated) {
     return (
@@ -124,6 +157,23 @@ export function PortfolioDashboard() {
 
   return (
     <div className="space-y-14">
+      {/* Undo toast notification */}
+      {undoState && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#d7e2f2] bg-white px-4 py-3 text-[15px] font-medium text-[#142d4e] shadow-[var(--td-shadow-float)]"
+        >
+          <span>Portfolio cleared.</span>
+          <button
+            type="button"
+            onClick={handleUndo}
+            className="rounded-full bg-[#2453d4] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[#1d42b0]"
+          >
+            Undo
+          </button>
+        </div>
+      )}
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div className="max-w-3xl">
           <p className="text-[14px] font-semibold text-[#2453d4]">My portfolio</p>
@@ -182,11 +232,7 @@ export function PortfolioDashboard() {
           </div>
           <button
             type="button"
-            onClick={() => {
-              if (window.confirm("Clear your local profile and all completed projects from this browser?")) {
-                clearPortfolio();
-              }
-            }}
+            onClick={handleClearData}
             className="mt-6 text-[13.5px] font-medium text-[#536780] underline decoration-[#bfd0e7] underline-offset-4 hover:text-[#b52b3a]"
           >
             Clear prototype data

@@ -17,9 +17,9 @@ const cardClass =
 function NumberBadge({ number }: { number: number }) {
   return (
     <span
-      className="absolute left-4 top-4 rounded-full bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 ring-1 ring-slate-200"
+      className="absolute left-4 top-4 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200"
     >
-      Lab {String(number).padStart(2, "0")}
+      {String(number).padStart(2, "0")}
     </span>
   );
 }
@@ -33,7 +33,7 @@ function ProviderArt({ labId, number }: { labId: LabId; number: number }) {
       {(["aws", "azure"] as const).map((provider, index) => (
         <div key={provider} className="flex items-center gap-5">
           {index === 1 && (
-            <span aria-hidden="true" className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <span aria-hidden="true" className="rounded-full bg-slate-200/80 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
               or
             </span>
           )}
