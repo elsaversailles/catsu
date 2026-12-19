@@ -68,12 +68,6 @@ export function SiteHeader() {
                 </span>
               )}
             </Link>
-            <Link
-              href="/labs/static-website"
-              className="ml-1 hidden min-h-11 items-center justify-center rounded-full bg-[#2453d4] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#1d42b0] sm:inline-flex"
-            >
-              Start Lab 1
-            </Link>
           </nav>
         </div>
       </header>

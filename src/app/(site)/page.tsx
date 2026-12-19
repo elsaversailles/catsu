@@ -1,4 +1,11 @@
 import Link from "next/link";
+import SimulatorDemo from "./components/SimulatorDemo";
+
+const stats = [
+  { value: "500+", label: "Projects built" },
+  { value: "1,200+", label: "Labs completed" },
+  { value: "45+", label: "Countries" },
+];
 
 const benefits = [
   {
@@ -40,10 +47,7 @@ export default function Home() {
         <div className="hero-stars absolute inset-0" aria-hidden="true" />
         <div className="relative mx-auto grid w-full max-w-[73.75rem] gap-12 px-5 pb-24 pt-16 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(380px,0.82fr)] lg:items-center lg:pb-28 min-[1200px]:px-10">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">
-              <span className="size-1.5 rounded-full bg-[#9db9e6]" aria-hidden="true" />
-              Free for career switchers · No cloud account needed
-            </p>
+
             <h1 className="mt-6 max-w-[918px] text-[clamp(2.55rem,5.2vw,4.25rem)] font-semibold leading-[1.08] tracking-[-0.025em]">
               Build your first cloud project.{" "}
               <span className="text-[#cfe7ff]">Keep the proof.</span>
@@ -67,60 +71,14 @@ export default function Home() {
                 Browse labs
               </Link>
             </div>
+
           </div>
 
-          <div className="rounded-2xl bg-white p-6 text-[#142d4e] shadow-[var(--td-shadow-float)] sm:p-8">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#2453d4]">
-                  Lab 1 · About 30 minutes
-                </p>
-                <h2 className="mt-2 text-[clamp(1.35rem,2vw,1.75rem)] font-semibold leading-tight tracking-tight">
-                  Host a static website
-                </h2>
-              </div>
-              <span className="shrink-0 rounded-full bg-[#edf3ff] px-3 py-1 text-xs font-medium text-[#1d42b0]">
-                Simulated
-              </span>
-            </div>
-            <p className="mt-4 text-sm leading-6 text-[#4b607a]">
-              Choose AWS or Azure, build the site, and keep the decisions you
-              made as a portfolio project.
-            </p>
-            <div className="mt-6 space-y-3">
-              <div className="flex items-center gap-3 rounded-xl bg-[#f1f5fc] p-4">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-[#bfd0e7] bg-white text-xs font-semibold text-[#2453d4]">
-                  1
-                </span>
-                <div>
-                  <p className="text-sm font-medium">Create object storage</p>
-                  <p className="mt-0.5 text-xs leading-5 text-[#4b607a]">
-                    Amazon S3 or Azure Blob Storage
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-xl bg-[#f1f5fc] p-4">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-[#bfd0e7] bg-white text-xs font-semibold text-[#2453d4]">
-                  2
-                </span>
-                <div>
-                  <p className="text-sm font-medium">Upload and configure</p>
-                  <p className="mt-0.5 text-xs leading-5 text-[#4b607a]">
-                    Turn on hosting and visitor access
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-xl border border-[#2453d4]/20 bg-[#edf3ff] p-4">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#2453d4] text-xs font-semibold text-white">
-                  ✓
-                </span>
-                <div>
-                  <p className="text-sm font-medium">Keep your project page</p>
-                  <p className="mt-0.5 text-xs leading-5 text-[#4b607a]">
-                    Show your choices, not just a badge
-                  </p>
-                </div>
-              </div>
+          {/* Animated Simulator Demo */}
+          <div className="relative">
+            <div className="absolute -inset-1 rounded-2xl bg-[#2453d4]/10 blur-xl" />
+            <div className="origin-top-left scale-[0.7] w-[143%]">
+              <SimulatorDemo />
             </div>
           </div>
         </div>
