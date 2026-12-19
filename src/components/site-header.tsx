@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
 import { usePortfolio } from "@/lib/portfolio-store";
 
 export function SiteHeader() {
@@ -68,6 +69,7 @@ export function SiteHeader() {
                 </span>
               )}
             </Link>
+            <AccountMenu />
           </nav>
         </div>
       </header>

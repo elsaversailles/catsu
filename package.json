@@ -8,20 +8,29 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@cloudscape-design/components": "^3.0.1440",
     "@cloudscape-design/design-tokens": "^3.0.120",
     "@cloudscape-design/global-styles": "^1.0.73",
     "@react-pdf/renderer": "4.9.2",
+    "better-auth": "1.7.31",
     "driver.js": "^1.14.0",
+    "drizzle-orm": "0.45.4",
     "html-to-image": "1.11.13",
     "next": "16.5.1",
+    "postgres": "4.3.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "10.4.1",
     "@testing-library/jest-dom": "6.9.1",
@@ -31,6 +40,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "5.1.2",
+    "drizzle-kit": "0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "jsdom": "27.4.0",

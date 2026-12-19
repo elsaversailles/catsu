@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { AccountProvider } from "@/lib/account/account-provider";
 import { PortfolioProvider } from "@/lib/portfolio-store";
 import "./globals.css";
 
@@ -35,7 +36,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${jakarta.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-[#f5f5f5] text-[#142d4e]">
-        <PortfolioProvider>{children}</PortfolioProvider>
+        <AccountProvider>
+          <PortfolioProvider>{children}</PortfolioProvider>
+        </AccountProvider>
       </body>
     </html>
   );
