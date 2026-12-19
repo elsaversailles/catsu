@@ -9,7 +9,7 @@ const account = vi.hoisted(() => ({ value: null as unknown as AccountValue }));
 vi.mock("@/lib/account/account-provider", () => ({ useAccount: () => account.value }));
 
 const signIn = vi.fn(async () => {});
-const signOut = vi.fn(async () => {});
+const signOut = vi.fn(async () => true);
 
 beforeEach(() => {
   account.value = { status: "signed-out", user: null, signIn, signOut };

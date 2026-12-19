@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { CloudContext, type CloudContextValue } from "@/components/console/cloud-context";
+import { CloudContext, type CloudContextValue, type LabProgress } from "@/components/console/cloud-context";
 import { servicesFor, type CloudService } from "@/lib/cloud/services";
 import { LABS, PROVIDER_NAMES } from "@/lib/labs/catalog";
 import { consoleHref, getLabScript } from "@/lib/labs/scripts";
@@ -121,26 +121,37 @@ export function isLabId(value: string | null): value is LabId {
   return LABS.some((lab) => lab.id === value);
 }
 
-/**
- * One lab in the unified console. It starts on Home; the lab script decides
- * which services can be opened. Everything resets when the lab changes.
- */
-export function CloudLab({
-  labId,
-  provider,
-  tour = true,
-  console: Console = LAB_CONSOLES[labId][provider],
-}: {
+interface CloudLabProps {
   labId: LabId;
   provider: Provider;
   tour?: boolean;
   /** For tests: the service console to render. */
   console?: ComponentType;
-}) {
+}
+
+/**
+ * One lab in the unified console. It starts on Home; the lab script decides
+ * which services can be opened. Everything resets when the lab changes.
+ * While signed in, it waits for the account's saved copy before showing the lab.
+ */
+export function CloudLab(props: CloudLabProps) {
+  const { progress, attempt, loading } = useLabProgress(props.labId, props.provider);
+  if (loading) {
+    return <Loading />;
+  }
+  // A new attempt (Start over, or loading the other version) remounts everything.
+  return <CloudLabBody key={attempt} {...props} saved={progress} />;
+}
+
+function CloudLabBody({
+  labId,
+  provider,
+  tour = true,
+  console: Console = LAB_CONSOLES[labId][provider],
+  saved,
+}: CloudLabProps & { saved: LabProgress }) {
   const script = getLabScript(labId, provider);
-  const services = servicesFor(provider);
-  const { progress: saved, attempt } = useLabProgress(labId, provider);
-  const initial = saved.initial;
+  const services = servicesFor(provider);  const initial = saved.initial;
   // Reopen the service the learner was in, if the lab still allows it.
   const resumeService =
     initial?.place === "service" && initial.recent[0] && script.services.includes(initial.recent[0])
@@ -160,18 +171,7 @@ export function CloudLab({
       report({ place, recent });
     }
   }, [place, recent, report]);
-  // Starting over also puts the console back on Home.
-  const progress = useMemo(
-    () => ({
-      ...saved,
-      reset: () => {
-        saved.reset();
-        setPlace("home");
-        setRecent([]);
-      },
-    }),
-    [saved],
-  );
+  const progress = saved;
   const registerEntry = useCallback((handler: (serviceId: string) => void) => {
     entryHandlers.current.add(handler);
     if (pendingEntry.current) {
@@ -242,7 +242,7 @@ export function CloudLab({
 
   return (
     <CloudContext.Provider value={value}>
-      <RestoreBoundary key={attempt} active={Boolean(initial)} onFail={progress.reset}>
+      <RestoreBoundary active={Boolean(initial)} onFail={progress.reset}>
         <Console />
       </RestoreBoundary>
     </CloudContext.Provider>

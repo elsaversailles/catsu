@@ -129,7 +129,11 @@ export function AccountMenu() {
             autoFocus
             onClick={() => {
               close();
-              void signOut();
+              void (async () => {
+                if ((await signOut()) === false && window.confirm("Some progress hasn't reached your account yet. Sign out anyway?")) {
+                  await signOut({ force: true });
+                }
+              })();
             }}
             className="w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[#142d4e] hover:bg-[#e8eef8]"
           >

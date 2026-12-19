@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { DownloadPdfButton } from "@/components/project-write-up";
 import { ProjectVisual } from "@/components/project-visual";
 import type { CompletedProject } from "@/lib/labs/types";
-import { usePortfolio } from "@/lib/portfolio-store";
+import { usePortfolio, usePortfolioSync } from "@/lib/portfolio-store";
 
 /** Projects needed before a portfolio can be published. */
 const GOAL = 3;
@@ -105,6 +105,7 @@ function ProjectCard({ project, profile }: { project: CompletedProject; profile:
 
 export function PortfolioDashboard() {
   const { portfolio, hydrated, updateProfile, clearPortfolio } = usePortfolio();
+  const { unclaimed, syncError, openImport, retry } = usePortfolioSync();
   const [undoState, setUndoState] = useState<{
     undo: () => boolean;
     timeoutId: ReturnType<typeof setTimeout>;
@@ -172,6 +173,26 @@ export function PortfolioDashboard() {
           >
             Undo
           </button>
+        </div>
+      )}
+      {(syncError || unclaimed) && (
+        <div role="status" className="space-y-2 rounded-xl border border-[#bfd0e7] bg-[#edf3ff] px-4 py-3 text-[14px] text-[#142d4e]">
+          {syncError && (
+            <p>
+              Not saved to your account yet.{" "}
+              <button type="button" onClick={retry} className="font-semibold text-[#2453d4] hover:underline">
+                Retry
+              </button>
+            </p>
+          )}
+          {unclaimed && (
+            <p>
+              You have work from before you signed in.{" "}
+              <button type="button" onClick={openImport} className="font-semibold text-[#2453d4] hover:underline">
+                Add it to your account
+              </button>
+            </p>
+          )}
         </div>
       )}
       <header className="flex flex-wrap items-end justify-between gap-6">

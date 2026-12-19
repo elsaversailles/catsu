@@ -6,8 +6,16 @@
 
 const DB_NAME = "portfolio-labs";
 const STORE = "images";
-
 const memory = new Map<string, string>();
+/** The server accepts screenshots up to 1 MB. */
+export const IMAGE_UPLOAD_MAX_BYTES = 1024 * 1024;
+/** Where screenshots of finished projects are kept for a signed-in visitor. */
+export interface RemoteImages {
+  get(key: string): Promise<string | null>;
+  put(key: string, dataUrl: string): Promise<boolean>;
+}
+let remote: RemoteImages | null = null;
+const isProjectKey = (key: string) => key.startsWith("project:");
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
 function openDb(): Promise<IDBDatabase | null> {
@@ -41,6 +49,10 @@ async function run<T>(
 }
 
 export const imageStore = {
+  /** Set while signed in. Draft images never use it. */
+  setRemote(source: RemoteImages | null): void {
+    remote = source;
+  },
   async put(key: string, dataUrl: string): Promise<void> {
     if (!(await openDb())) {
       memory.set(key, dataUrl);
@@ -50,6 +62,26 @@ export const imageStore = {
   },
 
   async get(key: string): Promise<string | null> {
+    const local = await imageStore.getLocal(key);
+    if (local || !remote || !isProjectKey(key)) {
+      return local;
+    }
+    // Not on this device: fetch it from the account and keep a copy here.
+    const fetched = await remote.get(key).catch(() => null);
+    if (fetched) {
+      await imageStore.put(key, fetched);
+    }
+    return fetched;
+  },
+  /** Uploads a saved project screenshot to the account. Does nothing when signed out. */
+  async upload(key: string): Promise<boolean> {
+    if (!remote || !isProjectKey(key)) {
+      return false;
+    }
+    const value = await imageStore.getLocal(key);
+    return value ? await remote.put(key, value).catch(() => false) : false;
+  },
+  async getLocal(key: string): Promise<string | null> {
     if (!(await openDb())) {
       return memory.get(key) ?? null;
     }

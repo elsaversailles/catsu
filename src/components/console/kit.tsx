@@ -22,6 +22,7 @@ import { getLab } from "@/lib/labs/catalog";
 import { buildLabProject, type LabTask, type ProjectDocumentation } from "@/lib/labs/project";
 import type { CompletedProject, LabId, ProjectResource, Provider } from "@/lib/labs/types";
 import { taskQuestions } from "@/lib/labs/write-up";
+import { useAccount } from "@/lib/account/account-provider";
 import { imageStore } from "@/lib/image-store";
 import { isRestorable, UPDATED_NOTICE } from "@/lib/progress/lab-snapshot";
 import { usePortfolio } from "@/lib/portfolio-store";
@@ -156,25 +157,72 @@ export interface LabFrameProps<View> {
   children: ReactNode;
 }
 
-/** "Progress saved on this browser", or why a saved lab started over. */
+const linkButton = "font-semibold text-[#2453d4] hover:underline";
+
+/** Where progress is saved (this browser or the account), or why a saved lab started over. */
 function SaveLine({ progress }: { progress: LabProgress }) {
   const { status, notice } = useSyncExternalStore(progress.subscribeSaveState, progress.saveState, progress.saveState);
+  const account = useAccount();
+  if (status === "conflict") {
+    return (
+      <div role="alert" className="mt-3 rounded-lg border border-[#e8c58a] bg-[#fff8ec] px-3 py-2.5 text-[12px] leading-5 text-[#5a3d08]">
+        <p className="font-semibold">This lab was changed in another tab or device.</p>
+        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+          <button type="button" onClick={() => progress.resolveConflict("load")} className={linkButton}>
+            Load the other version
+          </button>
+          <button type="button" onClick={() => progress.resolveConflict("keep")} className={linkButton}>
+            Keep this version
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (status === "unauthorized") {
+    return (
+      <p className="mt-3 text-[11.5px] leading-4 text-[#536780]">
+        You&apos;re signed out. Sign in to save this lab to your account.{" "}
+        <button type="button" onClick={() => void account.signIn()} className={linkButton}>
+          Sign in
+        </button>
+      </p>
+    );
+  }
   if (!notice && status === "idle") {
     return null;
   }
+  const text =
+    notice ??
+    {
+      saving: "Saving…",
+      synced: "Saved to your account",
+      failed: "Couldn't save your progress on this browser.",
+      saved: "Progress saved on this browser.",
+      offline: "",
+      idle: "",
+      conflict: "",
+      unauthorized: "",
+    }[status];
   return (
     <p className="mt-3 text-[11.5px] leading-4 text-[#536780]">
-      {notice ?? (status === "saved" ? "Progress saved on this browser." : "Couldn't save your progress on this browser.")}
+      {text}
+      {!notice && status === "saved" && account.status === "signed-out" && (
+        <>
+          {" "}
+          <button type="button" onClick={() => void account.signIn()} className={linkButton}>
+            Sign in
+          </button>{" "}
+          to keep your progress on every device.
+        </>
+      )}
     </p>
   );
 }
-
 /**
  * The lab logic every console frame shares: the write-up, the tour and the
  * "Finish lab" flow. The Tailwind frame below and the Cloudscape AWS frame
  * (aws/aws-frame.tsx) both render from it.
- */
-export function useLabFrame<View>({
+ */export function useLabFrame<View>({
   labId,
   provider,
   tasks,

@@ -101,6 +101,7 @@ export function useWriteUp(labId: LabId, provider: Provider, tasks: Task[]) {
         const target = projectImageKey(projectId, taskId);
         if (captured.includes(taskId) && (await imageStore.copy(draftImageKey(labId, provider, taskId), target))) {
           kept.push(taskId);
+          void imageStore.upload(target);
         } else {
           // Don't leave a screenshot from an earlier attempt on this project.
           await imageStore.remove(target);

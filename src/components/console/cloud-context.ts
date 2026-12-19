@@ -6,7 +6,13 @@ import type { LabScript } from "@/lib/labs/scripts";
 import type { LabId, Provider } from "@/lib/labs/types";
 import type { LabSnapshot } from "@/lib/progress/lab-snapshot";
 
-export type SaveStatus = "idle" | "saved" | "failed";
+/**
+ * "saved"/"failed" describe this browser. The rest only occur when signed in:
+ * "saving" and "synced" for the account, "offline" when it can't be reached,
+ * "conflict" when another tab or device saved newer work, "unauthorized" when
+ * the session ended.
+ */
+export type SaveStatus = "idle" | "saved" | "failed" | "saving" | "synced" | "offline" | "conflict" | "unauthorized";
 
 /** One part of a lab reporting its state: the sim, the write-up, or the place in the console. */
 export type ProgressPart = Partial<
@@ -26,6 +32,11 @@ export interface LabProgress {
   reset(): void;
   /** The saved copy can't be used: delete it and tell the learner why. */
   discard(reason: string): void;
+  /**
+   * After a "conflict": "load" remounts the lab from the other version (and
+   * returns it), "keep" saves this version over it.
+   */
+  resolveConflict(choice: "load" | "keep"): LabSnapshot | null;
   /**
    * Whether the last save worked, and why a saved copy was dropped. Read it
    * with `useSyncExternalStore`, so a save re-renders only what shows it.
