@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Amazon VPC, Amazon EC2, Elastic
  * Load Balancing and Amazon RDS that Lab 9 (secure three-tier app, AWS) uses:
@@ -1799,18 +1800,18 @@ function vpcCheck(state: ThreeTierState): { done: boolean; hint: string | null }
   const layout = layoutOf(state, vpc.id);
   const label = vpc.name || vpc.id;
   if (subnetsIn(state, vpc.id).length === 0) {
-    return { done: false, hint: `${label} has no subnets. VPC only creates just the VPC. Delete it from Your VPCs and create it again with VPC and more.` };
+    return { done: false, hint: `${dyn(label)} has no subnets. VPC only creates just the VPC. Delete it from Your VPCs and create it again with VPC and more.` };
   }
   if (!layout.shape) {
     return {
       done: false,
-      hint: `${label} has ${layout.publics.length} public and ${layout.privates.length} private subnets in ${new Set([...layout.publicAzs, ...layout.privateAzs]).size} Availability Zone(s). The lab needs 2 public and 4 private subnets across 2 AZs. Delete it and create it again with VPC and more.`,
+      hint: `${dyn(label)} has ${dyn(layout.publics.length)} public and ${dyn(layout.privates.length)} private subnets in ${dyn(new Set([...layout.publicAzs, ...layout.privateAzs]).size)} Availability Zone(s). The lab needs 2 public and 4 private subnets across 2 AZs. Delete it and create it again with VPC and more.`,
     };
   }
   if (!layout.natOk) {
     return {
       done: false,
-      hint: `The private subnets in ${label} have no route to a NAT gateway, so the app servers can't download updates (Reachability Analyzer shows it from app-1 to the internet gateway). Create a NAT gateway in a public subnet and add a 0.0.0.0/0 route to it in each private route table, or delete the VPC and create it again with NAT gateways In 1 AZ.`,
+      hint: `The private subnets in ${dyn(label)} have no route to a NAT gateway, so the app servers can't download updates (Reachability Analyzer shows it from app-1 to the internet gateway). Create a NAT gateway in a public subnet and add a 0.0.0.0/0 route to it in each private route table, or delete the VPC and create it again with NAT gateways In 1 AZ.`,
     };
   }
   return { done: true, hint: null };
@@ -1829,7 +1830,7 @@ function groupsCheck(state: ThreeTierState): { done: boolean; hint: string | nul
   }
   const elsewhere = anyNamed.find((group) => group.vpcId !== vpc?.id && !groupsIn(state, vpc?.id ?? "").some((other) => other.name === group.name));
   if (elsewhere) {
-    return { done: false, hint: `${elsewhere.name} is in ${findVpc(state, elsewhere.vpcId)?.isDefault ? "the default VPC" : elsewhere.vpcId}. Create it in ${vpc?.name || "your lab VPC"} so it can protect the lab's resources.` };
+    return { done: false, hint: `${dyn(elsewhere.name)} is in ${dyn(findVpc(state, elsewhere.vpcId)?.isDefault ? "the default VPC" : elsewhere.vpcId)}. Create it in ${dyn(vpc?.name || "your lab VPC")} so it can protect the lab's resources.` };
   }
   if (alb && !alb.inbound.some((rule) => (covers(rule, 80) || covers(rule, 443)) && rule.source.kind === "cidr" && rule.source.cidr === "0.0.0.0/0")) {
     return { done: false, hint: "alb-sg needs an inbound HTTP (80) or HTTPS (443) rule from Anywhere-IPv4 (0.0.0.0/0), so visitors can reach the load balancer." };
@@ -1843,19 +1844,19 @@ function groupsCheck(state: ThreeTierState): { done: boolean; hint: string | nul
     if (wide) {
       return {
         done: false,
-        hint: `${group.name} allows ${rulePortLabel(wide)} from ${(wide.source as { cidr: string }).cidr}. An IP range lets in anything with an address in it. Delete that rule and reference ${front?.name ?? (port === APP_PORT ? "alb-sg" : "app-sg")} as the source instead, so only the tier in front can connect.`,
+        hint: `${dyn(group.name)} allows ${dyn(rulePortLabel(wide))} from ${dyn((wide.source as { cidr: string }).cidr)}. An IP range lets in anything with an address in it. Delete that rule and reference ${dyn(front?.name ?? (port === APP_PORT ? "alb-sg" : "app-sg"))} as the source instead, so only the tier in front can connect.`,
       };
     }
     if (!front) {
-      return { done: false, hint: `Create ${port === APP_PORT ? "alb-sg" : "app-sg"} first, then reference it as the source in ${group.name}.` };
+      return { done: false, hint: `Create ${dyn(port === APP_PORT ? "alb-sg" : "app-sg")} first, then reference it as the source in ${dyn(group.name)}.` };
     }
     if (!fromGroup(group, front.id, port)) {
-      return { done: false, hint: `${group.name} needs an inbound rule for TCP ${port} with ${front.name} as the source (the security group, not an IP range).` };
+      return { done: false, hint: `${dyn(group.name)} needs an inbound rule for TCP ${dyn(port)} with ${dyn(front.name)} as the source (the security group, not an IP range).` };
     }
   }
   if (!alb || !app || !db) {
     const missing = [!alb && "alb-sg", !app && "app-sg", !db && "db-sg"].filter(Boolean).join(", ");
-    return { done: false, hint: `Still to create in ${vpc?.name || "the lab VPC"}: ${missing}.` };
+    return { done: false, hint: `Still to create in ${dyn(vpc?.name || "the lab VPC")}: ${dyn(missing)}.` };
   }
   return { done: true, hint: null };
 }
@@ -1874,28 +1875,28 @@ function databaseCheck(state: ThreeTierState): { done: boolean; hint: string | n
   const subnets = (group?.subnetIds ?? []).map((id) => findSubnet(state, id)).filter((subnet): subnet is Subnet => Boolean(subnet));
   const publics = subnets.filter((subnet) => isPublicSubnet(state, subnet.id));
   if (db.vpcId !== vpc?.id) {
-    return { done: false, hint: `${db.identifier} is in ${findVpc(state, db.vpcId)?.isDefault ? "the default VPC" : db.vpcId}. Delete it and create it in ${vpc?.name || "the lab VPC"}.` };
+    return { done: false, hint: `${dyn(db.identifier)} is in ${dyn(findVpc(state, db.vpcId)?.isDefault ? "the default VPC" : db.vpcId)}. Delete it and create it in ${dyn(vpc?.name || "the lab VPC")}.` };
   }
   if (publics.length > 0) {
     return {
       done: false,
-      hint: `DB subnet group ${group?.name} includes public subnets (${publics.map(subnetLabel).join(", ")}). Create a subnet group with only the two private data subnets (private3 and private4), then delete the database and create it again with that group.`,
+      hint: `DB subnet group ${dyn(group?.name)} includes public subnets (${dyn(publics.map(subnetLabel).join(", "))}). Create a subnet group with only the two private data subnets (private3 and private4), then delete the database and create it again with that group.`,
     };
   }
   if (new Set(subnets.map((subnet) => subnet.az)).size < 2) {
-    return { done: false, hint: `DB subnet group ${group?.name} needs subnets in two Availability Zones.` };
+    return { done: false, hint: `DB subnet group ${dyn(group?.name)} needs subnets in two Availability Zones.` };
   }
   if (db.deployment !== "multi-az-instance") {
-    return { done: false, hint: `${db.identifier} is Single-AZ. If its Availability Zone fails, the database goes down. Modify it to a Multi-AZ DB instance (a standby in a second AZ).` };
+    return { done: false, hint: `${dyn(db.identifier)} is Single-AZ. If its Availability Zone fails, the database goes down. Modify it to a Multi-AZ DB instance (a standby in a second AZ).` };
   }
   if (db.publicAccess) {
-    return { done: false, hint: `${db.identifier} has Public access set to Yes. A database never needs a public IP here: modify it and choose No.` };
+    return { done: false, hint: `${dyn(db.identifier)} has Public access set to Yes. A database never needs a public IP here: modify it and choose No.` };
   }
   if (!dbSg || db.securityGroupIds.length !== 1 || db.securityGroupIds[0] !== dbSg.id) {
-    return { done: false, hint: `${db.identifier} uses ${groupNames(state, db.securityGroupIds)}. Modify it so db-sg is its only VPC security group (remove default).` };
+    return { done: false, hint: `${dyn(db.identifier)} uses ${dyn(groupNames(state, db.securityGroupIds))}. Modify it so db-sg is its only VPC security group (remove default).` };
   }
   if (db.status !== "Available") {
-    return { done: false, hint: `${db.identifier} is ${db.status}. Choose Refresh on the Databases page until it's Available.` };
+    return { done: false, hint: `${dyn(db.identifier)} is ${dyn(db.status)}. Choose Refresh on the Databases page until it's Available.` };
   }
   return { done: true, hint: null };
 }
@@ -1917,58 +1918,58 @@ function appTierCheck(state: ThreeTierState): { done: boolean; hint: string | nu
   const dataSubnets = state.subnetGroups.find((item) => item.name === db?.subnetGroup)?.subnetIds ?? [];
   for (const instance of apps) {
     if (instance.vpcId !== vpc?.id) {
-      return { done: false, hint: `${instance.name} is in ${findVpc(state, instance.vpcId)?.isDefault ? "the default VPC" : instance.vpcId}. Terminate it and launch it in ${vpc?.name || "the lab VPC"}.` };
+      return { done: false, hint: `${dyn(instance.name)} is in ${dyn(findVpc(state, instance.vpcId)?.isDefault ? "the default VPC" : instance.vpcId)}. Terminate it and launch it in ${dyn(vpc?.name || "the lab VPC")}.` };
     }
     if (isPublicSubnet(state, instance.subnetId)) {
-      return { done: false, hint: `${instance.name} is in a public subnet. App servers belong in the private app subnets (private1 and private2). Terminate it and launch it again.` };
+      return { done: false, hint: `${dyn(instance.name)} is in a public subnet. App servers belong in the private app subnets (private1 and private2). Terminate it and launch it again.` };
     }
     if (dataSubnets.includes(instance.subnetId)) {
-      return { done: false, hint: `${instance.name} is in a database subnet. Keep the tiers apart: launch app servers in private1 and private2.` };
+      return { done: false, hint: `${dyn(instance.name)} is in a database subnet. Keep the tiers apart: launch app servers in private1 and private2.` };
     }
     if (instance.publicIp) {
-      return { done: false, hint: `${instance.name} has a public IP address. It isn't reachable through it (the subnet is private), but it shouldn't have one: terminate it and launch it with Auto-assign public IP disabled.` };
+      return { done: false, hint: `${dyn(instance.name)} has a public IP address. It isn't reachable through it (the subnet is private), but it shouldn't have one: terminate it and launch it with Auto-assign public IP disabled.` };
     }
     if (!appSg || !instance.securityGroupIds.includes(appSg.id)) {
-      return { done: false, hint: `${instance.name} uses ${groupNames(state, instance.securityGroupIds)}. Launch app servers with app-sg so the load balancer can reach port 8080.` };
+      return { done: false, hint: `${dyn(instance.name)} uses ${dyn(groupNames(state, instance.securityGroupIds))}. Launch app servers with app-sg so the load balancer can reach port 8080.` };
     }
     if (!instance.appInstalled) {
-      return { done: false, hint: `${instance.name} launched before its subnet had a NAT gateway route, so the user data couldn't install the app. Terminate it and launch it again now that the route exists.` };
+      return { done: false, hint: `${dyn(instance.name)} launched before its subnet had a NAT gateway route, so the user data couldn't install the app. Terminate it and launch it again now that the route exists.` };
     }
   }
   if (apps.length < 2) {
-    return { done: false, hint: `Launch ${APP_INSTANCES.filter((name) => !apps.some((item) => item.name === name)).join(" and ")} too, in the other private app subnet.` };
+    return { done: false, hint: `Launch ${dyn(APP_INSTANCES.filter((name) => !apps.some((item) => item.name === name)).join(" and "))} too, in the other private app subnet.` };
   }
   if (apps[0].az === apps[1].az) {
-    return { done: false, hint: `app-1 and app-2 are both in ${apps[0].az}. Put them in different Availability Zones so one AZ failing doesn't take the app down.` };
+    return { done: false, hint: `app-1 and app-2 are both in ${dyn(apps[0].az)}. Put them in different Availability Zones so one AZ failing doesn't take the app down.` };
   }
   if (!lb) {
     return { done: false, hint: "Now create an internet-facing Application Load Balancer in the public subnets." };
   }
   if (lb.scheme !== "internet-facing") {
-    return { done: false, hint: `${lb.name} is internal, so visitors on the internet can't reach it. Create an internet-facing load balancer.` };
+    return { done: false, hint: `${dyn(lb.name)} is internal, so visitors on the internet can't reach it. Create an internet-facing load balancer.` };
   }
   if (!albSg || !lb.securityGroupIds.includes(albSg.id)) {
-    return { done: false, hint: `${lb.name} uses ${groupNames(state, lb.securityGroupIds)}. It needs alb-sg, the group app-sg trusts.` };
+    return { done: false, hint: `${dyn(lb.name)} uses ${dyn(groupNames(state, lb.securityGroupIds))}. It needs alb-sg, the group app-sg trusts.` };
   }
   const listener = lb.listeners.find((item) => item.port === 80);
   const group = listener ? findTargetGroup(state, listener.targetGroupArn) : undefined;
   if (!group) {
-    return { done: false, hint: `${lb.name} needs an HTTP:80 listener that forwards to the target group.` };
+    return { done: false, hint: `${dyn(lb.name)} needs an HTTP:80 listener that forwards to the target group.` };
   }
   if (group.port !== APP_PORT) {
-    return { done: false, hint: `${group.name} sends traffic to port ${group.port}. The app listens on 8080. Create a target group on HTTP 8080.` };
+    return { done: false, hint: `${dyn(group.name)} sends traffic to port ${dyn(group.port)}. The app listens on 8080. Create a target group on HTTP 8080.` };
   }
   if (lb.state !== "Active") {
-    return { done: false, hint: `${lb.name} is Provisioning. Choose Refresh on the Load Balancers page.` };
+    return { done: false, hint: `${dyn(lb.name)} is Provisioning. Choose Refresh on the Load Balancers page.` };
   }
   for (const instance of apps) {
     const target = group.targets.find((item) => item.instanceId === instance.id);
     if (!target) {
-      return { done: false, hint: `${instance.name} isn't registered in ${group.name}. Register it from the target group's Targets tab.` };
+      return { done: false, hint: `${dyn(instance.name)} isn't registered in ${dyn(group.name)}. Register it from the target group's Targets tab.` };
     }
     const health = targetHealth(state, group, target);
     if (health.state !== "healthy") {
-      return { done: false, hint: `${instance.name} is ${health.state} in ${group.name}: ${health.description}` };
+      return { done: false, hint: `${dyn(instance.name)} is ${dyn(health.state)} in ${dyn(group.name)}: ${dyn(health.description)}` };
     }
   }
   return { done: true, hint: null };
@@ -2014,12 +2015,12 @@ function pathsCheck(state: ThreeTierState): { done: boolean; hint: string | null
     const expected = unexpected.check.reachable ? "reachable" : "not reachable";
     return {
       done: false,
-      hint: `${unexpected.check.label} should be ${expected}, but the analysis said otherwise. Read its explanation, fix the setting it names, then select the path and choose Analyze path.`,
+      hint: `${dyn(unexpected.check.label)} should be ${dyn(expected)}, but the analysis said otherwise. Read its explanation, fix the setting it names, then select the path and choose Analyze path.`,
     };
   }
   const remaining = checks.filter((item) => !item.ran);
   if (remaining.length > 0) {
-    return { done: false, hint: `Paths still to analyze: ${remaining.map((item) => item.check.label).join("; ")}.` };
+    return { done: false, hint: `Paths still to analyze: ${dyn(remaining.map((item) => item.check.label).join("; "))}.` };
   }
   return { done: true, hint: null };
 }

@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Simulator for the clickstream analytics lab on AWS.
  *
@@ -1340,16 +1341,16 @@ export function streamingAnalyticsAwsTasks(state: StreamingAnalyticsState): LabT
 function streamHint(state: StreamingAnalyticsState): string {
   const stream = labStream(state);
   if (!stream) {
-    return `Create the Kinesis data stream ${STREAM_NAME} with ${EXPECTED_SHARDS} shards.`;
+    return `Create the Kinesis data stream ${dyn(STREAM_NAME)} with ${dyn(EXPECTED_SHARDS)} shards.`;
   }
   if (stream.shardCount !== EXPECTED_SHARDS) {
-    return `The stream has ${stream.shardCount} shard(s). Use ${EXPECTED_SHARDS} shards: choose Provisioned with ${EXPECTED_SHARDS}, or On-demand.`;
+    return `The stream has ${dyn(stream.shardCount)} shard(s). Use ${dyn(EXPECTED_SHARDS)} shards: choose Provisioned with ${dyn(EXPECTED_SHARDS)}, or On-demand.`;
   }
   if (state.producer.runs === 0) {
-    return `Open ${STREAM_NAME} and run the data generator (simulated). Try the fixed key "all" first to see the hot shard.`;
+    return `Open ${dyn(STREAM_NAME)} and run the data generator (simulated). Try the fixed key "all" first to see the hot shard.`;
   }
   if (!GOOD_PARTITION_KEYS.includes(state.producer.lastKey)) {
-    return `The partition key "${state.producer.lastKey}" puts every record on one shard. Choose customerId, sessionId or eventId and run the producer again.`;
+    return `The partition key "${dyn(state.producer.lastKey)}" puts every record on one shard. Choose customerId, sessionId or eventId and run the producer again.`;
   }
   if (state.producer.hotShard) {
     return "The latest run still shows a hot shard. Choose a high-cardinality key like customerId and run the producer again.";
@@ -1363,19 +1364,19 @@ function deliveryHint(state: StreamingAnalyticsState): string {
     return "Create an S3 bucket, then create a Firehose delivery stream in Amazon Data Firehose.";
   }
   if (delivery.sourceStream !== STREAM_NAME || !findStream(state, delivery.sourceStream)) {
-    return `Set the delivery stream source to the Kinesis data stream ${STREAM_NAME}.`;
+    return `Set the delivery stream source to the Kinesis data stream ${dyn(STREAM_NAME)}.`;
   }
   if (!findBucket(state, delivery.bucket)) {
     return "Choose an existing S3 bucket as the delivery destination.";
   }
   if (delivery.transformFunction !== TRANSFORM_FUNCTION) {
-    return `Choose the ${TRANSFORM_FUNCTION} Lambda transform so JSON is parsed and eventHour is added.`;
+    return `Choose the ${dyn(TRANSFORM_FUNCTION)} Lambda transform so JSON is parsed and eventHour is added.`;
   }
   if (trimSlashes(delivery.prefix) !== trimSlashes(RAW_PREFIX)) {
-    return `Set the destination prefix to ${RAW_PREFIX}.`;
+    return `Set the destination prefix to ${dyn(RAW_PREFIX)}.`;
   }
   if (trimSlashes(delivery.errorPrefix) !== trimSlashes(ERROR_PREFIX)) {
-    return `Set the error prefix to ${ERROR_PREFIX}.`;
+    return `Set the error prefix to ${dyn(ERROR_PREFIX)}.`;
   }
   if (delivery.bufferInterval > 60) {
     return "Set the buffer interval to 60 seconds or less so the lab's records arrive promptly.";
@@ -1395,14 +1396,14 @@ function deliveryHint(state: StreamingAnalyticsState): string {
 function appHint(state: StreamingAnalyticsState): string {
   const app = labApp(state);
   if (!app) {
-    return `Create the Managed Flink application ${APP_NAME} with runtime Flink 1.20.`;
+    return `Create the Managed Flink application ${dyn(APP_NAME)} with runtime Flink 1.20.`;
   }
   if (app.runtime !== "Flink 1.20") {
     return "This lab expects the Flink 1.20 runtime. Create the application again with Flink 1.20.";
   }
   if (!app.validated) {
     return app.validationMessages.length
-      ? `Fix the Flink SQL: ${app.validationMessages[0]}`
+      ? `Fix the Flink SQL: ${dyn(app.validationMessages[0])}`
       : "Open the application, review the Flink SQL and choose Validate application.";
   }
   if (!app.running) {
@@ -1420,25 +1421,25 @@ function appHint(state: StreamingAnalyticsState): string {
 function catalogHint(state: StreamingAnalyticsState): string {
   const crawler = labCrawler(state);
   if (!crawler) {
-    return `Create the Glue crawler ${CRAWLER_NAME} with the s3://your-bucket/${CURATED_PREFIX} data source.`;
+    return `Create the Glue crawler ${dyn(CRAWLER_NAME)} with the s3://your-bucket/${dyn(CURATED_PREFIX)} data source.`;
   }
   if (!crawler.source.includes(`/${CURATED_PREFIX}`)) {
-    return `Point the crawler at the curated data, s3://your-bucket/${CURATED_PREFIX}, not the raw clicks.`;
+    return `Point the crawler at the curated data, s3://your-bucket/${dyn(CURATED_PREFIX)}, not the raw clicks.`;
   }
   if (crawler.database !== DATABASE_NAME) {
-    return `Set the crawler target database to ${DATABASE_NAME}.`;
+    return `Set the crawler target database to ${dyn(DATABASE_NAME)}.`;
   }
   if (crawler.runs === 0 || crawler.lastCrawlStatus !== "Succeeded") {
     return "Choose Run crawler and wait for the crawl to succeed.";
   }
   if (!labTable(state)) {
-    return `The crawler must add the ${TABLE_NAME} table partitioned by eventHour.`;
+    return `The crawler must add the ${dyn(TABLE_NAME)} table partitioned by eventHour.`;
   }
   if (state.athena.database !== DATABASE_NAME) {
-    return `In Athena Query editor, choose the ${DATABASE_NAME} database.`;
+    return `In Athena Query editor, choose the ${dyn(DATABASE_NAME)} database.`;
   }
   if (!state.athena.catalogQueryRan) {
-    return `Run a SELECT from ${TABLE_NAME} with WHERE eventhour = '${EVENT_HOUR}' (or a $path filter).`;
+    return `Run a SELECT from ${dyn(TABLE_NAME)} with WHERE eventhour = '${dyn(EVENT_HOUR)}' (or a $path filter).`;
   }
   return "Run the Athena query on the curated table.";
 }
@@ -1464,7 +1465,7 @@ function verifyHint(state: StreamingAnalyticsState): string {
     return "The hot shard check is not green. Use 2 shards with customerId, sessionId or eventId and run the producer again.";
   }
   if (!report.aggregateOk) {
-    return `The aggregate check needs at least ${MIN_AGGREGATE_WINDOWS} windows. Run the Flink application, then the crawler, then the aggregate query.`;
+    return `The aggregate check needs at least ${dyn(MIN_AGGREGATE_WINDOWS)} windows. Run the Flink application, then the crawler, then the aggregate query.`;
   }
   return "Review the Pipeline report and make sure every check is green.";
 }

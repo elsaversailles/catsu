@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addReplica,
@@ -179,7 +180,7 @@ describe("multi-region simulator: data tier", () => {
   it("finishes task 1 only when the global table and replicated buckets are ready", () => {
     let state = withGlobalTable();
     expect(done(state, "create-replica").done).toBe(false);
-    expect(done(state, "create-replica").hint).toMatch(/assets/);
+    expect(plainGuideText(done(state, "create-replica").hint ?? "")).toMatch(/assets/);
     state = withBuckets(state);
     expect(done(state, "create-replica").done).toBe(true);
   });
@@ -240,7 +241,7 @@ describe("multi-region simulator: routing", () => {
         },
       ),
     );
-    expect(done(state, "configure-global-routing").hint).toMatch(/TTL 300/);
+    expect(plainGuideText(done(state, "configure-global-routing").hint ?? "")).toMatch(/TTL 300/);
     const west = state.healthChecks.find((entry) => entry.name === "api-west-health")!;
     state = ok(
       createLatencyRecord(

@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Simulator for the Azure clickstream analytics lab.
  *
@@ -1191,11 +1192,11 @@ export function streamingAnalyticsAzureTasks(state: StreamingAnalyticsState): La
     if (!namespace) {
       streamHint = "Create an Event Hubs namespace with the Standard tier and 1 throughput unit.";
     } else if (!hub) {
-      streamHint = `Open ${namespace.name} > Event Hubs and create the ${EVENT_HUB_NAME} event hub with 4 partitions.`;
+      streamHint = `Open ${dyn(namespace.name)} > Event Hubs and create the ${dyn(EVENT_HUB_NAME)} event hub with 4 partitions.`;
     } else if (hub.partitionCount !== 4) {
-      streamHint = `${hub.name} has ${hub.partitionCount} partitions. Create an event hub with 4 partitions so four consumers can read in parallel.`;
+      streamHint = `${dyn(hub.name)} has ${dyn(hub.partitionCount)} partitions. Create an event hub with 4 partitions so four consumers can read in parallel.`;
     } else if (!findConsumerGroup(hub, CONSUMER_GROUP_NAME)) {
-      streamHint = `On ${hub.name}, open Consumer groups and add ${CONSUMER_GROUP_NAME}. Stream Analytics uses it as an independent reader.`;
+      streamHint = `On ${dyn(hub.name)}, open Consumer groups and add ${dyn(CONSUMER_GROUP_NAME)}. Stream Analytics uses it as an independent reader.`;
     }
   }
 
@@ -1206,13 +1207,13 @@ export function streamingAnalyticsAzureTasks(state: StreamingAnalyticsState): La
     } else {
       const missing = [RAW_CONTAINER, CURATED_CONTAINER, ERRORS_CONTAINER].filter((name) => !findContainer(account, name));
       if (missing.length) {
-        routeHint = `Add the ${missing.join(", ")} container${missing.length === 1 ? "" : "s"} to ${account.name}.`;
+        routeHint = `Add the ${dyn(missing.join(", "))} container${dyn(missing.length === 1 ? "" : "s")} to ${dyn(account.name)}.`;
       } else if (!job) {
-        routeHint = `Create the ${JOB_NAME} Stream Analytics job with Cloud hosting and 3 streaming units.`;
+        routeHint = `Create the ${dyn(JOB_NAME)} Stream Analytics job with Cloud hosting and 3 streaming units.`;
       } else if (!findInput(job, INPUT_ALIAS)) {
-        routeHint = `Add the ${INPUT_ALIAS} Event Hubs input using the ${CONSUMER_GROUP_NAME} consumer group.`;
+        routeHint = `Add the ${dyn(INPUT_ALIAS)} Event Hubs input using the ${dyn(CONSUMER_GROUP_NAME)} consumer group.`;
       } else if (!findOutput(job, OUTPUT_ALIAS)) {
-        routeHint = `Add the ${OUTPUT_ALIAS} output to ${CURATED_CONTAINER} with path pattern ${OUTPUT_PATH_PATTERN}.`;
+        routeHint = `Add the ${dyn(OUTPUT_ALIAS)} output to ${dyn(CURATED_CONTAINER)} with path pattern ${dyn(OUTPUT_PATH_PATTERN)}.`;
       }
     }
   }

@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   activateTables,
@@ -83,13 +84,13 @@ describe("tables", () => {
       createTable(createInitialDynamoState(), { ...orders, partitionKey: { name: "orderDate", type: "S" }, sortKey: { name: "customerId", type: "S" } }, now),
     );
     expect(done(swapped)["create-table"]).toBe(false);
-    expect(hint(swapped, "create-table")).toMatch(/customerId should be the partition key/);
+    expect(plainGuideText(hint(swapped, "create-table") ?? "")).toMatch(/customerId should be the partition key/);
 
     const number = unwrap(createTable(createInitialDynamoState(), { ...orders, sortKey: { name: "orderDate", type: "N" } }, now));
-    expect(hint(number, "create-table")).toMatch(/ISO 8601 strings/);
+    expect(plainGuideText(hint(number, "create-table") ?? "")).toMatch(/ISO 8601 strings/);
 
     const provisioned = unwrap(createTable(createInitialDynamoState(), { ...orders, settings: "customize", capacityMode: "provisioned" }, now));
-    expect(hint(provisioned, "create-table")).toMatch(/on-demand/);
+    expect(plainGuideText(hint(provisioned, "create-table") ?? "")).toMatch(/on-demand/);
 
     const fixed = unwrap(createTable(unwrap(deleteTable(provisioned, "Orders")), orders, now));
     expect(done(fixed)["create-table"]).toBe(true);
@@ -121,7 +122,7 @@ describe("items", () => {
       state = unwrap(putItem(state, "Orders", order(id, "2025-06-01"), "create"));
     }
     expect(done(state)["add-items"]).toBe(false);
-    expect(hint(state, "add-items")).toMatch(/second order for one customer/);
+    expect(plainGuideText(hint(state, "add-items") ?? "")).toMatch(/second order for one customer/);
     expect(done(withOrders())["add-items"]).toBe(true);
   });
 
@@ -175,7 +176,7 @@ describe("query and scan", () => {
   it("hints when a query returns one item", () => {
     const state = unwrap(readItems(withOrders(), "Orders", query("cust-002")));
     expect(done(state)["query-items"]).toBe(false);
-    expect(hint(state, "query-items")).toMatch(/like cust-001/);
+    expect(plainGuideText(hint(state, "query-items") ?? "")).toMatch(/like cust-001/);
   });
 });
 

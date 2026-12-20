@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Azure Virtual Machines and Azure
  * Monitor that Lab 5 uses: creating a VM and the resources that come with it,
@@ -989,7 +990,7 @@ export function vmLabTasks(state: VmState): LabTask[] {
   let createHint: string | null = null;
   if (vm && !created) {
     if (vm.createdSize !== REQUESTED_SIZE) {
-      createHint = `Your teammate asked for ${REQUESTED_SIZE}. Create the VM at that size; you'll resize it later using real metrics.`;
+      createHint = `Your teammate asked for ${dyn(REQUESTED_SIZE)}. Create the VM at that size; you'll resize it later using real metrics.`;
     } else if (!httpOpen) {
       createHint = "Visitors can't reach the website. Allow HTTP (80) from the internet, for example with an inbound port rule on the VM's Network settings page.";
     }
@@ -1003,8 +1004,8 @@ export function vmLabTasks(state: VmState): LabTask[] {
     const rule = decidingRule(vm.inbound, 22);
     sshHint =
       rule && rule.ports !== "22"
-        ? `The rule '${rule.name}' allows port 22 from the internet because it covers ${rule.ports === "*" ? "every port" : rule.ports}. Narrow or delete it.`
-        : `SSH (22) is still open to any source. Change the rule's source to My IP address (${LEARNER_IP}) or delete it.`;
+        ? `The rule '${dyn(rule.name)}' allows port 22 from the internet because it covers ${dyn(rule.ports === "*" ? "every port" : rule.ports)}. Narrow or delete it.`
+        : `SSH (22) is still open to any source. Change the rule's source to My IP address (${dyn(LEARNER_IP)}) or delete it.`;
   }
 
   const reviewDone = Boolean(vm?.weekReviewed);
@@ -1033,7 +1034,7 @@ export function vmLabTasks(state: VmState): LabTask[] {
     } else if (draft.operator === "LessThan" || draft.operator === "LessThanOrEqual") {
       alertHint = "The alert should fire when CPU is high, so use Greater than or Greater than or equal to.";
     } else if (draft.threshold < 70 || draft.threshold > 90) {
-      alertHint = `A threshold of ${draft.threshold}% doesn't match the lab. Use 80%.`;
+      alertHint = `A threshold of ${dyn(draft.threshold)}% doesn't match the lab. Use 80%.`;
     } else {
       alertHint = "The alert rule has no email action. Create a new rule and use quick actions with your email address.";
     }

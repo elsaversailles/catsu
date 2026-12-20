@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Azure Cosmos DB for NoSQL, Azure
  * Functions (Function App) and Azure API Management that Lab 7 (Azure) uses:
@@ -1374,13 +1375,13 @@ export function serverlessApiAzureTasks(state: ServerlessState): LabTask[] {
     const container = findContainer(account, LAB_DATABASE, LAB_CONTAINER);
     const elsewhere = account.databases.find((db) => db.id !== LAB_DATABASE && db.containers.some((c) => c.id === LAB_CONTAINER));
     if (account.capacityMode === "provisioned") {
-      cosmosHint = `${account.name} uses provisioned throughput, which bills for reserved RU/s every hour even when nobody calls the API. A small shop's API has spiky, low traffic, so serverless (pay per request) fits better. The capacity mode can't be changed in this lab: delete the account and create a serverless one.`;
+      cosmosHint = `${dyn(account.name)} uses provisioned throughput, which bills for reserved RU/s every hour even when nobody calls the API. A small shop's API has spiky, low traffic, so serverless (pay per request) fits better. The capacity mode can't be changed in this lab: delete the account and create a serverless one.`;
     } else if (container && container.partitionKey !== LAB_PARTITION_KEY) {
-      cosmosHint = `${LAB_CONTAINER} is partitioned by ${container.partitionKey}. The API reads and lists products by category, so use ${LAB_PARTITION_KEY}. A partition key can't be changed: delete the container and create it again.`;
+      cosmosHint = `${dyn(LAB_CONTAINER)} is partitioned by ${dyn(container.partitionKey)}. The API reads and lists products by category, so use ${dyn(LAB_PARTITION_KEY)}. A partition key can't be changed: delete the container and create it again.`;
     } else if (elsewhere) {
-      cosmosHint = `${LAB_CONTAINER} is in database ${elsewhere.id}. The functions look for it in ${LAB_DATABASE}.`;
+      cosmosHint = `${dyn(LAB_CONTAINER)} is in database ${dyn(elsewhere.id)}. The functions look for it in ${dyn(LAB_DATABASE)}.`;
     } else {
-      cosmosHint = `Open Data Explorer on ${account.name} and choose New Container: database id ${LAB_DATABASE} (create new), container id ${LAB_CONTAINER}, partition key ${LAB_PARTITION_KEY}.`;
+      cosmosHint = `Open Data Explorer on ${dyn(account.name)} and choose New Container: database id ${dyn(LAB_DATABASE)} (create new), container id ${dyn(LAB_CONTAINER)}, partition key ${dyn(LAB_PARTITION_KEY)}.`;
     }
   }
 
@@ -1393,19 +1394,19 @@ export function serverlessApiAzureTasks(state: ServerlessState): LabTask[] {
     const setting = appSetting(app, ENDPOINT_SETTING);
     const roles = target ? rolesFor(target, app) : [];
     if (!isPayPerUse(app.plan)) {
-      appHint = `${app.name} uses the ${planLabel(app.plan)} plan, which keeps instances running and billing all day. Choose Flex Consumption (or Consumption) so the shop pays only when the API is called. The plan can't be changed: delete the app and create it again.`;
+      appHint = `${dyn(app.name)} uses the ${dyn(planLabel(app.plan))} plan, which keeps instances running and billing all day. Choose Flex Consumption (or Consumption) so the shop pays only when the API is called. The plan can't be changed: delete the app and create it again.`;
     } else if (!app.identity.enabled) {
-      appHint = `Turn on the system-assigned managed identity in ${app.name}'s Settings > Identity, so the functions can sign in to Cosmos DB without a key.`;
+      appHint = `Turn on the system-assigned managed identity in ${dyn(app.name)}'s Settings > Identity, so the functions can sign in to Cosmos DB without a key.`;
     } else if (!target) {
       appHint = "Create the Cosmos DB account first (task 1), then give the function app access to it.";
     } else if (!roles.includes("Cosmos DB Built-in Data Contributor")) {
       appHint = roles.includes("Cosmos DB Built-in Data Reader")
-        ? `Cosmos DB Built-in Data Reader can only read. The API also creates, updates and deletes products, so assign Cosmos DB Built-in Data Contributor to ${app.name} on ${target.name}.`
-        : `${app.name}'s identity has no data role on ${target.name}. On the Cosmos DB account, open Data plane role assignments (simulated) and assign Cosmos DB Built-in Data Contributor to ${app.name}.`;
+        ? `Cosmos DB Built-in Data Reader can only read. The API also creates, updates and deletes products, so assign Cosmos DB Built-in Data Contributor to ${dyn(app.name)} on ${dyn(target.name)}.`
+        : `${dyn(app.name)}'s identity has no data role on ${dyn(target.name)}. On the Cosmos DB account, open Data plane role assignments (simulated) and assign Cosmos DB Built-in Data Contributor to ${dyn(app.name)}.`;
     } else if (setting === undefined) {
-      appHint = `Add the app setting ${ENDPOINT_SETTING} with the account URI ${target.endpoint} in ${app.name}'s Settings > Environment variables, so the code knows which account to call.`;
+      appHint = `Add the app setting ${dyn(ENDPOINT_SETTING)} with the account URI ${dyn(target.endpoint)} in ${dyn(app.name)}'s Settings > Environment variables, so the code knows which account to call.`;
     } else {
-      appHint = `${ENDPOINT_SETTING} is '${setting}'. Set it to ${target.endpoint}, the URI on the Cosmos DB account's Overview.`;
+      appHint = `${dyn(ENDPOINT_SETTING)} is '${dyn(setting)}'. Set it to ${dyn(target.endpoint)}, the URI on the Cosmos DB account's Overview.`;
     }
   }
 
@@ -1417,11 +1418,11 @@ export function serverlessApiAzureTasks(state: ServerlessState): LabTask[] {
     const fn = REQUIRED_CRUD.map((need) => handlerFor(fnApp, need.method, need.route)).find((item) => item && item.authLevel !== "function");
     const missing = REQUIRED_CRUD.filter((need) => !handlerFor(fnApp, need.method, need.route));
     if (fn) {
-      fnHint = `${fn.name} uses the ${authLabel(fn.authLevel)} authorization level. ${
+      fnHint = `${dyn(fn.name)} uses the ${dyn(authLabel(fn.authLevel))} authorization level. ${
         fn.authLevel === "anonymous" ? "Anyone could call it directly and skip API Management." : "Admin needs the master key, which is too powerful to give to the gateway."
       } Delete it and create it again with Function.`;
     } else if (missing.length > 0) {
-      fnHint = `Still missing: ${missing.map(crudLabel).join(", ")}.`;
+      fnHint = `Still missing: ${dyn(missing.map(crudLabel).join(", "))}.`;
     }
   }
 
@@ -1431,10 +1432,10 @@ export function serverlessApiAzureTasks(state: ServerlessState): LabTask[] {
   let apiHint: string | null = null;
   if (apim && !apiDone) {
     if (apim.service.tier !== "Consumption") {
-      apiHint = `${apim.service.name} uses the ${apim.service.tier} tier, which bills every hour whether or not anyone calls the API. Consumption bills per call and fits a small serverless API. The tier can't be changed in this lab: delete the instance and create a Consumption one.`;
+      apiHint = `${dyn(apim.service.name)} uses the ${dyn(apim.service.tier)} tier, which bills every hour whether or not anyone calls the API. Consumption bills per call and fits a small serverless API. The tier can't be changed in this lab: delete the instance and create a Consumption one.`;
     } else if (apim.api) {
       const missing = missingOperations(state, apim.api);
-      apiHint = `${apim.api.displayName} has no working operation for ${missing.map(crudLabel).join(", ")}. Create the missing functions in the function app, then select the API, choose Import and pick Function App again to add them.`;
+      apiHint = `${dyn(apim.api.displayName)} has no working operation for ${dyn(missing.map(crudLabel).join(", "))}. Create the missing functions in the function app, then select the API, choose Import and pick Function App again to add them.`;
     }
   }
 
@@ -1451,11 +1452,11 @@ export function serverlessApiAzureTasks(state: ServerlessState): LabTask[] {
     } else if (last.status === 401) {
       testHint = "API Management rejected the call because the Ocp-Apim-Subscription-Key header is missing or wrong. Put the key back (it's prefilled on the Test tab).";
     } else if (last.status === 404 && last.kind && last.kind !== "create") {
-      testHint = `No product has that id. Send POST first to create one, then use the same id. Still to test: ${remaining.join(", ")}.`;
+      testHint = `No product has that id. Send POST first to create one, then use the same id. Still to test: ${dyn(remaining.join(", "))}.`;
     } else if (last.status >= 400) {
-      testHint = `The last request returned ${last.status} ${STATUS_TEXT[last.status] ?? ""}. Read the response body and the trace to see which step failed. Still to test: ${remaining.join(", ")}.`;
+      testHint = `The last request returned ${dyn(last.status)} ${dyn(STATUS_TEXT[last.status] ?? "")}. Read the response body and the trace to see which step failed. Still to test: ${dyn(remaining.join(", "))}.`;
     } else {
-      testHint = `Still to test: ${remaining.join(", ")}.`;
+      testHint = `Still to test: ${dyn(remaining.join(", "))}.`;
     }
   }
 

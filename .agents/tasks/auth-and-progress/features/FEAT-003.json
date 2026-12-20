@@ -1,0 +1,23 @@
+﻿{
+    "id":  "FEAT-003",
+    "type":  "feat",
+    "description":  "Phase 3 sync + Phase 4 docs (items 9-12): remote progress sync, portfolio sync + import dialog + sign-out cleanup, screenshot sync, README/SETUP. Depends on FEAT-001 and FEAT-002.",
+    "status":  "completed",
+    "steps":  [
+                  "Implement items 9-12 of impl-plan.md",
+                  "Do not edit PDF files; image-store get() signature unchanged",
+                  "Write README.md and SETUP.md with Google, Neon, env, Vercel and other-host steps; .env.example already exists"
+              ],
+    "acceptance_criteria":  [
+                                "Signed-in sync, 409 banner, 401 message covered by mocked tests",
+                                "Signed-out behaviour unchanged (s3-console test passes)",
+                                "Docs describe all five env vars"
+                            ],
+    "verification":  [
+                         "npx vitest run src/components/cloud src/lib/portfolio-store.test.ts src/components/import-progress-dialog.test.tsx src/lib/image-store.test.ts src/lib/pdf",
+                         "npm run lint",
+                         "npm run build"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Items 9-12 done. useLabProgress now returns {progress, attempt, loading}; CloudLab shows Loading while signed-in load runs (5 s timeout), then mounts CloudLabBody keyed by attempt. LabProgress gained resolveConflict(\u0027load\u0027|\u0027keep\u0027); SaveStatus adds saving/synced/offline/conflict/unauthorized; SaveLine in kit.tsx renders the 409 banner, 401 sign-in message and signed-out \u0027Sign in\u0027 prompt. Browser fetch helpers: src/lib/account/{progress-api,portfolio-api,images-api,local-data}.ts (local-data owns storage keys incl. portfolio-labs:owner and :unclaimed). PortfolioProvider (public usePortfolio API unchanged) adds usePortfolioSync() {unclaimed, syncError, openImport, retry}, renders ImportProgressDialog, debounces profile PUT 1 s. AccountProvider.signOut(options?:{force}) now returns Promise\u003cboolean\u003e: pushes dirty lab snapshots (3 s), then signs out and clears local data; AccountMenu confirms when it returns false. imageStore gained setRemote/getLocal/upload (get signature unchanged; remote fallback only for project: keys); useWriteUp.finalize uploads kept project images. README.md replaced, SETUP.md added. The remote debounce test uses real timers (fake timers stall Cloudscape + user-event). Verified: FEAT verification vitest 7 files/29 tests pass; s3/blob/lab-guide/account-menu/src/lib/account 11 pass; tsc ok; lint 0 errors (1 pre-existing clearBackup warning); build ok. Full suite not run in this step."
+}

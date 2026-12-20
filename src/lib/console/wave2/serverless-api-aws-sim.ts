@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Amazon DynamoDB, AWS Lambda and
  * Amazon API Gateway (REST APIs) that the serverless API lab uses. A learner
@@ -1144,13 +1145,13 @@ function tableHint(state: ServerlessState): string | null {
   const table = findTable(state, LAB_TABLE);
   if (!table) {
     const other = state.tables[0];
-    return other ? `Your table is named ${other.name}. Table names are case sensitive: create one named ${LAB_TABLE}.` : null;
+    return other ? `Your table is named ${dyn(other.name)}. Table names are case sensitive: create one named ${dyn(LAB_TABLE)}.` : null;
   }
   if (table.partitionKey.name !== LAB_KEY) {
-    return `The partition key is ${table.partitionKey.name}. The function looks items up by ${LAB_KEY}. Delete the table and create it again with partition key ${LAB_KEY}.`;
+    return `The partition key is ${dyn(table.partitionKey.name)}. The function looks items up by ${dyn(LAB_KEY)}. Delete the table and create it again with partition key ${dyn(LAB_KEY)}.`;
   }
-  if (table.partitionKey.type !== "S") return `${LAB_KEY} is a ${KEY_TYPE_LABELS[table.partitionKey.type]}. Product ids like p-100 are text, so recreate the table with type String.`;
-  if (table.sortKey) return `The table has a sort key (${table.sortKey.name}). Each product has one item, so recreate the table with only the partition key.`;
+  if (table.partitionKey.type !== "S") return `${dyn(LAB_KEY)} is a ${dyn(KEY_TYPE_LABELS[table.partitionKey.type])}. Product ids like p-100 are text, so recreate the table with type String.`;
+  if (table.sortKey) return `The table has a sort key (${dyn(table.sortKey.name)}). Each product has one item, so recreate the table with only the partition key.`;
   return "The table uses provisioned capacity. Recreate it with On-demand capacity (the default settings), so you pay only for the requests the API makes.";
 }
 
@@ -1158,24 +1159,24 @@ function functionHint(state: ServerlessState): string | null {
   const fn = labFunction(state);
   if (!fn) {
     const other = state.functions[0];
-    return other ? `Your function is named ${other.name}. Create one named ${LAB_FUNCTION}.` : null;
+    return other ? `Your function is named ${dyn(other.name)}. Create one named ${dyn(LAB_FUNCTION)}.` : null;
   }
   if (fn.runtime !== LAB_RUNTIME) {
-    return `${LAB_FUNCTION} uses ${runtimeLabel(fn.runtime)}, but the provided handler is JavaScript for Node.js 22.x. Delete the function (Actions, Delete) and create it again with Node.js 22.x.`;
+    return `${dyn(LAB_FUNCTION)} uses ${dyn(runtimeLabel(fn.runtime))}, but the provided handler is JavaScript for Node.js 22.x. Delete the function (Actions, Delete) and create it again with Node.js 22.x.`;
   }
   const tableName = envValue(fn, "TABLE_NAME");
   if (tableName !== LAB_TABLE) {
     return tableName === undefined
       ? "The code reads the table name from process.env.TABLE_NAME. In Configuration, Environment variables, add TABLE_NAME with the value Products."
-      : `TABLE_NAME is "${tableName}". DynamoDB table names are case sensitive: set it to Products.`;
+      : `TABLE_NAME is "${dyn(tableName)}". DynamoDB table names are case sensitive: set it to Products.`;
   }
   const role = findRole(state, fn.roleName);
   const access = roleAccess(role);
   if (access === "too-broad") {
-    return `${fn.roleName} works, but it allows every action on every resource. If the function had a bug or its code leaked, it could delete anything in the account. Least privilege means only what the function needs: in Configuration, Permissions, choose Edit and switch to ${LAB_ROLE}.`;
+    return `${dyn(fn.roleName)} works, but it allows every action on every resource. If the function had a bug or its code leaked, it could delete anything in the account. Least privilege means only what the function needs: in Configuration, Permissions, choose Edit and switch to ${dyn(LAB_ROLE)}.`;
   }
   if (access !== "least-privilege") {
-    return `The execution role ${fn.roleName} only lets the function write logs. It has no DynamoDB permissions, so every request to the table will be denied. In Configuration, Permissions, choose Edit and pick the existing role ${LAB_ROLE}.`;
+    return `The execution role ${dyn(fn.roleName)} only lets the function write logs. It has no DynamoDB permissions, so every request to the table will be denied. In Configuration, Permissions, choose Edit and pick the existing role ${dyn(LAB_ROLE)}.`;
   }
   return null;
 }
@@ -1191,10 +1192,10 @@ function apiHint(state: ServerlessState): string | null {
   const api = labApi(state);
   if (!api) {
     const other = state.apis[0];
-    return other ? `Your API is named ${other.name}. Create a REST API named ${LAB_API}.` : null;
+    return other ? `Your API is named ${dyn(other.name)}. Create a REST API named ${dyn(LAB_API)}.` : null;
   }
   if (api.endpointType !== "REGIONAL") {
-    return `${LAB_API} is ${endpointLabel(api.endpointType)}. Create the REST API again with API endpoint type Regional: the shop's clients are in the same Region.`;
+    return `${dyn(LAB_API)} is ${dyn(endpointLabel(api.endpointType))}. Create the REST API again with API endpoint type Regional: the shop's clients are in the same Region.`;
   }
   const problems = routeProblems(api.resources);
   if (problems.length === 0) return null;
@@ -1202,15 +1203,15 @@ function apiHint(state: ServerlessState): string | null {
   if (!findResourceByPath(api, "/products/{id}")) {
     const child = api.resources.find((resource) => resource.parentId === findResourceByPath(api, "/products")?.id && resource.pathPart.startsWith("{"));
     return child
-      ? `The child resource is ${child.path}. The function reads event.pathParameters.id, so name it {id}.`
+      ? `The child resource is ${dyn(child.path)}. The function reads event.pathParameters.id, so name it {id}.`
       : "Select /products and create a child resource named {id}, so the path is /products/{id}.";
   }
   const wired = problems.filter((entry) => entry.problem !== "missing");
   if (wired.length > 0) {
     const first = wired[0];
-    return `${first.key} ${PROBLEM_TEXT[first.problem]}. Open the method's Integration request tab and choose Edit: use Lambda function, ${LAB_FUNCTION}, with Lambda proxy integration on.`;
+    return `${dyn(first.key)} ${dyn(PROBLEM_TEXT[first.problem])}. Open the method's Integration request tab and choose Edit: use Lambda function, ${dyn(LAB_FUNCTION)}, with Lambda proxy integration on.`;
   }
-  return `Still to create: ${problems.map((entry) => entry.key).join(", ")}.`;
+  return `Still to create: ${dyn(problems.map((entry) => entry.key).join(", "))}.`;
 }
 
 function deployHint(state: ServerlessState, apiDone: boolean): string | null {
@@ -1218,14 +1219,14 @@ function deployHint(state: ServerlessState, apiDone: boolean): string | null {
   if (!api || api.stages.length === 0) return null;
   const prod = api.stages.find((stage) => stage.name === LAB_STAGE);
   if (!prod) {
-    return `Your stage is named ${api.stages.map((stage) => stage.name).join(", ")}. Choose Deploy API again and create a new stage named ${LAB_STAGE}.`;
+    return `Your stage is named ${dyn(api.stages.map((stage) => stage.name).join(", "))}. Choose Deploy API again and create a new stage named ${dyn(LAB_STAGE)}.`;
   }
   const deployment = stageDeployment(api, LAB_STAGE);
   const missing = deployment ? routeProblems(deployment.resources) : [];
   if (missing.length > 0) {
     return apiDone
-      ? `The ${LAB_STAGE} stage is out of date: its deployment is missing ${missing.map((entry) => entry.key).join(", ")}. Changes aren't live until you deploy again. Choose Deploy API and pick ${LAB_STAGE}.`
-      : `The ${LAB_STAGE} stage only has what existed when you deployed. Finish every method, then deploy to ${LAB_STAGE} again.`;
+      ? `The ${dyn(LAB_STAGE)} stage is out of date: its deployment is missing ${dyn(missing.map((entry) => entry.key).join(", "))}. Changes aren't live until you deploy again. Choose Deploy API and pick ${dyn(LAB_STAGE)}.`
+      : `The ${dyn(LAB_STAGE)} stage only has what existed when you deployed. Finish every method, then deploy to ${dyn(LAB_STAGE)} again.`;
   }
   return null;
 }
@@ -1242,12 +1243,12 @@ function testHint(state: ServerlessState, missing: string[]): string | null {
   }
   if (recent.status >= 500) return "The last test failed in the function. Read the response body and the logs: they name the DynamoDB error.";
   if (recent.status >= 200 && recent.status < 300 && !recent.counts) {
-    return `${recent.httpMethod} ${recent.resourcePath} worked, but it doesn't match what's deployed to ${LAB_STAGE}. Deploy the API to ${LAB_STAGE}, then test it again.`;
+    return `${dyn(recent.httpMethod)} ${dyn(recent.resourcePath)} worked, but it doesn't match what's deployed to ${dyn(LAB_STAGE)}. Deploy the API to ${dyn(LAB_STAGE)}, then test it again.`;
   }
   if (recent.status === 404 && recent.resourcePath === "/products/{id}") {
-    return `No product has the id ${recent.requestPath.split("/").pop()}. Create it with POST /products first, using the same productId.`;
+    return `No product has the id ${dyn(recent.requestPath.split("/").pop())}. Create it with POST /products first, using the same productId.`;
   }
-  return missing.length > 0 ? `Still to succeed: ${missing.join(", ")}.` : null;
+  return missing.length > 0 ? `Still to succeed: ${dyn(missing.join(", "))}.` : null;
 }
 
 export function serverlessApiAwsTasks(state: ServerlessState): LabTask[] {

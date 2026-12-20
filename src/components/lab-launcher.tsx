@@ -68,7 +68,9 @@ export function LabLauncher({ labId = "static-website" }: { labId?: LabId }) {
           </div>
         </fieldset>
 
-        <button type="button" onClick={() => router.push(option.consoleHref)} className={`${primaryButtonClass} mt-8`}>
+        {/* Replace, not push: the console takes this page's place in the history, and Exit lab
+            takes the console's, so Back from here never lands in a console the learner left. */}
+        <button type="button" onClick={() => router.replace(option.consoleHref)} className={`${primaryButtonClass} mt-8`}>
           Start the {option.name} lab
         </button>
       </section>

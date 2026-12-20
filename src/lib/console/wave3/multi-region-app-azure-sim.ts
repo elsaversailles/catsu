@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Pure, in-memory model of the Azure pieces Lab 12 (Azure) uses: a Cosmos DB
  * account with multi-region writes, a geo-redundant storage account, and an
@@ -1070,7 +1071,7 @@ export function multiRegionAppAzureTasks(state: MultiRegionState): LabTask[] {
     replicaHint = cosmosProblem ?? "Create a storage account in East US with GRS or GZRS replication.";
   } else if (!isGeoRedundant(storage.redundancy)) {
     createReplicaDone = false;
-    replicaHint = `${storage.name} uses ${storage.redundancy}. Change its replication to GRS or GZRS on the Configuration page.`;
+    replicaHint = `${dyn(storage.name)} uses ${dyn(storage.redundancy)}. Change its replication to GRS or GZRS on the Configuration page.`;
   }
 
   const routingProblem = frontDoorMissing(state);
@@ -1085,7 +1086,7 @@ export function multiRegionAppAzureTasks(state: MultiRegionState): LabTask[] {
     const served = regionsServed(lastRun);
     verifyDone = served.includes("eastus") && served.includes("westeurope");
     if (!verifyDone) {
-      verifyHint = `Only ${served.map(regionLabel).join(", ") || "no Region"} served traffic. Active-active needs both origins at priority 1 with weight 100, so North America, Europe and Asia Pacific all get an answer.`;
+      verifyHint = `Only ${dyn(served.map(regionLabel).join(", ") || "no Region")} served traffic. Active-active needs both origins at priority 1 with weight 100, so North America, Europe and Asia Pacific all get an answer.`;
     }
   }
 
@@ -1100,7 +1101,7 @@ export function multiRegionAppAzureTasks(state: MultiRegionState): LabTask[] {
     } else if (game.phase === "outage") {
       failoverHint =
         game.ordersLost > 0
-          ? `The outage lost ${game.ordersLost} orders: the data tier is not multi-region yet. Fix Cosmos DB multi-region writes with Last Writer Wins and GRS/GZRS storage, then restore and run the game day again.`
+          ? `The outage lost ${dyn(game.ordersLost)} orders: the data tier is not multi-region yet. Fix Cosmos DB multi-region writes with Last Writer Wins and GRS/GZRS storage, then restore and run the game day again.`
           : "Traffic is not fully on West Europe yet. Check the origin health and the recent requests on Overview.";
     } else if (game.phase === "restored") {
       failoverHint =

@@ -1,3 +1,5 @@
+import { hintMatching } from "@/lib/labs/guide-text-matchers";
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   AI_NAME,
@@ -155,10 +157,10 @@ describe("task 1: workbook", () => {
     });
 
     const wrongGroup = ok(saveWorkbook(state, { title: "Checkout operations", resourceGroup: "rg-shared-dashboards", items: fullWorkbook }));
-    expect(task(wrongGroup, "build-workbook")).toMatchObject({ done: false, hint: expect.stringMatching(/saved in rg-shared-dashboards/) });
+    expect(task(wrongGroup, "build-workbook")).toMatchObject({ done: false, hint: hintMatching(/saved in rg-shared-dashboards/) });
 
     const partial = ok(saveWorkbook(state, { title: "Checkout operations", resourceGroup: RESOURCE_GROUP, items: fullWorkbook.slice(0, 2) }));
-    expect(task(partial, "build-workbook")).toMatchObject({ done: false, hint: expect.stringMatching(/missing: response time/) });
+    expect(task(partial, "build-workbook")).toMatchObject({ done: false, hint: hintMatching(/missing: response time/) });
 
     const fixed = ok(saveWorkbook(partial, { id: partial.workbooks[0].id, title: "Checkout operations", resourceGroup: RESOURCE_GROUP, items: fullWorkbook }));
     expect(fixed.workbooks).toHaveLength(1);
@@ -209,7 +211,7 @@ describe("task 2: alert rule and action group", () => {
         ruleInput({ condition: { kind: "metric", metric: "requests/failed", thresholdType: "static", aggregation: "Count", operator: "GreaterThan", threshold: 10, sensitivity: "Medium" } }),
       ),
     );
-    expect(task(state, "create-alert")).toMatchObject({ done: false, hint: expect.stringMatching(/static threshold on the failed request count/) });
+    expect(task(state, "create-alert")).toMatchObject({ done: false, hint: hintMatching(/static threshold on the failed request count/) });
   });
 
   it("teaches the threshold for a fraction", () => {
@@ -217,7 +219,7 @@ describe("task 2: alert rule and action group", () => {
     const state = ok(
       createAlertRule(withActionGroup(createInitialIncidentState()), ruleInput({ condition: { kind: "log", query: fraction, measure: "rate", aggregation: "Average", operator: "GreaterThan", threshold: 5 } })),
     );
-    expect(task(state, "create-alert")).toMatchObject({ done: false, hint: expect.stringMatching(/fraction between 0 and 1, so 5% is 0.05/) });
+    expect(task(state, "create-alert")).toMatchObject({ done: false, hint: hintMatching(/fraction between 0 and 1, so 5% is 0.05/) });
   });
 
   it("is done with a failure rate rule, which fires right away", () => {
@@ -244,11 +246,11 @@ describe("task 3: KQL investigation", () => {
   it("needs the exceptions grouped so the type shows", () => {
     let state = createInitialIncidentState();
     state = runLogQuery(state, "requests | where success == false | summarize count() by name", 1440).state;
-    expect(task(state, "investigate-logs")).toMatchObject({ done: false, hint: expect.stringMatching(/not why\. Query the exceptions table/) });
+    expect(task(state, "investigate-logs")).toMatchObject({ done: false, hint: hintMatching(/not why\. Query the exceptions table/) });
     state = runLogQuery(state, "exceptions | take 5", 1440).state;
-    expect(task(state, "investigate-logs").hint).toMatch(/Group the exceptions/);
+    expect(plainGuideText(task(state, "investigate-logs").hint ?? "")).toMatch(/Group the exceptions/);
     state = runLogQuery(state, "exceptions | summarize count() by application_Version", 1440).state;
-    expect(task(state, "investigate-logs").hint).toMatch(/Add type/);
+    expect(plainGuideText(task(state, "investigate-logs").hint ?? "")).toMatch(/Add type/);
     const result = runLogQuery(state, "exceptions | summarize count() by type, outerMessage", 1440);
     expect(result.result.ok).toBe(true);
     expect(task(result.state, "investigate-logs").done).toBe(true);
@@ -266,7 +268,7 @@ describe("task 4: tracing", () => {
     const telemetry = telemetryFor(state);
     const notFound = searchTelemetry(telemetry, { ...defaultSearchFilter(), types: ["request"], resultCode: "404" })[0];
     const afterNotFound = ok(openTransaction(state, notFound.operation_Id as string));
-    expect(task(afterNotFound, "trace-request")).toMatchObject({ done: false, hint: expect.stringMatching(/returned 404/) });
+    expect(task(afterNotFound, "trace-request")).toMatchObject({ done: false, hint: hintMatching(/returned 404/) });
     const failing = searchTelemetry(telemetry, { ...defaultSearchFilter(), types: ["request"], resultCode: "500", operationName: "POST /api/checkout" })[0];
     expect(task(ok(openTransaction(afterNotFound, failing.operation_Id as string)), "trace-request").done).toBe(true);
     expect(openTransaction(state, "missing")).toMatchObject({ ok: false });
@@ -279,7 +281,7 @@ describe("task 5: fix and verify", () => {
     expect(state.production.version).toBe("2.4.0");
     expect(state.staging.version).toBe("2.5.0");
     expect(currentFix(state)).toBe("rollback");
-    expect(task(state, "fix-and-verify").hint).toMatch(/Select Refresh/);
+    expect(plainGuideText(task(state, "fix-and-verify").hint ?? "")).toMatch(/Select Refresh/);
 
     let refreshed = refreshData(state, true);
     expect(refreshed.message).toMatch(/is still fired/);
@@ -288,7 +290,7 @@ describe("task 5: fix and verify", () => {
     expect(refreshed.message).toMatch(/Alert 'checkout-failure-rate' resolved/);
     state = refreshed.state;
     expect(failureRate(telemetryFor(state), 0, 20)).toBeLessThan(5);
-    expect(task(state, "fix-and-verify")).toMatchObject({ done: false, hint: expect.stringMatching(/Open Alerts/) });
+    expect(task(state, "fix-and-verify")).toMatchObject({ done: false, hint: hintMatching(/Open Alerts/) });
     state = viewAlerts(state);
     expect(task(state, "fix-and-verify").done).toBe(true);
   });
@@ -298,9 +300,9 @@ describe("task 5: fix and verify", () => {
     const settings = (value: string) => [...base.production.settings, { name: "PAYMENT_TIMEOUT_MS", value }];
     const short = ok(saveAppSettings(base, settings("1000")));
     expect(currentFix(short)).toBeNull();
-    expect(task(short, "fix-and-verify").hint).toMatch(/is '1000', so payments that take longer still time out/);
+    expect(plainGuideText(task(short, "fix-and-verify").hint ?? "")).toMatch(/is '1000', so payments that take longer still time out/);
     const long = ok(saveAppSettings(base, settings("10000")));
-    expect(task(long, "fix-and-verify").hint).toMatch(/ties up worker threads/);
+    expect(plainGuideText(task(long, "fix-and-verify").hint ?? "")).toMatch(/ties up worker threads/);
 
     let state = ok(saveAppSettings(base, settings("3000")));
     expect(currentFix(state)).toBe("setting");
@@ -316,12 +318,12 @@ describe("task 5: fix and verify", () => {
     const state = ok(createAlertRule(withActionGroup(createInitialIncidentState()), ruleInput({ autoResolve: false })));
     const swapped = ok(swapSlots(state, "app-checkout-staging", "app-checkout"));
     const later = refreshData(refreshData(swapped).state).state;
-    expect(task(later, "fix-and-verify").hint).toMatch(/Automatically resolve alerts turned off/);
+    expect(plainGuideText(task(later, "fix-and-verify").hint ?? "")).toMatch(/Automatically resolve alerts turned off/);
   });
 
   it("asks for an alert rule before the fix can be verified", () => {
     const state = ok(swapSlots(createInitialIncidentState(), "app-checkout-staging", "app-checkout"));
-    expect(task(state, "fix-and-verify").hint).toMatch(/no alert rule to watch recover/);
+    expect(plainGuideText(task(state, "fix-and-verify").hint ?? "")).toMatch(/no alert rule to watch recover/);
     expect(swapSlots(state, "app-checkout", "app-checkout")).toMatchObject({ ok: false });
   });
 });

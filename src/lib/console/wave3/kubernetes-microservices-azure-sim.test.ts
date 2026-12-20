@@ -1,3 +1,5 @@
+
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   agcFqdn,
@@ -119,7 +121,7 @@ describe("container registry", () => {
     const state = must(setAdminUser(withCluster(), REGISTRY, true));
     const [task] = kubernetesMicroservicesAzureTasks(state);
     expect(task.done).toBe(false);
-    expect(task.hint).toMatch(/Turn off the admin user/);
+    expect(plainGuideText(task.hint ?? "")).toMatch(/Turn off the admin user/);
     expect(done(must(setAdminUser(state, REGISTRY, false)))[0]).toBe(true);
   });
 });
@@ -138,7 +140,7 @@ describe("AKS cluster", () => {
 
   it("asks for a registry before the cluster", () => {
     const [task] = kubernetesMicroservicesAzureTasks(createInitialKubernetesMicroservicesAzureState());
-    expect(task.hint).toMatch(/Container registries first/);
+    expect(plainGuideText(task.hint ?? "")).toMatch(/Container registries first/);
   });
 
   it("validates the wizard", () => {
@@ -153,7 +155,7 @@ describe("AKS cluster", () => {
 
   it("explains why one node is not highly available and accepts a scale-out", () => {
     let state = must(createCluster(withRegistry(), goodCluster({ nodeCount: 1 }), NOW));
-    expect(kubernetesMicroservicesAzureTasks(state)[0].hint).toMatch(/single point of failure/);
+    expect(plainGuideText(kubernetesMicroservicesAzureTasks(state)[0].hint ?? "")).toMatch(/single point of failure/);
     expect(error(scaleNodePool(state, CLUSTER_NAME, 0))).toMatch(/1 to 100/);
     state = must(scaleNodePool(state, CLUSTER_NAME, 3));
     expect(done(state)[0]).toBe(true);
@@ -171,7 +173,7 @@ describe("AKS cluster", () => {
     const state = must(createCluster(withRegistry(), goodCluster(overrides), NOW));
     const [task] = kubernetesMicroservicesAzureTasks(state);
     expect(task.done).toBe(false);
-    expect(task.hint).toMatch(hint);
+    expect(plainGuideText(task.hint ?? "")).toMatch(hint);
   });
 
   it("deletes a cluster so it can be recreated", () => {
@@ -296,7 +298,7 @@ describe("network policies and HPA", () => {
   it("keeps task 4 open with the wrong HPA settings", () => {
     let state = withSecured();
     state = must(saveHpa(state, { minReplicas: 1, maxReplicas: 5, targetCpu: 80 }));
-    expect(kubernetesMicroservicesAzureTasks(state)[3].hint).toMatch(/min 2, max 10/);
+    expect(plainGuideText(kubernetesMicroservicesAzureTasks(state)[3].hint ?? "")).toMatch(/min 2, max 10/);
   });
 });
 
@@ -324,7 +326,7 @@ describe("canary release", () => {
     expect(state.canary.history[0].kind).toBe("auto-rollback");
     expect(state.mesh?.virtualService.routes).toEqual([{ subset: "v1", weight: 100 }]);
     expect(findWorkload(state, "checkout-v3-broken")).toBeUndefined();
-    expect(kubernetesMicroservicesAzureTasks(state)[4].hint).toMatch(/checkout:v2/);
+    expect(plainGuideText(kubernetesMicroservicesAzureTasks(state)[4].hint ?? "")).toMatch(/checkout:v2/);
     state = must(shiftTraffic(state, { candidateTag: GOOD_TAG, stableWeight: 90, candidateWeight: 10 }, NOW));
     state = must(runCanaryAnalysis(state, NOW));
     expect(state.canary.lastAnalysis).toMatchObject({ passed: true, errorRate: 0.3 });
@@ -351,6 +353,6 @@ describe("canary release", () => {
     let state = must(shiftTraffic(withSecured(), { candidateTag: GOOD_TAG, stableWeight: 90, candidateWeight: 10 }, NOW));
     state = must(promoteCanary(must(runCanaryAnalysis(state, NOW)), NOW));
     expect(kubernetesMicroservicesAzureTasks(state)[4].done).toBe(false);
-    expect(kubernetesMicroservicesAzureTasks(state)[4].hint).toMatch(/v3-broken/);
+    expect(plainGuideText(kubernetesMicroservicesAzureTasks(state)[4].hint ?? "")).toMatch(/v3-broken/);
   });
 });

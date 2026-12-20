@@ -154,6 +154,8 @@ export interface LabFrameProps<View> {
   navGroups: NavGroup[];
   resources?: () => ProjectResource[];
   buildProject?: (documentation: ProjectDocumentation, completedAt: string) => CompletedProject;
+  /** Extra lab-guide controls by task id, for tools that belong to the lab but not to the console. */
+  taskExtras?: Record<string, ReactNode>;
   children: ReactNode;
 }
 
@@ -230,7 +232,11 @@ function SaveLine({ progress }: { progress: LabProgress }) {
   productLabel,
   resources,
   buildProject,
-}: Pick<LabFrameProps<View>, "labId" | "provider" | "tasks" | "console" | "productLabel" | "resources" | "buildProject">) {
+  taskExtras,
+}: Pick<
+  LabFrameProps<View>,
+  "labId" | "provider" | "tasks" | "console" | "productLabel" | "resources" | "buildProject" | "taskExtras"
+>) {
   const lab = getLab(labId);
   const cloud = useCloud();
   const writeUp = useWriteUp(labId, provider, tasks);
@@ -243,7 +249,10 @@ function SaveLine({ progress }: { progress: LabProgress }) {
   const mainService = cloud ? findService(provider, cloud.script.services[0]) : undefined;
 
   const tour = useLabTour({
-    enabled: Boolean(cloud?.tour),
+    available: Boolean(cloud?.tour),
+    enabled: Boolean(cloud?.tour && cloud.intro),
+    storageKey: `${labId}-${provider}`,
+    currentTask: finished ? undefined : tasks.find((task) => !task.done),
     place: cloud?.place ?? "service",
     serviceId: mainService?.id ?? "",
     serviceName: mainService?.name ?? productLabel,
@@ -303,6 +312,7 @@ function SaveLine({ progress }: { progress: LabProgress }) {
       saveStatus={saveLine || undefined}
       onStartOver={progress && !finished ? startOver : undefined}
       onShowMe={cloud?.tour && !finished ? (task) => tour.showTask(task) : undefined}
+      taskExtras={finished ? undefined : taskExtras}
       tasks={tasks}
       questions={questions}
       answers={writeUp.answers}
@@ -335,6 +345,7 @@ export function LabConsoleFrame<View>(props: LabFrameProps<View>) {
       onToggleNav={() => state.setNavOpen((open) => !open)}
       exitHref={`/labs/${labId}`}
       exitLabel={`Lab ${lab.number}`}
+      onExit={cloud?.exitLab ? () => cloud.exitLab?.(`/labs/${labId}`) : undefined}
       cloud={
         cloud
           ? {

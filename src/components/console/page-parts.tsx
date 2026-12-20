@@ -70,16 +70,21 @@ export function CompletionView({ project }: { project: CompletedProject }) {
           We saved &ldquo;{project.projectTitle}&rdquo; to your portfolio in this
           browser. It&apos;s labeled as work done in a simulated environment.
         </p>
+        {/*
+          Background utilities use `!` on purpose. The AWS frame loads Cloudscape's
+          normalize.css, which sets `a { background-color: transparent }` outside any
+          CSS layer and so beats Tailwind's layered utilities.
+        */}
         <div className="mt-5 flex flex-wrap gap-2">
           <Link
             href="/portfolio"
-            className="inline-flex h-9 items-center rounded-full bg-[#2453d4] px-4 text-[13px] font-semibold text-white hover:bg-[#1d42b0]"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-[#2453d4]! px-5 text-[15px] font-semibold text-white shadow-[0_10px_28px_-14px_rgba(36,83,212,0.8)] transition hover:bg-[#1d42b0]! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2453d4]"
           >
             View my portfolio
           </Link>
           <Link
             href="/portfolio/preview"
-            className="inline-flex h-9 items-center rounded-full border border-[#bfd0e7] bg-white px-4 text-[13px] font-semibold hover:border-[#2453d4]"
+            className="inline-flex h-12 items-center justify-center rounded-full border border-[#bfd0e7] bg-white! px-5 text-[15px] font-semibold text-[#142d4e] transition hover:border-[#2453d4] hover:text-[#1d42b0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2453d4]"
           >
             Preview project page
           </Link>

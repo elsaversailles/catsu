@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Simulator for Lab 14 on Azure: catalog and checkout move to AKS with the
  * Istio add-on, Application Gateway for Containers, network policies, an HPA
@@ -1371,18 +1372,18 @@ export function promoteCanary(state: AksShopState, now: string): SimResult {
 function clusterHint(state: AksShopState): string | null {
   const registry = state.registries[0];
   if (!registry) {
-    return `Open Container registries first and create a registry in ${RESOURCE_GROUP}. The lab's pipeline pushes the catalog and checkout images into it (simulated).`;
+    return `Open Container registries first and create a registry in ${dyn(RESOURCE_GROUP)}. The lab's pipeline pushes the catalog and checkout images into it (simulated).`;
   }
   if (registry.adminUser) {
-    return `Turn off the admin user on ${registry.name} (Access keys). The cluster pulls with its managed identity, so a shared admin password is not needed.`;
+    return `Turn off the admin user on ${dyn(registry.name)} (Access keys). The cluster pulls with its managed identity, so a shared admin password is not needed.`;
   }
   const cluster = findCluster(state, CLUSTER_NAME) ?? state.clusters[0];
-  if (!cluster) return `Open Kubernetes services and choose + Create. Name the cluster ${CLUSTER_NAME} in ${RESOURCE_GROUP}.`;
+  if (!cluster) return `Open Kubernetes services and choose + Create. Name the cluster ${dyn(CLUSTER_NAME)} in ${dyn(RESOURCE_GROUP)}.`;
   if (cluster.name !== CLUSTER_NAME || cluster.resourceGroup !== RESOURCE_GROUP) {
-    return `Name the cluster ${CLUSTER_NAME} in ${RESOURCE_GROUP}. Delete ${cluster.name} and create it again.`;
+    return `Name the cluster ${dyn(CLUSTER_NAME)} in ${dyn(RESOURCE_GROUP)}. Delete ${dyn(cluster.name)} and create it again.`;
   }
-  if (cluster.version !== KUBERNETES_VERSION) return `Use Kubernetes ${KUBERNETES_VERSION}. Delete the cluster and create it again.`;
-  if (cluster.nodePool.vmSize !== NODE_SIZE) return `Use ${NODE_SIZE} nodes. The node size can't change on an existing pool, so delete the cluster and create it again.`;
+  if (cluster.version !== KUBERNETES_VERSION) return `Use Kubernetes ${dyn(KUBERNETES_VERSION)}. Delete the cluster and create it again.`;
+  if (cluster.nodePool.vmSize !== NODE_SIZE) return `Use ${dyn(NODE_SIZE)} nodes. The node size can't change on an existing pool, so delete the cluster and create it again.`;
   if (cluster.nodePool.nodeCount === 1) {
     return "One node is a single point of failure: when it reboots for an upgrade, every pod goes down. On Node pools, scale agentpool to 3 nodes.";
   }
@@ -1401,7 +1402,7 @@ function deployHint(state: AksShopState): string | null {
   if (clusterHint(state)) return "Finish creating the AKS cluster first.";
   const catalog = findWorkload(state, "catalog");
   const checkout = findWorkload(state, "checkout");
-  if (!catalog || !checkout) return `On ${CLUSTER_NAME}, open Kubernetes resources, choose Apply manifest and start from the manifest template.`;
+  if (!catalog || !checkout) return `On ${dyn(CLUSTER_NAME)}, open Kubernetes resources, choose Apply manifest and start from the manifest template.`;
   if (state.services.length < 2) return "Add the catalog and checkout Services on port 8080.";
   return null;
 }

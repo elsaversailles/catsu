@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addContainer,
@@ -180,7 +181,7 @@ describe("streaming analytics Azure simulator", () => {
       state = ok(addContainer(state, ACCOUNT, container, NOW));
     }
     expect(task(state, "route-to-lake").done).toBe(false);
-    expect(task(state, "route-to-lake").hint).toMatch(/errors/);
+    expect(plainGuideText(task(state, "route-to-lake").hint ?? "")).toMatch(/errors/);
     state = ok(addContainer(state, ACCOUNT, ERRORS_CONTAINER, NOW));
     expect(findContainer(findStorageAccount(state, ACCOUNT), ERRORS_CONTAINER)?.name).toBe("errors");
   });
@@ -204,7 +205,7 @@ describe("streaming analytics Azure simulator", () => {
       serialization: "JSON",
     }, NOW));
     expect(task(state, "route-to-lake").done).toBe(false);
-    expect(task(state, "route-to-lake").hint).toMatch(/click-out/);
+    expect(plainGuideText(task(state, "route-to-lake").hint ?? "")).toMatch(/click-out/);
     expect(error(addJobOutput(state, JOB_NAME, {
       name: OUTPUT_ALIAS,
       sink: "Data Lake Storage Gen2",
@@ -249,7 +250,7 @@ describe("streaming analytics Azure simulator", () => {
     const state = withWorkspace();
     expect(task(state, "catalog-data").done).toBe(true);
     expect(error(validatePipeline(state, WORKSPACE, NOW))).toMatch(/Send a sample batch/);
-    expect(task(state, "verify-results").hint).toMatch(/Data generator/);
+    expect(plainGuideText(task(state, "verify-results").hint ?? "")).toMatch(/Data generator/);
   });
 
   it("queries the lake with Synapse, sends a mixed batch and produces a green report", () => {
@@ -288,7 +289,7 @@ describe("streaming analytics Azure simulator", () => {
 
     const beforeValidation = task(state, "verify-results");
     expect(beforeValidation.done).toBe(false);
-    expect(beforeValidation.hint).toMatch(/Pipeline validation/);
+    expect(plainGuideText(beforeValidation.hint ?? "")).toMatch(/Pipeline validation/);
     state = ok(validatePipeline(state, WORKSPACE, NOW));
     expect(task(state, "verify-results").done).toBe(true);
     const report = state.workspaces[0].validationReport!;

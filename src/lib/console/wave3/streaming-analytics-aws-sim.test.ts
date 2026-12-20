@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   AGGREGATE_QUERY,
@@ -207,7 +208,7 @@ describe("Kinesis data streams", () => {
   it("needs a producer run and two shards before the task is done", () => {
     const state = withStream();
     expect(streamingAnalyticsAwsTasks(state)[0].done).toBe(false);
-    expect(streamingAnalyticsAwsTasks(state)[0].hint).toContain("run the data generator");
+    expect(plainGuideText(streamingAnalyticsAwsTasks(state)[0].hint ?? "")).toContain("run the data generator");
     const threeShards = withStream(createInitialStreamingAnalyticsState(), 3);
     const run = ok(runProducer(threeShards, { partitionKey: "all" }, NOW));
     expect(run.producer.shardMetrics).toEqual([1180, 10, 10]);
@@ -430,7 +431,7 @@ describe("Managed Flink application", () => {
     state = ok(runFlinkApplication(state, APP_NAME, NOW));
     expect(labApp(state)?.lateCount).toBe(0);
     expect(streamingAnalyticsAwsTasks(state)[2].done).toBe(false);
-    expect(streamingAnalyticsAwsTasks(state)[2].hint).toContain("late-record side output");
+    expect(plainGuideText(streamingAnalyticsAwsTasks(state)[2].hint ?? "")).toContain("late-record side output");
   });
 });
 
@@ -490,7 +491,7 @@ describe("Glue crawler and Athena", () => {
     state = ok(runCrawler(state, CRAWLER_NAME, NOW));
     expect(findTable(state, DATABASE_NAME, TABLE_NAME)).toBeUndefined();
     expect(streamingAnalyticsAwsTasks(state)[3].done).toBe(false);
-    expect(streamingAnalyticsAwsTasks(state)[3].hint).toContain("curated data");
+    expect(plainGuideText(streamingAnalyticsAwsTasks(state)[3].hint ?? "")).toContain("curated data");
   });
 
   it("teaches Athena database and partition filters", () => {
@@ -580,7 +581,7 @@ describe("pipeline report, tasks and resources", () => {
     let state = fullyBuilt();
     state = { ...state, athena: { ...state.athena, aggregate: { ran: false, result: null } } };
     expect(streamingAnalyticsAwsTasks(state)[4].done).toBe(false);
-    expect(streamingAnalyticsAwsTasks(state)[4].hint).toContain("Aggregate check");
+    expect(plainGuideText(streamingAnalyticsAwsTasks(state)[4].hint ?? "")).toContain("Aggregate check");
   });
 
   it("lists the six project resources", () => {

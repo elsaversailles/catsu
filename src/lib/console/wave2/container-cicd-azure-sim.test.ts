@@ -1,3 +1,5 @@
+import { hintMatching } from "@/lib/labs/guide-text-matchers";
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   activeRevision,
@@ -139,7 +141,7 @@ describe("container registry", () => {
 
   it("turns the task off while the admin user is enabled", () => {
     const state = ok(setAdminUser(withRegistry(), "crbookingwebva", true, NOW));
-    expect(task(state, "create-registry")).toMatchObject({ done: false, hint: expect.stringMatching(/Access keys/) });
+    expect(task(state, "create-registry")).toMatchObject({ done: false, hint: hintMatching(/Access keys/) });
     expect(done(ok(setAdminUser(state, "crbookingwebva", false, NOW)))[0]).toBe(true);
   });
 });
@@ -152,7 +154,7 @@ describe("container app", () => {
     expect(app.revisions).toHaveLength(1);
     expect(appUrl(state, app)).toMatch(/^https:\/\/ca-booking-web\.[a-z]+-[0-9a-f]{8}\.eastus\.azurecontainerapps\.io$/);
     expect(registryRoleAssignments(state, findRegistry(state, "crbookingwebva")!)).toEqual([expect.objectContaining({ role: "AcrPull", principal: "ca-booking-web" })]);
-    expect(task(state, "create-container-app")).toMatchObject({ done: false, hint: expect.stringMatching(/min replicas to 1/) });
+    expect(task(state, "create-container-app")).toMatchObject({ done: false, hint: hintMatching(/min replicas to 1/) });
     expect(done(withApp())).toEqual([true, true, false, false, false]);
   });
 
@@ -174,16 +176,16 @@ describe("container app", () => {
     state = ok(updateScale(state, "ca-booking-web", { min: "1", max: "3" }, NOW));
     const app = findApp(state, "ca-booking-web")!;
     expect(revisionHealth(app, activeRevision(app)!)).toMatchObject({ status: "Failed", message: expect.stringMatching(/TargetPort 80 does not match the listening port 8080/) });
-    expect(task(state, "create-container-app")).toMatchObject({ done: false, hint: expect.stringMatching(/TargetPort 80/) });
+    expect(task(state, "create-container-app")).toMatchObject({ done: false, hint: hintMatching(/TargetPort 80/) });
     state = ok(updateIngress(state, "ca-booking-web", { enabled: true, traffic: "anywhere", targetPort: String(APP_PORT), insecure: false }, NOW));
     expect(done(state)[1]).toBe(true);
   });
 
   it("flags the quickstart image and internal ingress", () => {
     const quick = ok(createContainerApp(withRegistry(), goodApp({ useQuickstart: true, targetPort: "80" }), NOW));
-    expect(task(quick, "create-container-app").hint).toMatch(/quickstart image/);
+    expect(plainGuideText(task(quick, "create-container-app").hint ?? "")).toMatch(/quickstart image/);
     const internal = ok(createContainerApp(withRegistry(), goodApp({ ingressTraffic: "environment" }), NOW));
-    expect(task(internal, "create-container-app").hint).toMatch(/Accepting traffic from anywhere/);
+    expect(plainGuideText(task(internal, "create-container-app").hint ?? "")).toMatch(/Accepting traffic from anywhere/);
   });
 
   it("creates a new revision for scale changes and validates them", () => {
@@ -233,14 +235,14 @@ describe("continuous deployment", () => {
   it("fails the build for a wrong Dockerfile path and explains it", () => {
     const state = withCd({ dockerfile: "./docker/Dockerfile" });
     expect(state.runs[0].status).toBe("failure");
-    expect(task(state, "connect-workflow")).toMatchObject({ done: false, hint: expect.stringMatching(/open docker\/Dockerfile: no such file/) });
+    expect(task(state, "connect-workflow")).toMatchObject({ done: false, hint: hintMatching(/open docker\/Dockerfile: no such file/) });
     const fixed = ok(commitWorkflow(state, state.workflow!.text.replace("./docker/Dockerfile", "./Dockerfile"), "Fix the Dockerfile path", NOW));
     expect(done(fixed)[2]).toBe(true);
   });
 
   it("asks for main when another branch is chosen", () => {
     const state = withCd({ branch: "develop" });
-    expect(task(state, "connect-workflow").hint).toMatch(/team ships from main/);
+    expect(plainGuideText(task(state, "connect-workflow").hint ?? "")).toMatch(/team ships from main/);
     const reconnected = ok(disconnectContinuousDeployment(state, "ca-booking-web", NOW));
     expect(reconnected.workflow).toBeNull();
     expect(done(ok(connectContinuousDeployment(reconnected, "ca-booking-web", cdInput(reconnected), NOW)))[2]).toBe(true);
@@ -276,11 +278,11 @@ describe("workflow file", () => {
   it("explains a missing needs and a broken test job", () => {
     const state = withCd();
     const parallel = ok(commitWorkflow(state, gatedText(state.workflow!.text, { needs: false }), "Add tests", NOW));
-    expect(task(parallel, "add-tests").hint).toMatch(/start at the same time/);
+    expect(plainGuideText(task(parallel, "add-tests").hint ?? "")).toMatch(/start at the same time/);
     const noInstall = ok(commitWorkflow(state, gatedText(state.workflow!.text).replace("      - run: npm ci\n", ""), "Add tests", NOW));
     expect(noInstall.runs[1].jobs[0].steps.find((step) => step.status === "failure")!.log).toContain("sh: 1: jest: not found");
     expect(noInstall.runs[1].jobs[1].status).toBe("skipped");
-    expect(task(noInstall, "add-tests").hint).toMatch(/npm ci/);
+    expect(plainGuideText(task(noInstall, "add-tests").hint ?? "")).toMatch(/npm ci/);
   });
 
   it("marks the gate done and runs test before build-and-deploy", () => {
@@ -311,7 +313,7 @@ describe("shipping a change", () => {
     expect(failed).toMatchObject({ status: "failure", testsFailed: true, deployedRevision: null });
     expect(failed.jobs.map((job) => job.status)).toEqual(["failure", "skipped"]);
     expect(activeRevision(findApp(state, "ca-booking-web")!)!.name).toBe(before);
-    expect(task(state, "ship-change")).toMatchObject({ done: false, hint: expect.stringMatching(/Now push the fix/) });
+    expect(task(state, "ship-change")).toMatchObject({ done: false, hint: hintMatching(/Now push the fix/) });
 
     state = ok(pushCommit(state, "fix", NOW));
     const shipped = state.runs[state.runs.length - 1];
@@ -338,7 +340,7 @@ describe("shipping a change", () => {
     expect(run.testsFailed).toBe(true);
     expect(run.deployedRevision).not.toBeNull();
     expect(activeRevision(findApp(state, "ca-booking-web")!)!.failingTests).toBe(true);
-    expect(task(state, "ship-change").hint).toMatch(/even though a test failed/);
+    expect(plainGuideText(task(state, "ship-change").hint ?? "")).toMatch(/even though a test failed/);
   });
 
   it("refuses a fix when nothing is broken", () => {

@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   cosmosLabTasks,
@@ -66,7 +67,7 @@ describe("accounts", () => {
     const provisioned = unwrap(createAccount(createInitialCosmosState(), { ...account, capacityMode: "provisioned", freeTier: true }, now));
     expect(provisioned.accounts[0].freeTier).toBe(true);
     expect(done(provisioned)["create-account"]).toBe(false);
-    expect(hint(provisioned, "create-account")).toMatch(/can't be switched to serverless/);
+    expect(plainGuideText(hint(provisioned, "create-account") ?? "")).toMatch(/can't be switched to serverless/);
     const recreated = unwrap(createAccount(unwrap(deleteAccount(provisioned, "bakery-orders-db")), { ...account, newResourceGroup: false }, now));
     expect(done(recreated)["create-account"]).toBe(true);
     expect(recreated.accounts[0].freeTier).toBe(false);
@@ -82,7 +83,7 @@ describe("containers and items", () => {
     });
     state = unwrap(createContainer(state, "bakery-orders-db", { ...container, partitionKey: "/orderDate" }, now));
     expect(done(state)["create-container"]).toBe(false);
-    expect(hint(state, "create-container")).toMatch(/can't be changed/);
+    expect(plainGuideText(hint(state, "create-container") ?? "")).toMatch(/can't be changed/);
     expect(createContainer(state, "bakery-orders-db", { ...container, databaseMode: "existing" }, now)).toEqual({
       ok: false,
       error: "Resource with specified id or name already exists.",
@@ -106,7 +107,7 @@ describe("containers and items", () => {
     state = unwrap(save(state, { id: "1", customerId: "cust-002" }));
     state = unwrap(save(state, { id: "9", item: "Muffin" }));
     expect(done(state)["add-items"]).toBe(false);
-    expect(hint(state, "add-items")).toMatch(/have no customerId/);
+    expect(plainGuideText(hint(state, "add-items") ?? "")).toMatch(/have no customerId/);
 
     const saved = findContainer(state.accounts[0], "BakeryDB", "Orders")!;
     const shown = withSystemProperties(saved, "abc", saved.items[0]);
@@ -126,7 +127,7 @@ describe("queries", () => {
   it("charges fewer RUs for a single-partition query", () => {
     let state = withItems();
     state = unwrap(runQuery(state, "bakery-orders-db", "BakeryDB", "Orders", "SELECT * FROM c"));
-    expect(hint(state, "query-items")).toMatch(/read every partition/);
+    expect(plainGuideText(hint(state, "query-items") ?? "")).toMatch(/read every partition/);
     state = unwrap(runQuery(state, "bakery-orders-db", "BakeryDB", "Orders", "SELECT * FROM c WHERE c.customerId = 'cust-001' ORDER BY c.orderDate"));
     const [cross, single] = state.queries;
     expect(cross.stats).toMatchObject({ outputCount: 3, crossPartition: true });
@@ -135,7 +136,7 @@ describe("queries", () => {
     expect(single.stats.requestCharge).toBeLessThan(cross.stats.requestCharge);
     // The task also needs the learner to look at the request charge.
     expect(done(state)["query-items"]).toBe(false);
-    expect(hint(state, "query-items")).toMatch(/Query Stats/);
+    expect(plainGuideText(hint(state, "query-items") ?? "")).toMatch(/Query Stats/);
     state = viewQueryStats(state, 1);
     expect(done(state)["query-items"]).toBe(true);
     expect(cosmosProjectResources(state).find((item) => item.label === "Query")?.value).toMatch(/2 items, [\d.]+ RUs \(single partition\)/);

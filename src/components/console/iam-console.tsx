@@ -28,7 +28,6 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   ACCOUNT_ID,
   assignRootMfa,
-  AUTHENTICATOR_CODES,
   createGroup,
   createInitialIamState,
   createUser,
@@ -59,10 +58,14 @@ import {
   type MfaDeviceType,
   type PasswordPolicy,
 } from "@/lib/console/iam-sim";
+import { generateSecret, otpauthUri } from "@/lib/console/totp";
 import { AwsConsoleFrame } from "./aws/aws-frame";
 import { ConfirmModal, Crumbs, Details, NOT_IN_LAB, Status } from "./aws/aws-ui";
 import type { NavGroup } from "./console-shell";
 import { nowIso, useConsole, useLabState, type Flash } from "./kit";
+import { PhoneOverlay, PhoneToggleButton } from "./phone/phone-overlay";
+import { PhoneProvider } from "./phone/phone-context";
+import { ScannableQr } from "./phone/qr-code";
 
 type UserTab = "permissions" | "groups" | "security";
 
@@ -143,7 +146,17 @@ function wizardStrings(title: string, submitButton: string) {
   };
 }
 
+/** The console, with a simulated phone beside it for the lab's authenticator app. The phone is not part of the lab. */
 export function IamConsole() {
+  return (
+    <PhoneProvider>
+      <IamConsoleBody />
+      <PhoneOverlay />
+    </PhoneProvider>
+  );
+}
+
+function IamConsoleBody() {
   const [sim, setSim] = useLabState<IamState>(createInitialIamState);
   const [dialog, setDialog] = useState<Dialog>(null);
   const state = useConsole<View>({ name: "dashboard" }, { entries: { iam: { name: "dashboard" } } });
@@ -311,6 +324,7 @@ export function IamConsole() {
       regionLabel="Global"
       navGroups={navGroups}
       resources={() => iamProjectResources(sim)}
+      taskExtras={{ "root-mfa": <PhoneToggleButton /> }}
     >
       {content}
 
@@ -444,50 +458,27 @@ function DashboardView({ sim, go }: { sim: IamState; go: (view: View) => void })
   );
 }
 
-/** The simulated authenticator's QR code: decoration only. */
-function FakeQrCode() {
-  return (
-    <div
-      aria-hidden="true"
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(7, 1fr)",
-        gap: 2,
-        width: 112,
-        height: 112,
-        padding: 8,
-        background: "#fff",
-        border: "1px solid #d1d5db",
-        borderRadius: 4,
-      }}
-    >
-      {Array.from({ length: 49 }, (_, index) => (
-        <span key={index} style={{ background: (index * 7 + (index % 5)) % 3 === 0 ? "#0f1b2a" : "#fff" }} />
-      ))}
-    </div>
-  );
-}
-
 function AssignMfaView({
   go,
   onAssign,
 }: {
   go: (view: View) => void;
-  onAssign: (input: { deviceName: string; type: MfaDeviceType; code1: string; code2: string }) => string | null;
+  onAssign: (input: { deviceName: string; type: MfaDeviceType; secret: string; code1: string; code2: string }) => string | null;
 }) {
   const [step, setStep] = useState(0);
   const [deviceName, setDeviceName] = useState("");
   const [type, setType] = useState<MfaDeviceType>("authenticator");
+  // The key behind this device's QR code. AWS makes a new one each time the wizard starts.
+  const [secret] = useState(generateSecret);
   const [code1, setCode1] = useState("");
   const [code2, setCode2] = useState("");
-  const [shown, setShown] = useState(1);
   const [stepError, setStepError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cancel = () => go({ name: "dashboard" });
 
   const validate = (current: number) =>
     current === 0
-      ? (validateMfaDeviceName(deviceName) ?? (type !== "authenticator" ? "This lab uses the simulated authenticator app. Choose Authenticator app." : null))
+      ? (validateMfaDeviceName(deviceName) ?? (type !== "authenticator" ? "This lab uses an authenticator app. Choose Authenticator app." : null))
       : null;
 
   function navigate(target: number) {
@@ -511,7 +502,7 @@ function AssignMfaView({
           const problem = validate(step);
           setStepError(problem);
           if (!problem) {
-            setError(onAssign({ deviceName, type, code1, code2 }));
+            setError(onAssign({ deviceName, type, secret, code1, code2 }));
           }
         }}
         i18nStrings={wizardStrings("Assign MFA device", "Add MFA")}
@@ -564,30 +555,27 @@ function AssignMfaView({
                 <SpaceBetween size="l">
                   <div>
                     <Box variant="strong">1. Install a compatible application on your mobile device or computer.</Box>
-                    <Box color="text-body-secondary">In this lab, a simulated authenticator app is shown below.</Box>
+                    <Box color="text-body-secondary">
+                      The phone at the bottom left of your screen has an Authenticator app. It stands in for your own phone and is not part of the AWS console.
+                    </Box>
                   </div>
                   <SpaceBetween size="s">
                     <Box variant="strong">2. Use your authenticator app to scan the QR code.</Box>
-                    <SpaceBetween direction="horizontal" size="l" alignItems="center">
-                      <FakeQrCode />
-                      <div>
-                        <Box variant="awsui-key-label">Simulated authenticator</Box>
-                        <Box color="text-body-secondary">root@sandbox ({deviceName || "device"})</Box>
-                        <div aria-live="polite">
-                          <Box variant="awsui-value-large" fontWeight="bold">
-                            {AUTHENTICATOR_CODES[shown - 1]}
-                          </Box>
-                        </div>
-                        {shown === 1 && (
-                          <Button variant="inline-link" onClick={() => setShown(2)}>
-                            Wait 30 seconds for the next code
-                          </Button>
-                        )}
-                      </div>
-                    </SpaceBetween>
+                    <ScannableQr
+                      payload={otpauthUri({
+                        issuer: "Amazon Web Services",
+                        account: `${deviceName.trim() || "root-account-mfa-device"}@${ACCOUNT_ID}`,
+                        secret,
+                      })}
+                    />
                   </SpaceBetween>
                   <SpaceBetween size="s">
-                    <Box variant="strong">3. Type two consecutive MFA codes below.</Box>
+                    <div>
+                      <Box variant="strong">3. Type two consecutive MFA codes below.</Box>
+                      <Box color="text-body-secondary">
+                        The app shows a new code every 30 seconds. Enter the current code, wait for the next one, then enter that.
+                      </Box>
+                    </div>
                     <SpaceBetween direction="horizontal" size="m">
                       <FormField label="MFA code 1">
                         <Input inputMode="numeric" value={code1} onChange={({ detail }) => setCode1(detail.value)} autoComplete="one-time-code" />

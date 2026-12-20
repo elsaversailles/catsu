@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   activeInstances,
@@ -100,9 +101,9 @@ describe("asg-sim", () => {
 
   it("hints when the group is in one zone with a min of 1, and fixes it from the details page", () => {
     let state = unwrap(createGroup(createInitialAsgState(), { ...defaultCreateGroupInput(), name: "web-asg", azs: ["us-east-1a"] }, now));
-    expect(asgLabTasks(state)[0].hint).toMatch(/uses only us-east-1a/);
+    expect(plainGuideText(asgLabTasks(state)[0].hint ?? "")).toMatch(/uses only us-east-1a/);
     state = unwrap(updateGroupNetwork(state, "web-asg", ["us-east-1a", "us-east-1b"], now));
-    expect(asgLabTasks(state)[0].hint).toMatch(/min desired capacity is 1/);
+    expect(plainGuideText(asgLabTasks(state)[0].hint ?? "")).toMatch(/min desired capacity is 1/);
     state = unwrap(updateGroupSize(state, "web-asg", { desired: 2, min: 2, max: 4 }, now));
     expect(done(state)["create-asg"]).toBe(true);
     expect(activeInstances(findGroup(state, "web-asg")!).map((instance) => instance.az).sort()).toEqual(["us-east-1a", "us-east-1b"]);
@@ -112,7 +113,7 @@ describe("asg-sim", () => {
     expect(createLoadBalancer(state, { name: "web-alb", scheme: "internet-facing", azs: ["us-east-1a"], targetGroup: "web-tg" }, now)).toMatchObject({ ok: false });
     state = unwrap(createLoadBalancer(state, { name: "web-alb", scheme: "internet-facing", azs: ["us-east-1a", "us-east-1b"], targetGroup: "web-tg" }, now));
     state = unwrap(setGroupTargetGroups(state, "web-asg", ["web-tg"]));
-    expect(asgLabTasks(state)[1].hint).toMatch(/EC2 health checks only/);
+    expect(plainGuideText(asgLabTasks(state)[1].hint ?? "")).toMatch(/EC2 health checks only/);
     state = unwrap(setGroupHealthChecks(state, "web-asg", { elb: true, gracePeriod: 300 }));
     expect(done(state)["attach-alb"]).toBe(true);
   });
@@ -122,7 +123,7 @@ describe("asg-sim", () => {
     const policy = { name: "cpu50", type: "StepScaling" as const, metric: "ASGAverageCPUUtilization" as const, target: 50, warmup: 300, disableScaleIn: false };
     expect(createScalingPolicy(state, "web-asg", policy)).toMatchObject({ ok: false, error: expect.stringMatching(/CloudWatch alarm/) });
     state = unwrap(createScalingPolicy(state, "web-asg", { ...policy, type: "TargetTrackingScaling", target: 95 }));
-    expect(asgLabTasks(state)[2].hint).toMatch(/too high/);
+    expect(plainGuideText(asgLabTasks(state)[2].hint ?? "")).toMatch(/too high/);
     state = unwrap(createScalingPolicy(state, "web-asg", { ...policy, name: "cpu60", type: "TargetTrackingScaling", target: 60 }));
     expect(done(state)["scaling-policy"]).toBe(true);
   });
@@ -163,7 +164,7 @@ describe("asg-sim", () => {
     expect(findGroup(state, "web-asg")!.activities[0].status).toBe("Failed");
     state = openSite(state, "web-alb").state;
     expect(done(state)["az-outage"]).toBe(false);
-    expect(asgLabTasks(state)[3].hint).toMatch(/503/);
+    expect(plainGuideText(asgLabTasks(state)[3].hint ?? "")).toMatch(/503/);
   });
 
   it("validates topics and only accepts an UnHealthyHostCount alarm with email", () => {
@@ -173,7 +174,7 @@ describe("asg-sim", () => {
     expect(createAlarm(state, alarmInput, now)).toMatchObject({ ok: false, error: expect.stringMatching(/SNS topic/) });
     state = unwrap(createTopic(state, { name: "web-alerts", emails: "me@example.com" }));
     state = unwrap(createAlarm(state, { ...alarmInput, metric: "HealthyHostCount", comparison: "LessThanThreshold", threshold: "2" }, now));
-    expect(asgLabTasks(state)[4].hint).toMatch(/watches HealthyHostCount/);
+    expect(plainGuideText(asgLabTasks(state)[4].hint ?? "")).toMatch(/watches HealthyHostCount/);
     expect(createAlarm(state, { ...alarmInput, name: state.alarms[0].name }, now)).toMatchObject({ ok: false });
   });
 });

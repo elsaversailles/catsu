@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Azure Cosmos DB for NoSQL that Lab 4
  * uses: accounts (capacity mode and backup policy), databases, containers with
@@ -692,16 +693,16 @@ function containerHint(account: CosmosAccount): string | null {
   const database = findDatabase(account, LAB_DATABASE) ?? account.databases.find((item) => item.id.toLowerCase() === LAB_DATABASE.toLowerCase());
   const anyContainer = account.databases.flatMap((item) => item.containers)[0];
   if (!database) {
-    return anyContainer ? `Create the container in a database named ${LAB_DATABASE}. Database ids are case-sensitive.` : null;
+    return anyContainer ? `Create the container in a database named ${dyn(LAB_DATABASE)}. Database ids are case-sensitive.` : null;
   }
   if (database.id !== LAB_DATABASE) {
-    return `Name the database ${LAB_DATABASE}. Database ids are case-sensitive.`;
+    return `Name the database ${dyn(LAB_DATABASE)}. Database ids are case-sensitive.`;
   }
   const container = database.containers.find((item) => item.id === LAB_CONTAINER);
   if (!container) {
-    return database.containers.length ? `Name the container ${LAB_CONTAINER}. Container ids are case-sensitive.` : null;
+    return database.containers.length ? `Name the container ${dyn(LAB_CONTAINER)}. Container ids are case-sensitive.` : null;
   }
-  return `Orders uses the partition key ${container.partitionKey}. The app reads orders by customer, so /customerId keeps each customer's orders in one partition. A container's partition key can't be changed: delete the container and create it again.`;
+  return `Orders uses the partition key ${dyn(container.partitionKey)}. The app reads orders by customer, so /customerId keeps each customer's orders in one partition. A container's partition key can't be changed: delete the container and create it again.`;
 }
 
 export function cosmosLabTasks(state: CosmosState): LabTask[] {
@@ -725,11 +726,11 @@ export function cosmosLabTasks(state: CosmosState): LabTask[] {
   let itemsHint: string | null = null;
   if (container && !itemsDone && items.length > 0) {
     if (missing > 0) {
-      itemsHint = `${missing} item(s) have no customerId. Every order needs a customerId, so it's stored in that customer's partition.`;
+      itemsHint = `${dyn(missing)} item(s) have no customerId. Every order needs a customerId, so it's stored in that customer's partition.`;
     } else if (withCustomer.length >= 3) {
       itemsHint = "Every item has a different customerId. Add a second order for one customer.";
     } else {
-      itemsHint = `The container has ${items.length} item(s). Add at least three orders, two of them for the same customer.`;
+      itemsHint = `The container has ${dyn(items.length)} item(s). Add at least three orders, two of them for the same customer.`;
     }
   }
 
@@ -740,7 +741,7 @@ export function cosmosLabTasks(state: CosmosState): LabTask[] {
     queryHint =
       lastRun.partitionValue === null
         ? "That query read every partition. Add a filter like WHERE c.customerId = \"cust-001\" so it reads only one customer's partition."
-        : `Your last query returned ${lastRun.stats.outputCount} item(s). Filter on a customer with two or more orders${busiest && busiest[1] >= 2 ? `, like ${busiest[0]}` : ""}.`;
+        : `Your last query returned ${dyn(lastRun.stats.outputCount)} item(s). Filter on a customer with two or more orders${dyn(busiest && busiest[1] >= 2 ? `, like ${busiest[0]}` : "")}.`;
   }
 
   return [
@@ -751,7 +752,7 @@ export function cosmosLabTasks(state: CosmosState): LabTask[] {
       done: Boolean(account),
       hint:
         !account && provisioned
-          ? `${provisioned.name} uses provisioned throughput, and an account can't be switched to serverless. Delete it and create a new account with Serverless.`
+          ? `${dyn(provisioned.name)} uses provisioned throughput, and an account can't be switched to serverless. Delete it and create a new account with Serverless.`
           : null,
     },
     {

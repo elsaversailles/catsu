@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Pure simulator for Lab 15 (landing-zone) on AWS.
  *
@@ -1102,11 +1103,11 @@ const PLACEMENT: Array<[string, string]> = [
 
 function structureHint(state: LandingZoneState): string | null {
   const missingOu = OU_NAMES.find((name) => !findOu(state, name));
-  if (missingOu) return `Create the ${missingOu} OU directly under Root with Create organizational unit.`;
+  if (missingOu) return `Create the ${dyn(missingOu)} OU directly under Root with Create organizational unit.`;
   for (const [account, ou] of PLACEMENT) {
     const entry = findAccount(state, account);
-    if (!entry) return `Add an AWS account named ${account} with its own unique email address.`;
-    if (!inOu(state, account, ou)) return `Move ${account} from ${targetName(state, entry.parentId)} to the ${ou} OU.`;
+    if (!entry) return `Add an AWS account named ${dyn(account)} with its own unique email address.`;
+    if (!inOu(state, account, ou)) return `Move ${dyn(account)} from ${dyn(targetName(state, entry.parentId))} to the ${dyn(ou)} OU.`;
   }
   return null;
 }
@@ -1122,14 +1123,14 @@ function trailHint(state: LandingZoneState): string | null {
     if (!state.buckets.some((bucket) => bucket.cloudTrailPolicy)) {
       return "Open the log bucket's Permissions tab in S3 and choose Apply recommended policy so CloudTrail can write to it.";
     }
-    return `In CloudTrail, choose Create trail and name it ${LAB_TRAIL}.`;
+    return `In CloudTrail, choose Create trail and name it ${dyn(LAB_TRAIL)}.`;
   }
-  if (!trail.organizationTrail) return `${LAB_TRAIL} only logs the management account. Delete it and recreate it with Enable for all accounts in my organization.`;
-  if (!trail.allRegions) return `${LAB_TRAIL} logs one Region. Recreate it as a multi-Region trail so activity in every Region is recorded.`;
-  if (!trail.readEvents || !trail.writeEvents) return `${LAB_TRAIL} must log both Read and Write management events. Recreate it with both selected.`;
-  if (!trail.logFileValidation) return `Turn on log file validation for ${LAB_TRAIL} so you can prove logs weren't changed. Recreate the trail with it enabled.`;
+  if (!trail.organizationTrail) return `${dyn(LAB_TRAIL)} only logs the management account. Delete it and recreate it with Enable for all accounts in my organization.`;
+  if (!trail.allRegions) return `${dyn(LAB_TRAIL)} logs one Region. Recreate it as a multi-Region trail so activity in every Region is recorded.`;
+  if (!trail.readEvents || !trail.writeEvents) return `${dyn(LAB_TRAIL)} must log both Read and Write management events. Recreate it with both selected.`;
+  if (!trail.logFileValidation) return `Turn on log file validation for ${dyn(LAB_TRAIL)} so you can prove logs weren't changed. Recreate the trail with it enabled.`;
   const bucket = findBucket(state, trail.bucket);
-  if (!bucket?.blockPublicAccess) return `Turn on Block all public access for ${trail.bucket}. Audit logs must never be public.`;
+  if (!bucket?.blockPublicAccess) return `Turn on Block all public access for ${dyn(trail.bucket)}. Audit logs must never be public.`;
   return null;
 }
 
@@ -1139,15 +1140,15 @@ function securityHint(state: LandingZoneState): string | null {
   const audit = findAccount(state, "audit");
   if (!state.configRecording) return "In Config, turn on recording (simulated) so every account records resource changes.";
   const aggregator = state.aggregators.find((entry) => entry.name === LAB_AGGREGATOR);
-  if (!aggregator) return `In Config, create the aggregator ${LAB_AGGREGATOR} in the audit account with Add my organization as the source.`;
-  if (aggregator.sourceType !== "organization") return `${LAB_AGGREGATOR} lists individual accounts. Recreate it with Add my organization so new accounts are included automatically.`;
-  if (!audit || aggregator.accountId !== audit.id) return `Create ${LAB_AGGREGATOR} in the audit account, not ${targetName(state, aggregator.accountId)}. Security tooling belongs in audit.`;
-  if (!aggregator.allRegions) return `${LAB_AGGREGATOR} should include all current and future AWS Regions.`;
+  if (!aggregator) return `In Config, create the aggregator ${dyn(LAB_AGGREGATOR)} in the audit account with Add my organization as the source.`;
+  if (aggregator.sourceType !== "organization") return `${dyn(LAB_AGGREGATOR)} lists individual accounts. Recreate it with Add my organization so new accounts are included automatically.`;
+  if (!audit || aggregator.accountId !== audit.id) return `Create ${dyn(LAB_AGGREGATOR)} in the audit account, not ${dyn(targetName(state, aggregator.accountId))}. Security tooling belongs in audit.`;
+  if (!aggregator.allRegions) return `${dyn(LAB_AGGREGATOR)} should include all current and future AWS Regions.`;
   if (!state.guardDuty.enabled) return "In GuardDuty, choose Enable GuardDuty.";
   if (!audit || state.guardDuty.delegatedAdmin !== audit.id) {
     return state.guardDuty.delegatedAdmin
       ? "Make the audit account the GuardDuty delegated administrator, not the log-archive or workload accounts."
-      : `In GuardDuty, open Delegated administrator and delegate the audit account${audit ? ` (${audit.id})` : ""}.`;
+      : `In GuardDuty, open Delegated administrator and delegate the audit account${dyn(audit ? ` (${audit.id})` : "")}.`;
   }
   return null;
 }
@@ -1233,19 +1234,19 @@ function guardrailHint(state: LandingZoneState): string | null {
   }
   if (!state.policySimulation) return "On the Policies page, choose Run policy simulation (simulated) to test the guardrails in prod.";
   const off = state.policySimulation.find((outcome) => !outcome.asExpected);
-  if (off) return `The simulation result for "${off.label}" was ${off.decision}. Fix the policies, then run the simulation again.`;
+  if (off) return `The simulation result for "${dyn(off.label)}" was ${dyn(off.decision)}. Fix the policies, then run the simulation again.`;
   return null;
 }
 
 function complianceHint(state: LandingZoneState): string | null {
   if (!state.complianceRun) return "On the Compliance page, choose Run compliance check.";
-  if (!state.remediations.includes("s3-public")) return `Remediate the public bucket ${SEEDED_PUBLIC_BUCKET} in dev.`;
-  if (!state.remediations.includes("required-tags")) return `Remediate ${SEEDED_INSTANCE} in prod by adding the ${REQUIRED_TAG} tag.`;
+  if (!state.remediations.includes("s3-public")) return `Remediate the public bucket ${dyn(SEEDED_PUBLIC_BUCKET)} in dev.`;
+  if (!state.remediations.includes("required-tags")) return `Remediate ${dyn(SEEDED_INSTANCE)} in prod by adding the ${dyn(REQUIRED_TAG)} tag.`;
   const open = state.complianceRun.findings.find((finding) => finding.status === "NON_COMPLIANT");
-  if (open) return `${open.resource} still shows NON_COMPLIANT for ${open.rule}. Run the compliance check again after remediating.`;
+  if (open) return `${dyn(open.resource)} still shows NON_COMPLIANT for ${dyn(open.rule)}. Run the compliance check again after remediating.`;
   if (!state.deploymentTest) return "Choose Deployment test (simulated) to prove the guardrails block bad deployments in prod.";
   const off = state.deploymentTest.find((outcome) => !outcome.asExpected);
-  if (off) return `"${off.label}" was ${off.decision}. Check the SCPs on Workloads, then run the deployment test again.`;
+  if (off) return `"${dyn(off.label)}" was ${dyn(off.decision)}. Check the SCPs on Workloads, then run the deployment test again.`;
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addLock,
@@ -80,11 +81,11 @@ describe("budgets", () => {
   it("needs an early actual alert and a forecasted alert", () => {
     const emails = ["team@example.com"];
     let state = unwrap(createBudget(createInitialCostState(), input({ conditions: [{ type: "Actual", percent: 80 }], emails }), now));
-    expect(hint(state, "budget-alerts")).toMatch(/only have Actual alerts/);
+    expect(plainGuideText(hint(state, "budget-alerts") ?? "")).toMatch(/only have Actual alerts/);
     state = unwrap(
       updateBudget(state, "team-monthly", input({ conditions: [{ type: "Actual", percent: 100 }, { type: "Forecasted", percent: 100 }], emails })),
     );
-    expect(hint(state, "budget-alerts")).toMatch(/90% of the budget or lower/);
+    expect(plainGuideText(hint(state, "budget-alerts") ?? "")).toMatch(/90% of the budget or lower/);
     state = unwrap(
       updateBudget(state, "team-monthly", input({ conditions: [{ type: "Actual", percent: 50 }, { type: "Forecasted", percent: 100 }], emails })),
     );
@@ -100,10 +101,10 @@ describe("tags", () => {
   it("explains that resource group tags aren't inherited", () => {
     let state = unwrap(setTags(createInitialCostState(), RESOURCE_GROUP, [{ name: "Project", value: "portfolio" }]));
     expect(done(state)["tag-resources"]).toBe(false);
-    expect(hint(state, "tag-resources")).toMatch(/aren't inherited/);
+    expect(plainGuideText(hint(state, "tag-resources") ?? "")).toMatch(/aren't inherited/);
     expect(costTagKeys(state)).toEqual([]);
     state = unwrap(setTags(state, LAB_STORAGE, [{ name: "Project", value: "portfolio" }]));
-    expect(hint(state, "tag-resources")).toMatch(/1 of 4/);
+    expect(plainGuideText(hint(state, "tag-resources") ?? "")).toMatch(/1 of 4/);
     state = unwrap(assignTags(state, names(state), [{ name: "project", value: "portfolio" }]));
     expect(done(state)["tag-resources"]).toBe(true);
     expect(costTagKeys(state)).toEqual(["project"]);
@@ -126,7 +127,7 @@ describe("locks", () => {
     expect(deleteResource(state, LAB_STORAGE)).toMatchObject({ ok: false, error: expect.stringContaining("Nothing stopped this delete") });
     state = unwrap(addLock(state, LAB_STORAGE, { name: "keep-storage", level: "ReadOnly", notes: "" }));
     expect(done(state)["resource-lock"]).toBe(false);
-    expect(hint(state, "resource-lock")).toMatch(/Read-only lock also blocks changes/);
+    expect(plainGuideText(hint(state, "resource-lock") ?? "")).toMatch(/Read-only lock also blocks changes/);
     expect(setTags(state, LAB_STORAGE, [{ name: "Project", value: "x" }])).toMatchObject({
       ok: false,
       error: expect.stringContaining("cannot perform write operation"),

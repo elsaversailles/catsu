@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addRoleAssignment,
@@ -116,7 +117,7 @@ describe("storage accounts and containers", () => {
     expect(errorOf(createStorageAccount(state, { name: "stinvoicelab", redundancy: "LRS" }, NOW))).toMatch(/already taken/);
     state = ok(createContainer(state, "stinvoicelab", "uploads", NOW));
     expect(done(state)["create-storage"]).toBe(false);
-    expect(hint(state, "create-storage")).toMatch(/processed container/);
+    expect(plainGuideText(hint(state, "create-storage") ?? "")).toMatch(/processed container/);
     expect(errorOf(createContainer(state, "stinvoicelab", "uploads", NOW))).toMatch(/already exists/);
     expect(errorOf(createContainer(state, "stinvoicelab", "Processed--1", NOW))).toMatch(/lowercase letters, numbers, and hyphens/);
     state = ok(createContainer(state, "stinvoicelab", "processed", NOW));
@@ -144,12 +145,12 @@ describe("Service Bus", () => {
 
   it("creates the queue and completes task 2 only with max delivery count 3", () => {
     let state = ok(createNamespace(withStorage(), { name: "sb-invoicelab", tier: "Basic" }, NOW));
-    expect(hint(state, "create-queue")).toMatch(/\+ Queue/);
+    expect(plainGuideText(hint(state, "create-queue") ?? "")).toMatch(/\+ Queue/);
     expect(errorOf(createQueue(state, "sb-invoicelab", { ...defaultQueueInput(), name: "invoice-jobs", maxDeliveryCount: 0 }, NOW))).toMatch(/between 1 and 2000/);
     state = ok(createQueue(state, "sb-invoicelab", { ...defaultQueueInput(), name: "invoice-jobs" }, NOW));
     expect(labQueueOf(state).maxDeliveryCount).toBe(10);
     expect(done(state)["create-queue"]).toBe(false);
-    expect(hint(state, "create-queue")).toMatch(/retried 10 times/);
+    expect(plainGuideText(hint(state, "create-queue") ?? "")).toMatch(/retried 10 times/);
     expect(errorOf(createQueue(state, "sb-invoicelab", { ...defaultQueueInput(), name: "invoice-jobs" }, NOW))).toMatch(/already exists/);
     state = ok(updateQueue(state, "sb-invoicelab", "invoice-jobs", { maxDeliveryCount: 3, lockDurationSeconds: 60, ttlDays: 14, deadLetterOnExpiration: true }));
     expect(done(state)["create-queue"]).toBe(true);
@@ -159,7 +160,7 @@ describe("Service Bus", () => {
     let state = ok(createNamespace(withStorage(), { name: "sb-invoicelab", tier: "Standard" }, NOW));
     state = ok(createQueue(state, "sb-invoicelab", { ...defaultQueueInput(), name: "jobs", maxDeliveryCount: 3 }, NOW));
     expect(done(state)["create-queue"]).toBe(false);
-    expect(hint(state, "create-queue")).toMatch(/named jobs/);
+    expect(plainGuideText(hint(state, "create-queue") ?? "")).toMatch(/named jobs/);
   });
 });
 
@@ -191,11 +192,11 @@ describe("Event Grid subscription", () => {
       createEventSubscription(withQueue(), "stinvoicelab", subscriptionInput({ eventTypes: [BLOB_CREATED, "Microsoft.Storage.BlobDeleted"], subject: defaultSubjectFilter() }), NOW),
     );
     expect(done(state)["create-subscription"]).toBe(false);
-    expect(hint(state, "create-subscription")).toMatch(/also sends Blob Deleted/);
+    expect(plainGuideText(hint(state, "create-subscription") ?? "")).toMatch(/also sends Blob Deleted/);
     state = ok(updateEventSubscriptionFilters(state, "invoice-uploads", [BLOB_CREATED], defaultSubjectFilter()));
-    expect(hint(state, "create-subscription")).toMatch(/endless loop/);
+    expect(plainGuideText(hint(state, "create-subscription") ?? "")).toMatch(/endless loop/);
     state = ok(updateEventSubscriptionFilters(state, "invoice-uploads", [BLOB_CREATED], { ...defaultSubjectFilter(), enabled: true, beginsWith: "/blobServices/default/containers/uploads" }));
-    expect(hint(state, "create-subscription")).toMatch(/trailing slash/);
+    expect(plainGuideText(hint(state, "create-subscription") ?? "")).toMatch(/trailing slash/);
     expect(errorOf(updateEventSubscriptionFilters(state, "invoice-uploads", [], defaultSubjectFilter()))).toMatch(/at least one event type/);
     state = ok(updateEventSubscriptionFilters(state, "invoice-uploads", [BLOB_CREATED], { ...defaultSubjectFilter(), enabled: true, beginsWith: SUBJECT_PREFIX }));
     expect(done(state)["create-subscription"]).toBe(true);
@@ -215,17 +216,17 @@ describe("Function App", () => {
     let state = withQueue();
     expect(errorOf(createFunctionApp(state, { name: "func-invoices", plan: "Consumption", runtime: "Python", version: "3.12" }, NOW))).toMatch(/not available/);
     state = ok(createFunctionApp(state, { name: "func-invoicelab", plan: "Consumption", runtime: "Python", version: "3.12" }, NOW));
-    expect(hint(state, "create-function")).toMatch(/no functions yet/);
+    expect(plainGuideText(hint(state, "create-function") ?? "")).toMatch(/no functions yet/);
     state = ok(createFunction(state, "func-invoicelab", { name: "ProcessInvoice", template: "ServiceBusQueueTrigger", namespace: "sb-invoicelab", queue: "invoice-jobs", auth: "identity" }, NOW));
-    expect(hint(state, "create-function")).toMatch(/system-assigned identity/);
+    expect(plainGuideText(hint(state, "create-function") ?? "")).toMatch(/system-assigned identity/);
     expect(errorOf(addRoleAssignment(state, { kind: "namespace", name: "sb-invoicelab" }, RECEIVER_ROLE, "func-invoicelab"))).toMatch(/no managed identity/);
     state = ok(setSystemIdentity(state, "func-invoicelab", true));
     expect(findApp(state, "func-invoicelab")?.identity.principalId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(hint(state, "create-function")).toMatch(/Azure Service Bus Data Receiver/);
+    expect(plainGuideText(hint(state, "create-function") ?? "")).toMatch(/Azure Service Bus Data Receiver/);
     state = ok(addRoleAssignment(state, { kind: "namespace", name: "sb-invoicelab" }, RECEIVER_ROLE, "func-invoicelab"));
     expect(errorOf(addRoleAssignment(state, { kind: "namespace", name: "sb-invoicelab" }, RECEIVER_ROLE, "func-invoicelab"))).toMatch(/already exists/);
     state = ok(addRoleAssignment(state, { kind: "storage", name: "stinvoicelab" }, "Storage Blob Data Reader", "func-invoicelab"));
-    expect(hint(state, "create-function")).toMatch(/read uploads but not write/);
+    expect(plainGuideText(hint(state, "create-function") ?? "")).toMatch(/read uploads but not write/);
     state = ok(addRoleAssignment(state, { kind: "storage", name: "stinvoicelab" }, BLOB_CONTRIBUTOR_ROLE, "func-invoicelab"));
     expect(done(state)["create-function"]).toBe(true);
   });
@@ -233,10 +234,10 @@ describe("Function App", () => {
   it("asks for the Service Bus trigger and identity authentication", () => {
     let state = ok(createFunctionApp(withQueue(), { name: "func-invoicelab", plan: "Consumption", runtime: "Node.js", version: "20 LTS" }, NOW));
     state = ok(createFunction(state, "func-invoicelab", { name: "HttpTrigger1", template: "HttpTrigger", namespace: "", queue: "", auth: "identity" }, NOW));
-    expect(hint(state, "create-function")).toMatch(/Azure Service Bus Queue trigger template/);
+    expect(plainGuideText(hint(state, "create-function") ?? "")).toMatch(/Azure Service Bus Queue trigger template/);
     state = ok(deleteFunction(state, "func-invoicelab", "HttpTrigger1"));
     state = ok(createFunction(state, "func-invoicelab", { name: "ProcessInvoice", template: "ServiceBusQueueTrigger", namespace: "sb-invoicelab", queue: "invoice-jobs", auth: "connectionString" }, NOW));
-    expect(hint(state, "create-function")).toMatch(/connection string/);
+    expect(plainGuideText(hint(state, "create-function") ?? "")).toMatch(/connection string/);
     expect(errorOf(createFunction(state, "func-invoicelab", { name: "ProcessInvoice", template: "ServiceBusQueueTrigger", namespace: "sb-invoicelab", queue: "invoice-jobs", auth: "identity" }, NOW))).toMatch(/already exists/);
   });
 
@@ -262,7 +263,7 @@ describe("processing", () => {
     expect(output.name).toBe("invoice-1001.json");
     expect(JSON.parse(output.content)).toMatchObject({ invoiceId: "1001", lineItems: 3, total: 193.49 });
     expect(labQueueOf(state).active[0]).toMatchObject({ blob: "invoice-1002.csv", deliveryCount: 1 });
-    expect(hint(state, "test-pipeline")).toMatch(/failed 1 of 3 deliveries/);
+    expect(plainGuideText(hint(state, "test-pipeline") ?? "")).toMatch(/failed 1 of 3 deliveries/);
     state = run(run(state));
     const queue = labQueueOf(state);
     expect(queue.active).toHaveLength(0);
@@ -283,7 +284,7 @@ describe("processing", () => {
     state = run(state);
     expect(state.loopEvents).toBe(1);
     expect(loopActive(state)).toBe(true);
-    expect(hint(state, "test-pipeline")).toMatch(/Loop/);
+    expect(plainGuideText(hint(state, "test-pipeline") ?? "")).toMatch(/Loop/);
     state = ok(updateEventSubscriptionFilters(state, "invoice-uploads", [BLOB_CREATED], { ...defaultSubjectFilter(), enabled: true, beginsWith: SUBJECT_PREFIX }));
     state = run(state);
     expect(loopActive(state)).toBe(false);
@@ -294,7 +295,7 @@ describe("processing", () => {
     state = run(upload(withFunction(state, false)));
     expect(labQueueOf(state).active).toHaveLength(2);
     expect(findApp(state, "func-invoicelab")?.hostError).toMatch(/'Listen' claim\(s\) are required/);
-    expect(hint(state, "test-pipeline")).toMatch(/can't receive messages/);
+    expect(plainGuideText(hint(state, "test-pipeline") ?? "")).toMatch(/can't receive messages/);
   });
 
   it("dead-letters the good file when the identity can't write summaries", () => {
@@ -303,14 +304,14 @@ describe("processing", () => {
     state = ok(addRoleAssignment(state, { kind: "storage", name: "stinvoicelab" }, "Storage Blob Data Reader", "func-invoicelab"));
     state = run(run(run(upload(state))));
     expect(labQueueOf(state).deadLetter.map((item) => item.blob).sort()).toEqual(["invoice-1001.csv", "invoice-1002.csv"]);
-    expect(hint(state, "test-pipeline")).toMatch(/good file invoice-1001.csv was dead-lettered too.*AuthorizationPermissionMismatch/);
+    expect(plainGuideText(hint(state, "test-pipeline") ?? "")).toMatch(/good file invoice-1001.csv was dead-lettered too.*AuthorizationPermissionMismatch/);
   });
 
   it("raises no events for files uploaded before the subscription", () => {
     let state = upload(withQueue(), ["invoice-1001.csv"]);
     expect(state.pendingEvents).toHaveLength(0);
     state = withFunction(ok(createEventSubscription(state, "stinvoicelab", subscriptionInput(), NOW)));
-    expect(hint(state, "test-pipeline")).toMatch(/uploaded before the event subscription existed/);
+    expect(plainGuideText(hint(state, "test-pipeline") ?? "")).toMatch(/uploaded before the event subscription existed/);
     state = upload(state, ["invoice-1001.csv"], true);
     expect(state.pendingEvents).toHaveLength(1);
   });

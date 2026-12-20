@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   analyzePolicy,
@@ -191,7 +192,7 @@ describe("lab tasks", () => {
     );
     const upload = labTasks(state).find((task) => task.id === "upload-index");
     expect(upload?.done).toBe(false);
-    expect(upload?.hint).toMatch(/archived/);
+    expect(plainGuideText(upload?.hint ?? "")).toMatch(/archived/);
   });
 
   it("doesn't accept an over-broad policy", () => {
@@ -201,7 +202,7 @@ describe("lab tasks", () => {
     );
     const policy = labTasks(state).find((task) => task.id === "bucket-policy");
     expect(policy?.done).toBe(false);
-    expect(policy?.hint).toMatch(/least privilege/);
+    expect(plainGuideText(policy?.hint ?? "")).toMatch(/least privilege/);
   });
 
   it("completes and builds a portfolio project", () => {

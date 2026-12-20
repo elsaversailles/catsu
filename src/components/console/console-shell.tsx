@@ -102,6 +102,7 @@ export function ConsoleShell({
   guide,
   exitHref = "/labs/static-website",
   exitLabel = "Lab 1",
+  onExit,
   productIcon,
   productImage,
   cloud,
@@ -113,6 +114,8 @@ export function ConsoleShell({
   /** Where "Exit lab" goes: the lab's launcher page. */
   exitHref?: string;
   exitLabel?: string;
+  /** Leaves the lab in place of the console's history entry. Without it, "Exit lab" is an ordinary link. */
+  onExit?: () => void;
   /** Neutral glyph shown next to the product name. Defaults to storage. */
   productIcon?: ReactNode;
   productLabel: string;
@@ -215,6 +218,14 @@ export function ConsoleShell({
           <span className="text-[12px] text-[#8b98aa]">simulated</span>
           <Link
             href={exitHref}
+            onClick={(event) => {
+              // A plain click replaces the console in the history. Modified clicks keep their normal behavior.
+              const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+              if (onExit && plain) {
+                event.preventDefault();
+                onExit();
+              }
+            }}
             className="ml-auto text-[12.5px] font-semibold text-[#2453d4] hover:underline"
           >
             Exit lab

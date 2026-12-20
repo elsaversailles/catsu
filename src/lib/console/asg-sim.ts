@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Amazon EC2 Auto Scaling, Elastic
  * Load Balancing, CloudWatch alarms and a simulated Availability Zone outage
@@ -1213,9 +1214,9 @@ export function asgLabTasks(state: AsgState): LabTask[] {
   let haHint: string | null = null;
   if (group && !haDone) {
     if (group.azs.length < 2) {
-      haHint = `${group.name} uses only ${group.azs[0]}. If that Availability Zone fails, every server fails with it. Edit the group's network and add a second Availability Zone.`;
+      haHint = `${dyn(group.name)} uses only ${dyn(group.azs[0])}. If that Availability Zone fails, every server fails with it. Edit the group's network and add a second Availability Zone.`;
     } else if (group.min < 2) {
-      haHint = `The min desired capacity is ${group.min}. Set min and desired capacity to at least 2 so the group keeps a server in more than one zone.`;
+      haHint = `The min desired capacity is ${dyn(group.min)}. Set min and desired capacity to at least 2 so the group keeps a server in more than one zone.`;
     } else {
       haHint = "Set the desired capacity to at least 2.";
     }
@@ -1241,8 +1242,8 @@ export function asgLabTasks(state: AsgState): LabTask[] {
     const policy = policies[policies.length - 1];
     policyHint =
       policy.metric !== "ASGAverageCPUUtilization"
-        ? `${policy.name} tracks ${metricLabel(policy.metric)}. This lab uses Average CPU utilization.`
-        : `A target of ${policy.target}% is too ${policy.target < 30 ? "low: the group would add servers almost all the time" : "high: servers would be overloaded before the group adds more"}. Pick a value from 30 to 80.`;
+        ? `${dyn(policy.name)} tracks ${dyn(metricLabel(policy.metric))}. This lab uses Average CPU utilization.`
+        : `A target of ${dyn(policy.target)}% is too ${policy.target < 30 ? "low: the group would add servers almost all the time" : "high: servers would be overloaded before the group adds more"}. Pick a value from 30 to 80.`;
   }
 
   const outageDone = outageSurvived(state);
@@ -1253,7 +1254,7 @@ export function asgLabTasks(state: AsgState): LabTask[] {
     if (lastCheck?.experimentId && lastCheck.status === 503) {
       outageHint = "The site returned 503 during the outage: no healthy target was left. Spread the group across at least two Availability Zones behind the load balancer, then try again.";
     } else if (running && running.affected === 0) {
-      outageHint = `No servers were running in ${running.az}. Stop the experiment and pick an Availability Zone that has instances.`;
+      outageHint = `No servers were running in ${dyn(running.az)}. Stop the experiment and pick an Availability Zone that has instances.`;
     } else if (running) {
       outageHint = "The outage is running. Open the load balancer's DNS name to check that the site still loads.";
     }
@@ -1264,7 +1265,7 @@ export function asgLabTasks(state: AsgState): LabTask[] {
   const lastAlarm = state.alarms[state.alarms.length - 1];
   if (!alarmDone && lastAlarm) {
     if (lastAlarm.metric !== "UnHealthyHostCount") {
-      alarmHint = `${lastAlarm.name} watches ${lastAlarm.metric}. Alarm on UnHealthyHostCount so you hear about any failing server.`;
+      alarmHint = `${dyn(lastAlarm.name)} watches ${dyn(lastAlarm.metric)}. Alarm on UnHealthyHostCount so you hear about any failing server.`;
     } else if (!goodCondition(lastAlarm)) {
       alarmHint = "Use the condition UnHealthyHostCount Greater than 0 (or Greater/Equal 1), so one unhealthy server is enough to trigger the alarm.";
     } else {

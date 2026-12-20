@@ -100,12 +100,42 @@ export interface TourTask {
   title: string;
 }
 
+/*
+ * The task a "Show me where" spotlight is open on, kept for the tab so a
+ * reload, an accidental navigation or Back/Forward brings the spotlight back.
+ * It is cleared when the learner closes or finishes the spotlight.
+ */
+const STORAGE_PREFIX = "catsu:tour:";
+
+function readRemembered(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(STORAGE_PREFIX + key);
+  } catch {
+    return null;
+  }
+}
+
+function remember(key: string, taskId: string | null) {
+  try {
+    if (taskId) {
+      window.sessionStorage.setItem(STORAGE_PREFIX + key, taskId);
+    } else {
+      window.sessionStorage.removeItem(STORAGE_PREFIX + key);
+    }
+  } catch {
+    // Storage blocked (private mode): the spotlight just won't survive a reload.
+  }
+}
+
 /**
  * Runs the spotlight for a lab: an intro when the lab opens, the way into
  * the service, and a "Show me" spotlight for any task.
  */
 export function useLabTour({
+  available,
   enabled,
+  storageKey,
+  currentTask,
   place,
   serviceId,
   serviceName,
@@ -114,7 +144,14 @@ export function useLabTour({
   spots,
   firstTask,
 }: {
+  /** The "Show me" spotlight can run, and comes back after a reload. */
+  available: boolean;
+  /** Plays the intro when the lab opens. */
   enabled: boolean;
+  /** Identifies the lab and provider, for remembering an open spotlight. */
+  storageKey: string;
+  /** The task the learner is on, or undefined when none is left. */
+  currentTask: TourTask | undefined;
   place: "home" | "service";
   serviceId: string;
   serviceName: string;
@@ -125,6 +162,8 @@ export function useLabTour({
 }) {
   const active = useRef<Driver | null>(null);
   const detachBlur = useRef<(() => void) | null>(null);
+  // True while the lab unmounts, so leaving isn't read as the learner closing the spotlight.
+  const leaving = useRef(false);
 
   const stop = useCallback(() => {
     active.current?.destroy();
@@ -132,8 +171,9 @@ export function useLabTour({
   }, []);
 
   const run = useCallback(
-    (steps: DriveStep[]) => {
+    (steps: DriveStep[], rememberTaskId?: string) => {
       stop();
+      remember(storageKey, rememberTaskId ?? null);
       detachBlur.current?.();
       detachBlur.current = attachBlur();
       const tour = driver({
@@ -146,13 +186,16 @@ export function useLabTour({
           detachBlur.current = null;
           if (active.current === tour) {
             active.current = null;
+            if (!leaving.current) {
+              remember(storageKey, null);
+            }
           }
         },
       });
       active.current = tour;
       tour.drive();
     },
-    [stop],
+    [stop, storageKey],
   );
 
   const entryStep = useCallback(
@@ -196,7 +239,7 @@ export function useLabTour({
   /** Spotlights where a task starts. On Home, it points the way into the service first. */
   const showTask = useCallback(
     (task: TourTask) => {
-      run(place === "home" ? [entryStep(), taskStep(task)] : [taskStep(task)]);
+      run(place === "home" ? [entryStep(), taskStep(task)] : [taskStep(task)], task.id);
     },
     [entryStep, place, run, taskStep],
   );
@@ -205,10 +248,36 @@ export function useLabTour({
 
   // The intro, once, when the lab opens on Home. Read the latest steps from
   // a ref so re-renders don't cancel the pending start.
-  const latest = useRef({ entryStep, taskStep, firstTask, run });
+  const latest = useRef({ entryStep, taskStep, firstTask, run, showTask, currentTask });
   useEffect(() => {
-    latest.current = { entryStep, taskStep, firstTask, run };
+    latest.current = { entryStep, taskStep, firstTask, run, showTask, currentTask };
   });
+
+  // Bring back a "Show me where" spotlight that was open when the page was
+  // left or reloaded, if the learner is still on that task.
+  const currentTaskId = currentTask?.id;
+  useEffect(() => {
+    if (!available) {
+      return;
+    }
+    const remembered = readRemembered(storageKey);
+    if (!remembered) {
+      return;
+    }
+    if (remembered !== currentTaskId) {
+      // The task was finished or the lab restarted since.
+      remember(storageKey, null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const { showTask: show, currentTask: task } = latest.current;
+      if (task && task.id === remembered && !active.current) {
+        show(task);
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [available, currentTaskId, storageKey]);
+
   useEffect(() => {
     // Only where the guide sits beside the console (the xl layout). On
     // smaller screens it's far below, and the learner can use Show me.
@@ -216,7 +285,11 @@ export function useLabTour({
       return;
     }
     const timer = window.setTimeout(() => {
-      const { entryStep: entry, taskStep: task, firstTask: first, run: start } = latest.current;
+      const { entryStep: entry, taskStep: task, firstTask: first, run: start, currentTask: current } = latest.current;
+      // A spotlight left open on this task comes back instead of the intro.
+      if (current && readRemembered(storageKey) === current.id) {
+        return;
+      }
       const steps: DriveStep[] = [
         {
           element: '[data-tour="lab-guide"]',
@@ -236,7 +309,7 @@ export function useLabTour({
       start(steps);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [enabled]);
+  }, [enabled, storageKey]);
 
   // Opening the service completes the entry step.
   useEffect(() => {
@@ -246,9 +319,13 @@ export function useLabTour({
     }
   }, [place]);
 
-  useEffect(() => () => {
-    active.current?.destroy();
-    detachBlur.current?.();
+  useEffect(() => {
+    leaving.current = false;
+    return () => {
+      leaving.current = true;
+      active.current?.destroy();
+      detachBlur.current?.();
+    };
   }, []);
 
   return { showTask, showEntry, stop };

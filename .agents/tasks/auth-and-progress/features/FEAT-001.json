@@ -1,0 +1,24 @@
+﻿{
+    "id":  "FEAT-001",
+    "type":  "feat",
+    "description":  "Phase 1 (plan items 1-4): refresh-safe lab progress stored in the browser, no login or DB. Independent of FEAT-002 code but FEAT-003 depends on it.",
+    "status":  "completed",
+    "steps":  [
+                  "Implement items 1-4 of impl-plan.md (snapshot module, useLabProgress local backend, CloudContext progress, useLabState, useWriteUp restore, LabGuide status/Start over, imageStore.removePrefix, convert all 32 consoles, sim-states test)",
+                  "Read spec sections 3.3, 4.2, 4.3 in catsu/.agents/tasks/auth-and-progress-plan.md and the Digest in impl-plan.md",
+                  "Commit locally"
+              ],
+    "acceptance_criteria":  [
+                                "Refresh mid-lab restores sim, answers, reflection and place (tested in lab-progress.test.tsx)",
+                                "Consoles rendered without CloudContext behave as before",
+                                "No new test failures vs baseline"
+                            ],
+    "verification":  [
+                         "npx vitest run src/lib/progress src/components/cloud src/components/console/s3-console.test.tsx src/components/console/blob-console.test.tsx src/components/console/lab-guide.test.tsx",
+                         "npx tsc --noEmit",
+                         "npm run lint",
+                         "npm run build"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Done on feat/auth-and-progress (items 1-4). APIs for later steps:\n- src/lib/progress/lab-snapshot.ts: LabSnapshot, LAB_STATE_VERSION, SNAPSHOT_MAX_BYTES (256 KB kept; largest initial sim is incident-response-aws at 3550 bytes; finished-state sizes were not measured per lab), UPDATED_NOTICE, snapshotKey, read/write/removeLocalSnapshot, matchesShape, isStale, isRestorable, pickNewer.\n- src/components/cloud/use-lab-progress.ts: useLabProgress(labId, provider) -\u003e { progress, attempt }. ProgressBackend interface { read, write, remove } with localBackend(); item 9 adds the remote backend here. Writes debounce 300 ms, flush on visibilitychange/pagehide/unmount. Stale stateVersion snapshots are removed at read time and the notice is set.\n- CloudContextValue.progress?: LabProgress { initial, restored(), report(part), clear(), reset(), discard(reason), saveState(), subscribeSaveState(fn) }. Save status/notice are NOT React state in the context: they live in a small external store read with useSyncExternalStore by SaveLine in kit.tsx. Reason: re-rendering the whole console on a status change dropped keystrokes in landing-zone-azure.test (typed \u0027mg-landi\u0027). Item 9 should add its statuses (syncing, offline, conflict, signed out) to SaveState the same way, not as context state.\n- SaveStatus is \u0027idle\u0027 | \u0027saved\u0027 | \u0027failed\u0027; extend for remote.\n- CloudLab wraps progress so reset() also returns to Home; RestoreBoundary (key=attempt) catches a crash in a restored lab and resets. Resume reopens recent[0] via a pendingEntry consumed in registerEntry (the dynamic console registers after CloudLab mounts).\n- kit.tsx: useLabState(createInitial); finishLab calls cloud.progress.clear() after saveProject; LabGuide gets saveStatus (SaveLine brings its own mt-3) and onStartOver (inline confirm, \u0027Yes, start over\u0027). Start over calls imageStore.removePrefix(\u0027draft:\u003clab\u003e:\u003cprovider\u003e:\u0027).\n- use-write-up.ts restores answers/reflection/captured/startedAt from progress.restored() and seeds previouslyDone from the restored tasks.\n- All 32 consoles converted; 11 AWS consoles needed setSim added to a useCallback deps list (lint).\n- Do not give the save line role=status: file-pipeline-aws and streaming-analytics-aws tests use getByRole(\u0027status\u0027) for flashes.\nTests: long console tests time out at the default 30 s when run in parallel (asg, billing, ec2 also at 30 s when run serially); all pass with --testTimeout=170000. dynamodb-console.test.tsx still fails with its pre-existing \u0027multiple elements\u0027 error."
+}

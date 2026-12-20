@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Azure Virtual Machine Scale Sets,
  * Azure Load Balancer, autoscale, Azure Monitor alert rules and a simulated
@@ -1780,11 +1781,11 @@ export function vmssLabTasks(state: VmssState): LabTask[] {
   let createHint: string | null = null;
   if (set && !createDone) {
     if (set.zones.length === 0) {
-      createHint = `${set.name} has no availability zone, so Azure can put every instance in the same datacenter. Zones can't be added to this scale set here: delete it and create one in zones 1, 2 and 3.`;
+      createHint = `${dyn(set.name)} has no availability zone, so Azure can put every instance in the same datacenter. Zones can't be added to this scale set here: delete it and create one in zones 1, 2 and 3.`;
     } else if (set.zones.length === 1) {
-      createHint = `${set.name} uses only zone ${set.zones[0]}. If that zone fails, every instance fails with it. Zones can't be added to this scale set here: delete it and create one with at least two zones.`;
+      createHint = `${dyn(set.name)} uses only zone ${dyn(set.zones[0])}. If that zone fails, every instance fails with it. Zones can't be added to this scale set here: delete it and create one with at least two zones.`;
     } else {
-      createHint = `${set.name} has ${set.capacity} instance${set.capacity === 1 ? "" : "s"}. One instance can only live in one zone. Set the instance count to at least 2 in Settings > Scaling.`;
+      createHint = `${dyn(set.name)} has ${dyn(set.capacity)} instance${dyn(set.capacity === 1 ? "" : "s")}. One instance can only live in one zone. Set the instance count to at least 2 in Settings > Scaling.`;
     }
   }
 
@@ -1793,20 +1794,20 @@ export function vmssLabTasks(state: VmssState): LabTask[] {
   if (set && !lbDone) {
     const found = poolOf(state, set.name);
     if (!found) {
-      lbHint = `${set.name} isn't in a load balancer backend pool. Create a load balancer, or add the scale set to a backend pool.`;
+      lbHint = `${dyn(set.name)} isn't in a load balancer backend pool. Create a load balancer, or add the scale set to a backend pool.`;
     } else {
       const rule = found.lb.rules.find((item) => item.backendPool === found.pool.name && item.frontendPort === 80);
       const probe = findProbe(found.lb, rule?.probe ?? null);
       if (!rule) {
-        lbHint = `${found.lb.name} has no load balancing rule for port 80 to '${found.pool.name}'. Add one in Load balancing rules.`;
+        lbHint = `${dyn(found.lb.name)} has no load balancing rule for port 80 to '${dyn(found.pool.name)}'. Add one in Load balancing rules.`;
       } else if (rule.backendPort !== 80) {
-        lbHint = `${rule.name} sends traffic to backend port ${rule.backendPort}. The web server listens on port 80.`;
+        lbHint = `${dyn(rule.name)} sends traffic to backend port ${dyn(rule.backendPort)}. The web server listens on port 80.`;
       } else if (!probe) {
-        lbHint = `${rule.name} has no health probe. Add an HTTP health probe on port 80 with path / and select it in the rule.`;
+        lbHint = `${dyn(rule.name)} has no health probe. Add an HTTP health probe on port 80 with path / and select it in the rule.`;
       } else if (probe.protocol === "TCP") {
-        lbHint = `${rule.name} uses ${probe.name}, a TCP probe. It only checks that port 80 accepts a connection, not that the web page answers. Add an HTTP probe on port 80 with path /, then select it in the rule.`;
+        lbHint = `${dyn(rule.name)} uses ${dyn(probe.name)}, a TCP probe. It only checks that port 80 accepts a connection, not that the web page answers. Add an HTTP probe on port 80 with path /, then select it in the rule.`;
       } else {
-        lbHint = `${probe.name} checks ${probe.protocol} port ${probe.port}${probe.path ? ` at ${probe.path}` : ""}. The web app answers HTTP on port 80 at /, so use a probe with those settings in the rule.`;
+        lbHint = `${dyn(probe.name)} checks ${dyn(probe.protocol)} port ${dyn(probe.port)}${dyn(probe.path ? ` at ${probe.path}` : "")}. The web app answers HTTP on port 80 at /, so use a probe with those settings in the rule.`;
       }
     }
   }
@@ -1822,7 +1823,7 @@ export function vmssLabTasks(state: VmssState): LabTask[] {
     } else if (!setting.rules.some(isScaleIn)) {
       autoscaleHint = "There's no scale in rule, so instances added for a busy hour stay (and cost money) forever. Add Percentage CPU Less than a threshold, Decrease count by 1.";
     } else if (setting.minimum < 2) {
-      autoscaleHint = `The minimum is ${setting.minimum}. Autoscale could scale in to one instance in one zone. Set the minimum to at least 2.`;
+      autoscaleHint = `The minimum is ${dyn(setting.minimum)}. Autoscale could scale in to one instance in one zone. Set the minimum to at least 2.`;
     }
   }
 
@@ -1833,9 +1834,9 @@ export function vmssLabTasks(state: VmssState): LabTask[] {
   if (!outageDone) {
     const lastExperiment = lastCheck ? state.experiments.find((item) => item.id === lastCheck.experimentId) : undefined;
     if (lastCheck && lastExperiment && !lastCheck.ok) {
-      outageHint = `The site didn't load during the zone ${lastExperiment.zone} outage: no healthy instance was left behind the load balancer. Spread the scale set across at least two zones, then try again.`;
+      outageHint = `The site didn't load during the zone ${dyn(lastExperiment.zone)} outage: no healthy instance was left behind the load balancer. Spread the scale set across at least two zones, then try again.`;
     } else if (running && running.affected === 0) {
-      outageHint = `No instances were running in zone ${running.zone}. Cancel the experiment and pick a zone that has instances.`;
+      outageHint = `No instances were running in zone ${dyn(running.zone)}. Cancel the experiment and pick a zone that has instances.`;
     } else if (running) {
       outageHint = "The outage is running. Open the load balancer and choose Browse to check that the site still loads.";
     }
@@ -1846,13 +1847,13 @@ export function vmssLabTasks(state: VmssState): LabTask[] {
   const lastAlert = state.alertRules[state.alertRules.length - 1];
   if (!alertDone && lastAlert) {
     if (lastAlert.signal === "Data Path Availability") {
-      alertHint = `${lastAlert.name} watches Data Path Availability, which only drops when the whole frontend stops answering. Health Probe Status drops as soon as one instance fails its probe.`;
+      alertHint = `${dyn(lastAlert.name)} watches Data Path Availability, which only drops when the whole frontend stops answering. Health Probe Status drops as soon as one instance fails its probe.`;
     } else if (lastAlert.signal !== "Health Probe Status") {
-      alertHint = `${lastAlert.name} watches ${lastAlert.signal}. Use Health Probe Status so you hear about failing instances.`;
+      alertHint = `${dyn(lastAlert.name)} watches ${dyn(lastAlert.signal)}. Use Health Probe Status so you hear about failing instances.`;
     } else if (lastAlert.operator !== "LessThan") {
-      alertHint = `Health Probe Status is the percent of healthy instances, so alert when it's Less than a threshold, not ${operatorLabel(lastAlert.operator)}.`;
+      alertHint = `Health Probe Status is the percent of healthy instances, so alert when it's Less than a threshold, not ${dyn(operatorLabel(lastAlert.operator))}.`;
     } else if (lastAlert.threshold < 50 || lastAlert.threshold > 100) {
-      alertHint = `A threshold of ${lastAlert.threshold}% only fires when most instances are already down. Use a value from 50 to 100.`;
+      alertHint = `A threshold of ${dyn(lastAlert.threshold)}% only fires when most instances are already down. Use a value from 50 to 100.`;
     } else {
       alertHint = "The alert rule has no email notification. Use quick actions with Email selected and your address.";
     }

@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { LabLauncher } from "./lab-launcher";
 
-const push = vi.fn();
+const replace = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ replace }),
 }));
 
 describe("LabLauncher", () => {
@@ -17,7 +17,7 @@ describe("LabLauncher", () => {
     expect(screen.getAllByAltText("Amazon Simple Storage Service (Amazon S3)").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: "Start the AWS lab" }));
-    expect(push).toHaveBeenCalledWith("/console/aws?lab=static-website");
+    expect(replace).toHaveBeenCalledWith("/console/aws?lab=static-website");
   });
 
   it("sends Azure learners to the portal simulator", async () => {
@@ -29,6 +29,6 @@ describe("LabLauncher", () => {
     expect(screen.getByRole("figure", { name: /\$web container/ })).toBeInTheDocument();
     expect(screen.getByText(/Blob endpoint stays blocked/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start the Microsoft Azure lab" }));
-    expect(push).toHaveBeenCalledWith("/console/azure?lab=static-website");
+    expect(replace).toHaveBeenCalledWith("/console/azure?lab=static-website");
   });
 });

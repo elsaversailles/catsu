@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   applyManifest,
@@ -165,7 +166,7 @@ describe("EKS cluster", () => {
     let state = createdCluster(initial);
     expect(findCluster(state, "shop")!.status).toBe("CREATING");
     expect(task(state, "create-cluster").done).toBe(false);
-    expect(task(state, "create-cluster").hint).toMatch(/Refresh/);
+    expect(plainGuideText(task(state, "create-cluster").hint ?? "")).toMatch(/Refresh/);
     expect(error(applyManifest(state, manifestTemplate(), now))).toMatch(/still Creating/);
     state = ok(refreshClusters(state));
     expect(findCluster(state, "shop")!.status).toBe("ACTIVE");
@@ -173,7 +174,7 @@ describe("EKS cluster", () => {
   });
   it("rejects a version other than 1.32 in the task check", () => {
     const state = withCluster(createInitialKubernetesMicroservicesAwsState(), { version: "1.31" });
-    expect(task(state, "create-cluster").hint).toMatch(/Kubernetes 1\.32/);
+    expect(plainGuideText(task(state, "create-cluster").hint ?? "")).toMatch(/Kubernetes 1\.32/);
   });
   it("teaches the role, logging and endpoint fixes", () => {
     let state = withCluster(createInitialKubernetesMicroservicesAwsState(), {
@@ -182,11 +183,11 @@ describe("EKS cluster", () => {
       endpointAccess: "public",
     });
     expect(task(state, "create-cluster").done).toBe(false);
-    expect(task(state, "create-cluster").hint).toMatch(/AmazonEKSClusterPolicy/);
+    expect(plainGuideText(task(state, "create-cluster").hint ?? "")).toMatch(/AmazonEKSClusterPolicy/);
     state = ok(attachClusterPolicy(state, "shop"));
-    expect(task(state, "create-cluster").hint).toMatch(/API and audit/);
+    expect(plainGuideText(task(state, "create-cluster").hint ?? "")).toMatch(/API and audit/);
     state = ok(updateClusterLogging(state, "shop", { api: true, audit: true }));
-    expect(task(state, "create-cluster").hint).toMatch(/public only/);
+    expect(plainGuideText(task(state, "create-cluster").hint ?? "")).toMatch(/public only/);
     state = ok(updateClusterEndpoint(state, "shop", "public-private"));
     expect(task(state, "create-cluster").done).toBe(true);
   });
@@ -258,14 +259,14 @@ describe("App Mesh and ingress", () => {
   it("guides the backend and router settings", () => {
     let state = withWorkloads(withCluster(createInitialKubernetesMicroservicesAwsState()));
     state = ok(createMesh(state, MESH_NAME, now));
-    expect(task(state, "configure-mesh").hint).toMatch(/virtual nodes/);
+    expect(plainGuideText(task(state, "configure-mesh").hint ?? "")).toMatch(/virtual nodes/);
     state = ok(
       createVirtualNode(state, { meshName: MESH_NAME, name: "catalog-vn", dns: CATALOG_SERVICE_DNS, port: 8080, healthCheckPath: "/healthz", backends: [] }, now),
     );
     state = ok(
       createVirtualNode(state, { meshName: MESH_NAME, name: "checkout-vn", dns: CHECKOUT_SERVICE_DNS, port: 8080, healthCheckPath: "/healthz", backends: [] }, now),
     );
-    expect(task(state, "configure-mesh").hint).toMatch(/backend/);
+    expect(plainGuideText(task(state, "configure-mesh").hint ?? "")).toMatch(/backend/);
     expect(error(createVirtualNode(state, { meshName: MESH_NAME, name: "checkout-vn", dns: CHECKOUT_SERVICE_DNS, port: 8080, healthCheckPath: "/healthz", backends: [] }, now))).toMatch(/already exists/);
   });
 });
@@ -278,13 +279,13 @@ describe("network policies and HPA", () => {
       state = ok(applyNetworkPolicy(state, { kind, yaml: NETWORK_POLICY_TEMPLATES[kind].yaml }, now));
     }
     expect(error(applyNetworkPolicy(state, { kind: "default-deny", yaml: NETWORK_POLICY_TEMPLATES["default-deny"].yaml }, now))).toMatch(/already applied/);
-    expect(task(state, "secure-scale").hint).toMatch(/HPA/);
+    expect(plainGuideText(task(state, "secure-scale").hint ?? "")).toMatch(/HPA/);
     state = ok(createOrUpdateHpa(state, { minReplicas: 2, maxReplicas: 10, targetCpuUtilization: 60 }, now));
-    expect(task(state, "secure-scale").hint).toMatch(/Traffic test/);
+    expect(plainGuideText(task(state, "secure-scale").hint ?? "")).toMatch(/Traffic test/);
     state = ok(runTrafficTest(state, now));
     expect(state.trafficTests[0]).toMatchObject({ passed: true, beforeReplicas: 2, afterReplicas: 4 });
     expect(findHpa(state, "checkout")?.currentReplicas).toBe(4);
-    expect(task(state, "secure-scale").hint).toMatch(/Policy test/);
+    expect(plainGuideText(task(state, "secure-scale").hint ?? "")).toMatch(/Policy test/);
     state = ok(runPolicyTest(state, now));
     expect(state.policyTests[0].checks.map((check) => `${check.from}->${check.to}:${check.actual}`)).toEqual([
       "gateway namespace->checkout:8080:allowed",
@@ -311,7 +312,7 @@ describe("canary release", () => {
 
   it("rolls a broken candidate back automatically before v2 is promoted", () => {
     let state = readyForCanary();
-    expect(task(state, "canary-release").hint).toMatch(/Try v3-broken/);
+    expect(plainGuideText(task(state, "canary-release").hint ?? "")).toMatch(/Try v3-broken/);
     state = ok(tryBrokenCanary(state, now));
     expect(state.canary).toMatchObject({ stableTag: "v1", candidateTag: "v3-broken", stableWeight: 90, candidateWeight: 10 });
     state = ok(runCanaryLoadTest(state, now));
@@ -319,7 +320,7 @@ describe("canary release", () => {
     expect(state.canary.history[0]).toMatchObject({ kind: "rollback", candidateTag: "v3-broken", errorRate: 8.6 });
     expect(state.canary.history[0].note).toMatch(/Automatic rollback/);
     expect(state.canary).toMatchObject({ stableTag: "v1", stableWeight: 100, candidateWeight: 0, observedBrokenRollback: true });
-    expect(task(state, "canary-release").hint).toMatch(/checkout:v2/);
+    expect(plainGuideText(task(state, "canary-release").hint ?? "")).toMatch(/checkout:v2/);
 
     state = ok(selectCanaryCandidate(state, "v2"));
     state = ok(shiftCanaryTraffic(state, { stableWeight: 90, candidateWeight: 10 }, now));
@@ -349,7 +350,7 @@ describe("canary release", () => {
     state = ok(shiftCanaryTraffic(state, { stableWeight: 90, candidateWeight: 10 }, now));
     state = ok(rollbackCanary(state, now));
     expect(state.canary).toMatchObject({ stableTag: "v1", stableWeight: 100, candidateWeight: 0, observedBrokenRollback: false });
-    expect(task(state, "canary-release").hint).toMatch(/Try v3-broken/);
+    expect(plainGuideText(task(state, "canary-release").hint ?? "")).toMatch(/Try v3-broken/);
   });
 
   it("summarizes the cluster, images, mesh, policies and rollback in project resources", () => {

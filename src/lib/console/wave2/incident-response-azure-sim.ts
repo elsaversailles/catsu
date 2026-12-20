@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Simulator for Lab 11 on Azure: troubleshoot a production incident with
  * Application Insights, Azure Monitor and App Service deployment slots.
@@ -2856,13 +2857,13 @@ function workbookHint(state: IncidentState): string | null {
   const named = state.workbooks.filter((workbook) => workbook.title.toLowerCase() === LAB_WORKBOOK.toLowerCase());
   if (named.length === 0) {
     if (state.workbooks.length > 0) {
-      return `The workbook is saved as '${state.workbooks[state.workbooks.length - 1].title}'. Save it with the title ${LAB_WORKBOOK}.`;
+      return `The workbook is saved as '${dyn(state.workbooks[state.workbooks.length - 1].title)}'. Save it with the title ${dyn(LAB_WORKBOOK)}.`;
     }
     return null;
   }
   const workbook = named[named.length - 1];
   if (workbook.resourceGroup !== RESOURCE_GROUP) {
-    return `${LAB_WORKBOOK} is saved in ${workbook.resourceGroup}. Save it in ${RESOURCE_GROUP} with the app's other resources, so access and cleanup follow the app.`;
+    return `${dyn(LAB_WORKBOOK)} is saved in ${dyn(workbook.resourceGroup)}. Save it in ${dyn(RESOURCE_GROUP)} with the app's other resources, so access and cleanup follow the app.`;
   }
   const coverage = workbookCoverage(workbook, telemetry);
   const missing = [
@@ -2870,13 +2871,13 @@ function workbookHint(state: IncidentState): string | null {
     !coverage.failures && "failed requests (metric Failed requests)",
     !coverage.responseTime && "response time (metric Server response time)",
   ].filter(Boolean);
-  return `${LAB_WORKBOOK} is missing: ${missing.join(", ")}. Open it, choose Edit, add the chart and save again.`;
+  return `${dyn(LAB_WORKBOOK)} is missing: ${dyn(missing.join(", "))}. Open it, choose Edit, add the chart and save again.`;
 }
 
 function alertHint(state: IncidentState): string | null {
   if (state.rules.length === 0) {
     if (state.actionGroups.length > 0 && !state.actionGroups.some((item) => item.name === LAB_ACTION_GROUP)) {
-      return `Name the action group ${LAB_ACTION_GROUP}.`;
+      return `Name the action group ${dyn(LAB_ACTION_GROUP)}.`;
     }
     return null;
   }
@@ -2914,12 +2915,12 @@ function traceHint(state: IncidentState): string | null {
     return state.mapViewed ? "Now open Transaction search, filter on result code 500 and open a POST /api/checkout request." : null;
   }
   if (last.resultCode === "404") {
-    return `${last.name} returned 404 because the product doesn't exist. That's normal noise. Filter on result code 500 and open a POST /api/checkout.`;
+    return `${dyn(last.name)} returned 404 because the product doesn't exist. That's normal noise. Filter on result code 500 and open a POST /api/checkout.`;
   }
   if (last.resultCode === "500") {
-    return `That ${last.name} failed on a SQL deadlock, a rare error that existed before the release. Open a failing POST /api/checkout instead.`;
+    return `That ${dyn(last.name)} failed on a SQL deadlock, a rare error that existed before the release. Open a failing POST /api/checkout instead.`;
   }
-  return `That ${last.name} succeeded. Filter on result code 500 and open a failing POST /api/checkout.`;
+  return `That ${dyn(last.name)} succeeded. Filter on result code 500 and open a failing POST /api/checkout.`;
 }
 
 function fixHint(state: IncidentState): string | null {
@@ -2929,11 +2930,11 @@ function fixHint(state: IncidentState): string | null {
     if (timeoutSetting !== null && state.production.version === BAD_VERSION) {
       const value = timeoutSetting.trim();
       return /^\d+$/.test(value) && Number(value) > GOOD_TIMEOUT_MS
-        ? `${TIMEOUT_SETTING} is ${value}. Use ${GOOD_TIMEOUT_MS}, the value 2.4.0 ran with for weeks. A longer timeout keeps requests waiting and ties up worker threads when the gateway is slow.`
-        : `${TIMEOUT_SETTING} is '${value}', so payments that take longer still time out. Use ${GOOD_TIMEOUT_MS} (what 2.4.0 used), or swap the slots back to 2.4.0.`;
+        ? `${dyn(TIMEOUT_SETTING)} is ${dyn(value)}. Use ${dyn(GOOD_TIMEOUT_MS)}, the value 2.4.0 ran with for weeks. A longer timeout keeps requests waiting and ties up worker threads when the gateway is slow.`
+        : `${dyn(TIMEOUT_SETTING)} is '${dyn(value)}', so payments that take longer still time out. Use ${dyn(GOOD_TIMEOUT_MS)} (what 2.4.0 used), or swap the slots back to 2.4.0.`;
     }
     if (state.production.version === GOOD_VERSION) {
-      return `Production runs ${GOOD_VERSION} but its payment timeout is ${productionTimeout(state)} ms. Remove ${TIMEOUT_SETTING} or set it to ${GOOD_TIMEOUT_MS}.`;
+      return `Production runs ${dyn(GOOD_VERSION)} but its payment timeout is ${dyn(productionTimeout(state))} ms. Remove ${dyn(TIMEOUT_SETTING)} or set it to ${dyn(GOOD_TIMEOUT_MS)}.`;
     }
     return null;
   }
@@ -2949,9 +2950,9 @@ function fixHint(state: IncidentState): string | null {
   if (active) {
     const rule = state.rules.find((item) => item.name === active.rule);
     if (rule && !rule.autoResolve) {
-      return `'${rule.name}' has Automatically resolve alerts turned off, so it stays fired. Create the rule with it turned on.`;
+      return `'${dyn(rule.name)}' has Automatically resolve alerts turned off, so it stays fired. Create the rule with it turned on.`;
     }
-    return `Production is fixed. Select Refresh (simulated, +10 min) in Application Insights until '${active.rule}' shows Resolved. The rule looks back ${rule?.lookback ?? 15} minutes, so it needs that much healthy data.`;
+    return `Production is fixed. Select Refresh (simulated, +10 min) in Application Insights until '${dyn(active.rule)}' shows Resolved. The rule looks back ${dyn(rule?.lookback ?? 15)} minutes, so it needs that much healthy data.`;
   }
   return "The alert resolved. Open Alerts in Application Insights or Monitor to confirm it shows Resolved.";
 }

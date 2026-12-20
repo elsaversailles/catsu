@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   assignPolicy,
@@ -170,14 +171,14 @@ describe("landing zone (Azure) simulator", () => {
 
     it("explains why app-dev does not belong in Sandbox", () => {
       const state = must(moveSubscription(structure(), "app-dev", "mg-sandbox"));
-      expect(done(state, "create-structure").hint).toMatch(/Sandbox is for throwaway experiments/);
+      expect(plainGuideText(done(state, "create-structure").hint ?? "")).toMatch(/Sandbox is for throwaway experiments/);
     });
 
     it("requires the groups to be direct children of the root", () => {
       let state = must(createManagementGroup(createInitialLandingZoneState(), { id: "mg-platform", displayName: "", parentId: TENANT_ID }, NOW));
       state = must(createManagementGroup(state, { id: "mg-landingzones", displayName: "", parentId: "mg-platform" }, NOW));
       state = must(createManagementGroup(state, { id: "mg-sandbox", displayName: "", parentId: TENANT_ID }, NOW));
-      expect(done(state, "create-structure").hint).toMatch(/mg-landingzones sits under mg-platform/);
+      expect(plainGuideText(done(state, "create-structure").hint ?? "")).toMatch(/mg-landingzones sits under mg-platform/);
     });
   });
 
@@ -193,7 +194,7 @@ describe("landing zone (Azure) simulator", () => {
       expect(error(createWorkspace(state, { ...defaultWorkspaceInput(), name: "law" }, NOW))).toMatch(/4 to 63 characters/);
       expect(error(createWorkspace(state, { ...defaultWorkspaceInput(), name: "-law-platform" }, NOW))).toMatch(/start and end/);
       const wrong = must(createWorkspace(state, { ...defaultWorkspaceInput(), subscription: "app-dev", name: "law-platform" }, NOW));
-      expect(done(wrong, "centralize-security").hint).toMatch(/Central logs belong in the platform-prod subscription/);
+      expect(plainGuideText(done(wrong, "centralize-security").hint ?? "")).toMatch(/Central logs belong in the platform-prod subscription/);
       expect(error(createWorkspace(wrong, { ...defaultWorkspaceInput(), name: "LAW-platform" }, NOW))).toMatch(/already exists/);
     });
 
@@ -216,14 +217,14 @@ describe("landing zone (Azure) simulator", () => {
       state = must(
         saveDiagnosticSetting(state, { subscription: "platform-prod", name: "a", categories: ["Administrative", "Security"], sendToWorkspace: true, workspace: "law-platform" }),
       );
-      expect(done(state, "centralize-security").hint).toMatch(/platform-prod doesn't send Policy, Alert, Recommendation/);
+      expect(plainGuideText(done(state, "centralize-security").hint ?? "")).toMatch(/platform-prod doesn't send Policy, Alert, Recommendation/);
       const input = { subscription: "app-prod", plans: plans(["cspm"]), email: "", notifyHigh: true };
       expect(error(enableDefender(state, { ...input, plans: plans([]) }, NOW))).toMatch(/at least one Defender plan/);
       expect(error(enableDefender(state, input, NOW))).toMatch(/security contact email/);
       expect(error(enableDefender(state, { ...input, email: "secops" }, NOW))).toMatch(/not a valid email/);
       const partial = security(structure());
       const weak = must(enableDefender(partial, { ...input, email: "secops@contoso.com" }, NOW));
-      expect(done(weak, "centralize-security").hint).toMatch(/Turn on Servers, Storage for app-prod/);
+      expect(plainGuideText(done(weak, "centralize-security").hint ?? "")).toMatch(/Turn on Servers, Storage for app-prod/);
     });
   });
 
@@ -255,21 +256,21 @@ describe("landing zone (Azure) simulator", () => {
       const groups = (state: LandingZoneState) =>
         must(createGroup(must(createGroup(state, { type: "Security", name: PLATFORM_ADMINS, description: "", roleAssignable: false })), { type: "Security", name: AUDITORS, description: "", roleAssignable: false }));
       const long = must(createRoleAssignment(groups(structure()), eligibleInput({ maxHours: "12" }), NOW));
-      expect(done(long, "configure-access").hint).toMatch(/up to 12 hours/);
+      expect(plainGuideText(done(long, "configure-access").hint ?? "")).toMatch(/up to 12 hours/);
       const noMfa = must(createRoleAssignment(groups(structure()), eligibleInput({ requireMfa: false }), NOW));
-      expect(done(noMfa, "configure-access").hint).toMatch(/both MFA and approval/);
+      expect(plainGuideText(done(noMfa, "configure-access").hint ?? "")).toMatch(/both MFA and approval/);
       const standing = must(
         createRoleAssignment(access(structure()), { ...defaultRoleAssignmentInput("Active"), scope: mgScope("mg-landingzones"), principal: PLATFORM_ADMINS, role: "Owner" }, NOW),
       );
-      expect(done(standing, "configure-access").hint).toMatch(/standing access/);
+      expect(plainGuideText(done(standing, "configure-access").hint ?? "")).toMatch(/standing access/);
       let owner = groups(structure());
       owner = must(createRoleAssignment(owner, eligibleInput(), NOW));
       owner = must(
         createRoleAssignment(owner, { ...defaultRoleAssignmentInput("Active"), scope: mgScope("mg-landingzones"), principal: AUDITORS, role: "Reader" }, NOW),
       );
-      expect(done(owner, "configure-access").hint).toMatch(/standing Owner assignment at Tenant Root Group/);
+      expect(plainGuideText(done(owner, "configure-access").hint ?? "")).toMatch(/standing Owner assignment at Tenant Root Group/);
       const m365 = must(createGroup(structure(), { type: "Microsoft 365", name: PLATFORM_ADMINS, description: "", roleAssignable: false }));
-      expect(done(m365, "configure-access").hint).toMatch(/Use a Security group/);
+      expect(plainGuideText(done(m365, "configure-access").hint ?? "")).toMatch(/Use a Security group/);
     });
   });
 
@@ -302,13 +303,13 @@ describe("landing zone (Azure) simulator", () => {
     it("flags the wrong effect, regions or enforcement", () => {
       const base = security(structure());
       const audit = must(assignPolicy(base, policy({ definition: "allowed-locations", name: "loc", effect: "Audit", locations: ["eastus", "westeurope", "southeastasia"] }), NOW));
-      expect(done(audit, "apply-guardrails").hint).toMatch(/uses Audit, which only reports/);
+      expect(plainGuideText(done(audit, "apply-guardrails").hint ?? "")).toMatch(/uses Audit, which only reports/);
       const regions = must(assignPolicy(base, policy({ definition: "allowed-locations", name: "loc", locations: ["eastus", "northeurope"] }), NOW));
-      expect(done(regions, "apply-guardrails").hint).toMatch(/allows East US, North Europe/);
+      expect(plainGuideText(done(regions, "apply-guardrails").hint ?? "")).toMatch(/allows East US, North Europe/);
       const off = must(
         assignPolicy(base, policy({ definition: "allowed-locations", name: "loc", enforcement: "Disabled", locations: ["eastus", "westeurope", "southeastasia"] }), NOW),
       );
-      expect(done(off, "apply-guardrails").hint).toMatch(/enforcement Disabled/);
+      expect(plainGuideText(done(off, "apply-guardrails").hint ?? "")).toMatch(/enforcement Disabled/);
       const removed = must(deletePolicyAssignment(off, off.policyAssignments[0].id));
       expect(removed.policyAssignments).toHaveLength(0);
     });
@@ -322,7 +323,7 @@ describe("landing zone (Azure) simulator", () => {
       const first = latestScan(state)!;
       expect(first.results.flatMap((item) => item.noncompliant).sort()).toEqual(["kv-app-prod", "nic-vm-dev-01", "stapplogsprod"]);
       expect(scanSummary(first)).toMatchObject({ total: 5, noncompliant: 3 });
-      expect(done(state, "verify-compliance").hint).toMatch(/Create a remediation task/);
+      expect(plainGuideText(done(state, "verify-compliance").hint ?? "")).toMatch(/Create a remediation task/);
 
       const secureTransfer = state.policyAssignments.find((item) => item.definition === "storage-secure-transfer")!;
       expect(error(createRemediationTask(state, secureTransfer.id, NOW))).toMatch(/Only deployIfNotExists and modify/);
@@ -336,10 +337,10 @@ describe("landing zone (Azure) simulator", () => {
       expect(error(enableSecureTransfer(state, "stapplogsprod"))).toMatch(/already enabled/);
       state = must(dissociatePublicIp(state, "nic-vm-dev-01"));
       expect(error(dissociatePublicIp(state, "nic-vm-dev-01"))).toMatch(/no public IP/);
-      expect(done(state, "verify-compliance").hint).toMatch(/Run the compliance scan again/);
+      expect(plainGuideText(done(state, "verify-compliance").hint ?? "")).toMatch(/Run the compliance scan again/);
       state = must(runComplianceScan(state, NOW));
       expect(scanSummary(latestScan(state)!)).toMatchObject({ percent: 100, noncompliant: 0 });
-      expect(done(state, "verify-compliance").hint).toMatch(/Deployment test/);
+      expect(plainGuideText(done(state, "verify-compliance").hint ?? "")).toMatch(/Deployment test/);
 
       state = must(runDeploymentTest(state, NOW));
       const test = latestDeploymentTest(state)!;

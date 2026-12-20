@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addOrigin,
@@ -265,11 +266,11 @@ describe("traffic test", () => {
       }),
     );
     expect(task(state, "configure-global-routing").done).toBe(false);
-    expect(task(state, "configure-global-routing").hint).toMatch(/priority 2/);
+    expect(plainGuideText(task(state, "configure-global-routing").hint ?? "")).toMatch(/priority 2/);
     state = ok(runTrafficTest(state, "fd-global-shop", NOW));
     expect(regionsServed(state.trafficRuns[0])).toEqual(["eastus"]);
     expect(task(state, "verify-routing").done).toBe(false);
-    expect(task(state, "verify-routing").hint).toMatch(/Only East US served traffic/);
+    expect(plainGuideText(task(state, "verify-routing").hint ?? "")).toMatch(/Only East US served traffic/);
   });
 
   it("teaches the missing route and probes", () => {
@@ -318,7 +319,7 @@ describe("game day", () => {
     expect(state.gameDay.ordersLost).toBe(42);
     expect(state.gameDay.rpoSeconds).toBe(300);
     expect(task(state, "failover-region").done).toBe(false);
-    expect(task(state, "failover-region").hint).toMatch(/lost 42 orders/);
+    expect(plainGuideText(task(state, "failover-region").hint ?? "")).toMatch(/lost 42 orders/);
     state = ok(restoreRegion(state, LATER));
     expect(task(state, "restore-region").done).toBe(true);
     // Fix the data tier and run a clean game day.

@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Pure simulator for Lab 16 (saga-orchestration) on AWS.
  *
@@ -1545,7 +1546,7 @@ export function sagaOrchestrationAwsTasks(state: SagaState): LabTask[] {
       detail:
         "From Executions, choose Start execution once for each scenario: Happy path, Out of stock, Payment declined, Shipping timeout and Duplicate order. Each run must match its expected path and ledger, with idempotency, error handling and the event rule in place.",
       done: missing.length === 0,
-      hint: missing.length === 0 ? null : `Still to prove: ${missing.map((scenario) => scenario.label).join(", ")}.`,
+      hint: missing.length === 0 ? null : `Still to prove: ${dyn(missing.map((scenario) => scenario.label).join(", "))}.`,
     },
   ];
 }

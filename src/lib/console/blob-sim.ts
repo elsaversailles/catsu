@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 import { isContainerNameValid, STATIC_WEBSITE_LAB } from "@/lib/labs/static-website";
 import type { CompletedProject, ProjectWriteUp } from "@/lib/labs/types";
 import { renderIndexHtml } from "./s3-sim";
@@ -482,7 +483,7 @@ function tasksForAccount(state: BlobSimState, account: StorageAccount | undefine
     uploadHint =
       index.tier === "Archive"
         ? "index.html is archived, so visitors can't read it. Change its tier to Hot."
-        : `Visitors read this page every day, and the ${index.tier} tier charges more for each read. Change the tier to Hot.`;
+        : `Visitors read this page every day, and the ${dyn(index.tier)} tier charges more for each read. Change the tier to Hot.`;
   } else if (!web && account) {
     uploadHint = "Turn on the static website first. That creates the $web container your page goes in.";
   }
@@ -508,7 +509,7 @@ function tasksForAccount(state: BlobSimState, account: StorageAccount | undefine
       done: websiteOk,
       hint:
         account?.staticWebsite.enabled && account.staticWebsite.indexDocument !== INDEX_BLOB
-          ? `The index document is "${account.staticWebsite.indexDocument}", but your page is index.html.`
+          ? `The index document is "${dyn(account.staticWebsite.indexDocument)}", but your page is index.html.`
           : null,
     },
     {

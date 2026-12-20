@@ -1,3 +1,5 @@
+import { hintMatching } from "@/lib/labs/guide-text-matchers";
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   activeInstances,
@@ -115,9 +117,9 @@ describe("scale set creation", () => {
 
   it("hints about a single zone and a single instance", () => {
     const oneZone = unwrap(createScaleSet(createInitialVmssState(), input({ zones: ["1"] }), now));
-    expect(task(oneZone, "create-vmss")).toMatchObject({ done: false, hint: expect.stringMatching(/only zone 1/) });
+    expect(task(oneZone, "create-vmss")).toMatchObject({ done: false, hint: hintMatching(/only zone 1/) });
     const oneVm = unwrap(createScaleSet(createInitialVmssState(), input({ zones: ["1", "2"], instanceCount: 1 }), now));
-    expect(task(oneVm, "create-vmss").hint).toMatch(/1 instance\b/);
+    expect(plainGuideText(task(oneVm, "create-vmss").hint ?? "")).toMatch(/1 instance\b/);
     const fixed = unwrap(setManualScale(oneVm, "vmss-web", 2));
     expect(task(fixed, "create-vmss").done).toBe(true);
   });
@@ -128,7 +130,7 @@ describe("scale set creation", () => {
     expect(lb.pools).toEqual([{ name: "bepool", scaleSet: "vmss-web" }]);
     expect(lb.probes[0]).toMatchObject({ protocol: "TCP", port: 80 });
     expect(lb.natRules[0]).toMatchObject({ frontendPortStart: 50000, backendPort: 22 });
-    expect(task(state, "load-balancer")).toMatchObject({ done: false, hint: expect.stringMatching(/a TCP probe/) });
+    expect(task(state, "load-balancer")).toMatchObject({ done: false, hint: hintMatching(/a TCP probe/) });
     expect(task(httpProbe(state), "load-balancer").done).toBe(true);
   });
 
@@ -142,7 +144,7 @@ describe("load balancers", () => {
   it("creates one from Load balancers and adds the scale set later", () => {
     let state = unwrap(createScaleSet(createInitialVmssState(), input({ zones: ["1", "2"] }), now));
     state = unwrap(createLoadBalancer(state, { ...defaultCreateLbInput(), name: "lb-web", publicIpName: "lb-web-ip" }, now));
-    expect(task(state, "load-balancer").hint).toMatch(/isn't in a load balancer backend pool/);
+    expect(plainGuideText(task(state, "load-balancer").hint ?? "")).toMatch(/isn't in a load balancer backend pool/);
     state = unwrap(saveBackendPool(state, "lb-web", { name: "bepool", scaleSet: "vmss-web" }, true));
     expect(task(state, "load-balancer").done).toBe(true);
     expect(siteResponse(state, "lb-web").ok).toBe(true);
@@ -168,7 +170,7 @@ describe("load balancers", () => {
     const lb = findLoadBalancer(state, "vmss-web-lb")!;
     expect(poolMembers(state, lb, "bepool").every((member) => member.probeUp === false)).toBe(true);
     expect(siteResponse(state, "vmss-web-lb")).toMatchObject({ ok: false, reason: expect.stringMatching(/fails the health probe 'bad'/) });
-    expect(task(state, "load-balancer").hint).toMatch(/at \/health/);
+    expect(plainGuideText(task(state, "load-balancer").hint ?? "")).toMatch(/at \/health/);
   });
 });
 
@@ -183,10 +185,10 @@ describe("autoscale", () => {
   it("is done with CPU scale out and in rules and a minimum of 2", () => {
     const state = withLb();
     const low = unwrap(saveAutoscale(state, "vmss-web", autoscale({ minimum: 1, default: 1 })));
-    expect(task(low, "autoscale").hint).toMatch(/minimum is 1/);
+    expect(plainGuideText(task(low, "autoscale").hint ?? "")).toMatch(/minimum is 1/);
     expect(findScaleSet(low, "vmss-web")!.capacity).toBe(3);
     const outOnly = unwrap(saveAutoscale(state, "vmss-web", autoscale({ rules: [defaultAutoscaleRules()[0]] })));
-    expect(task(outOnly, "autoscale").hint).toMatch(/no scale in rule/);
+    expect(plainGuideText(task(outOnly, "autoscale").hint ?? "")).toMatch(/no scale in rule/);
     expect(task(unwrap(saveAutoscale(state, "vmss-web", autoscale())), "autoscale").done).toBe(true);
   });
 
@@ -231,12 +233,12 @@ describe("zone outage", () => {
     expect(set.instances.every((instance) => instanceHealth(set, instance) === "Unhealthy")).toBe(true);
     const visit = browseSite(state, "vmss-web-lb");
     expect(visit.response.ok).toBe(false);
-    expect(task(visit.state, "zone-outage").hint).toMatch(/didn't load during the zone 1 outage/);
+    expect(plainGuideText(task(visit.state, "zone-outage").hint ?? "")).toMatch(/didn't load during the zone 1 outage/);
   });
 
   it("hints when the chosen zone has no instances", () => {
     const state = unwrap(startZoneOutage(withLb(["1", "2"], 2), "3", now));
-    expect(task(state, "zone-outage").hint).toMatch(/No instances were running in zone 3/);
+    expect(plainGuideText(task(state, "zone-outage").hint ?? "")).toMatch(/No instances were running in zone 3/);
   });
 });
 
@@ -265,9 +267,9 @@ describe("alert rules", () => {
   it("is done with Health Probe Status below 50 to 100 and an email", () => {
     const state = withLb();
     const dataPath = unwrap(createAlertRule(state, alert({ signal: "Data Path Availability" }), now));
-    expect(task(dataPath, "health-alert").hint).toMatch(/Data Path Availability/);
+    expect(plainGuideText(task(dataPath, "health-alert").hint ?? "")).toMatch(/Data Path Availability/);
     const low = unwrap(createAlertRule(state, alert({ threshold: "20" }), now));
-    expect(task(low, "health-alert").hint).toMatch(/20%/);
+    expect(plainGuideText(task(low, "health-alert").hint ?? "")).toMatch(/20%/);
     const good = unwrap(createAlertRule(state, alert(), now));
     expect(task(good, "health-alert").done).toBe(true);
     const rule = good.alertRules[0];

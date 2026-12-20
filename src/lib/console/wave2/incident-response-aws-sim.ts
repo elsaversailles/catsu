@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Lab 11 on AWS: a production incident on the checkout API, simulated.
  *
@@ -2521,35 +2522,35 @@ function dashboardHint(state: IncidentState): string {
   const dashboard = findDashboard(state, LAB_DASHBOARD);
   if (!dashboard) {
     const other = state.dashboards[0];
-    return other ? `Your dashboard is named ${other.name}. Create one named ${LAB_DASHBOARD}.` : `In CloudWatch, open Dashboards and choose Create dashboard. Name it ${LAB_DASHBOARD}.`;
+    return other ? `Your dashboard is named ${dyn(other.name)}. Create one named ${dyn(LAB_DASHBOARD)}.` : `In CloudWatch, open Dashboards and choose Create dashboard. Name it ${dyn(LAB_DASHBOARD)}.`;
   }
   const coverage = dashboardCoverage(dashboard);
   if (dashboard.widgets.length === 0) return "Choose Add widget, pick Line, and graph metrics from AWS/ApiGateway for checkout-api.";
   if (coverage.countAverage && !coverage.requests) {
     return "Count with the Average statistic is always 1, because every request adds a 1. In Graphed metrics, change Count to Sum to see requests per period.";
   }
-  if (!coverage.requests) return `Add the request count: AWS/ApiGateway Count for ${LAB_API} with the Sum statistic.`;
-  if (!coverage.errors) return `Add the errors: 5XXError for ${LAB_API} (Sum), or Lambda Errors for the function.`;
+  if (!coverage.requests) return `Add the request count: AWS/ApiGateway Count for ${dyn(LAB_API)} with the Sum statistic.`;
+  if (!coverage.errors) return `Add the errors: 5XXError for ${dyn(LAB_API)} (Sum), or Lambda Errors for the function.`;
   if (coverage.latencyAverage && !coverage.latency) {
     return "Your latency widget uses an average, which hides the slow requests customers complain about. Change Latency to p99.";
   }
-  if (!coverage.latency) return `Add the latency: AWS/ApiGateway Latency for ${LAB_API} with the p99 statistic.`;
-  if (coverage.wrongResource && !coverage.requests) return `Some widgets graph catalog-api. The incident is in ${LAB_API}.`;
+  if (!coverage.latency) return `Add the latency: AWS/ApiGateway Latency for ${dyn(LAB_API)} with the p99 statistic.`;
+  if (coverage.wrongResource && !coverage.requests) return `Some widgets graph catalog-api. The incident is in ${dyn(LAB_API)}.`;
   return "You have unsaved changes. Choose Save on the dashboard.";
 }
 
 function alarmHint(state: IncidentState): string {
   const mine = state.alarms.filter(isLabAlarm);
   if (mine.length === 0) {
-    return `Open All alarms and choose Create alarm. Alarm on the error rate e1 = 100 * m2 / m1 (m1 = Count, m2 = 5XXError, both Sum, 1 minute), Greater than 5 for 3 out of 5 datapoints, notify ${LAB_TOPIC}, and name it ${LAB_ALARM}.`;
+    return `Open All alarms and choose Create alarm. Alarm on the error rate e1 = 100 * m2 / m1 (m1 = Count, m2 = 5XXError, both Sum, 1 minute), Greater than 5 for 3 out of 5 datapoints, notify ${dyn(LAB_TOPIC)}, and name it ${dyn(LAB_ALARM)}.`;
   }
   return alarmProblem(state, mine[mine.length - 1]) ?? "";
 }
 
 function logsHint(state: IncidentState): string {
   const last = state.queries[state.queries.length - 1];
-  if (!last) return `Open Logs Insights, select ${LAB_LOG_GROUP}, and run a query.`;
-  if (!last.logGroups.includes(LAB_LOG_GROUP)) return `Your last query ran on ${last.logGroups.join(", ")}. Select ${LAB_LOG_GROUP}, the function's log group.`;
+  if (!last) return `Open Logs Insights, select ${dyn(LAB_LOG_GROUP)}, and run a query.`;
+  if (!last.logGroups.includes(LAB_LOG_GROUP)) return `Your last query ran on ${dyn(last.logGroups.join(", "))}. Select ${dyn(LAB_LOG_GROUP)}, the function's log group.`;
   if (!last.filtersErrors) return 'Your query looks at every log event. Add filter level = "ERROR" to keep only the failures.';
   if (last.groupBy.length === 0) return "Now group the errors: add | stats count(*) by errorType to see which error is behind the failures.";
   if (!last.findsTimeout) return "The results don't show the errors since 14:20. Pick a time range of 1h or 3h and run the query again.";
@@ -2575,13 +2576,13 @@ function fixHint(state: IncidentState): string {
   const routing = liveRouting(state);
   if (!onGoodVersion(routing)) {
     if (routing?.additionalVersion && routing.additionalWeight > 0) {
-      return `The live alias splits traffic between ${routingLabel(routing)}. Remove the additional version so 100% of checkouts go to version 7.`;
+      return `The live alias splits traffic between ${dyn(routingLabel(routing))}. Remove the additional version so 100% of checkouts go to version 7.`;
     }
     if (state.latestConfigEdited && routing?.version === BAD_VERSION) {
       return "You changed the function's configuration, which only updates $LATEST. The live alias still points to version 8, and published versions are immutable, so v8 keeps its 300 ms payment timeout in code. Edit the live alias and choose version 7.";
     }
     if (routing && routing.version !== BAD_VERSION) {
-      return `The live alias points to version ${routing.version}. Version 7 was the last good version before the deploy. Point live at version 7.`;
+      return `The live alias points to version ${dyn(routing.version)}. Version 7 was the last good version before the deploy. Point live at version 7.`;
     }
     return "In Lambda, open checkout-api, then Aliases, then live. Choose Edit and change the version from 8 to 7.";
   }
@@ -2589,9 +2590,9 @@ function fixHint(state: IncidentState): string {
   if (!alarm) return "Create the error-rate alarm first (task 2), so you can watch it recover.";
   if (!state.observedRecovery) {
     if (alarm.state === "ALARM" || recoveryMinute(alarm) === null) {
-      return `Version 7 is live. In CloudWatch, open All alarms and choose Refresh to let 10 minutes pass, until ${alarm.name} returns to OK.`;
+      return `Version 7 is live. In CloudWatch, open All alarms and choose Refresh to let 10 minutes pass, until ${dyn(alarm.name)} returns to OK.`;
     }
-    return `Open ${alarm.name} in All alarms to confirm it's back to OK.`;
+    return `Open ${dyn(alarm.name)} in All alarms to confirm it's back to OK.`;
   }
   return "";
 }

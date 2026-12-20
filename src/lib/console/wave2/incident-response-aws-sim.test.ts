@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addWidget,
@@ -124,13 +125,13 @@ describe("dashboards", () => {
   it("teaches the right statistics and completes when saved", () => {
     let state = expectOk(createDashboard(createInitialIncidentState(), "checkout-ops"));
     state = expectOk(addWidget(state, "checkout-ops", { type: "line", title: "", period: 5, metrics: [metric("Count", "Average")] }));
-    expect(task(state, "build-dashboard").hint).toMatch(/Count with the Average statistic is always 1/);
+    expect(plainGuideText(task(state, "build-dashboard").hint ?? "")).toMatch(/Count with the Average statistic is always 1/);
     state = expectOk(removeWidget(state, "checkout-ops", "widget-1"));
     state = expectOk(addWidget(state, "checkout-ops", { type: "line", title: "", period: 5, metrics: [metric("Count", "Sum"), metric("5XXError", "Sum"), metric("Latency", "Average")] }));
-    expect(task(state, "build-dashboard").hint).toMatch(/average, which hides the slow requests/);
+    expect(plainGuideText(task(state, "build-dashboard").hint ?? "")).toMatch(/average, which hides the slow requests/);
     state = expectOk(addWidget(state, "checkout-ops", { type: "number", title: "", period: 5, metrics: [metric("Latency", "p99")] }));
     expect(state.dashboards[0].widgets[1].title).toBe("Latency");
-    expect(task(state, "build-dashboard").hint).toMatch(/unsaved changes/);
+    expect(plainGuideText(task(state, "build-dashboard").hint ?? "")).toMatch(/unsaved changes/);
     state = expectOk(saveDashboard(state, "checkout-ops"));
     expect(task(state, "build-dashboard").done).toBe(true);
   });
@@ -167,17 +168,17 @@ describe("alarms", () => {
     );
     expect(findAlarm(raw, "checkout-5xx")?.state).toBe("ALARM");
     expect(task(raw, "create-alarm").done).toBe(false);
-    expect(task(raw, "create-alarm").hint).toMatch(/raw 5XXError count. Traffic rises and falls/);
+    expect(plainGuideText(task(raw, "create-alarm").hint ?? "")).toMatch(/raw 5XXError count. Traffic rises and falls/);
   });
 
   it("creates the error-rate alarm, which goes straight to In alarm", () => {
     let state = withTopic(createInitialIncidentState());
     state = expectOk(createAlarm(state, alarmInput({ name: "rate-1", threshold: "15" })));
-    expect(task(state, "create-alarm").hint).toMatch(/threshold of 15%/);
+    expect(plainGuideText(task(state, "create-alarm").hint ?? "")).toMatch(/threshold of 15%/);
     state = expectOk(createAlarm(state, alarmInput({ name: "rate-2", datapoints: "1", evaluationPeriods: "1" })));
-    expect(task(state, "create-alarm").hint).toMatch(/1 out of 1 datapoints/);
+    expect(plainGuideText(task(state, "create-alarm").hint ?? "")).toMatch(/1 out of 1 datapoints/);
     state = expectOk(createAlarm(state, alarmInput({ name: "rate-3", actions: [] })));
-    expect(task(state, "create-alarm").hint).toMatch(/doesn't notify anyone/);
+    expect(plainGuideText(task(state, "create-alarm").hint ?? "")).toMatch(/doesn't notify anyone/);
     state = expectOk(createAlarm(state, alarmInput()));
     const alarm = findAlarm(state, "checkout-error-rate")!;
     expect(alarm.state).toBe("ALARM");
@@ -210,14 +211,14 @@ describe("Logs Insights", () => {
     expect(outcome.result.rows).toHaveLength(20);
     expect(outcome.result.matched).toBeGreaterThan(5000);
     expect(String(outcome.result.rows[0]["@timestamp"])).toMatch(/^2025-03-14 14:59:/);
-    expect(task(outcome.state, "investigate-logs").hint).toMatch(/Add filter level = "ERROR"/);
+    expect(plainGuideText(task(outcome.state, "investigate-logs").hint ?? "")).toMatch(/Add filter level = "ERROR"/);
   });
 
   it("groups the errors by type, which finds PaymentGatewayTimeout", () => {
     let state = createInitialIncidentState();
     const filterOnly = runQuery(state, { logGroups: [LAB_LOG_GROUP], query: "filter @message like /Timeout/", rangeMinutes: 60 });
     if (!filterOnly.ok) throw new Error(filterOnly.error);
-    expect(task(filterOnly.state, "investigate-logs").hint).toMatch(/stats count\(\*\) by errorType/);
+    expect(plainGuideText(task(filterOnly.state, "investigate-logs").hint ?? "")).toMatch(/stats count\(\*\) by errorType/);
     const outcome = runQuery(state, { logGroups: [LAB_LOG_GROUP], query: ERROR_QUERY, rangeMinutes: 60 });
     if (!outcome.ok) throw new Error(outcome.error);
     state = outcome.state;
@@ -275,7 +276,7 @@ describe("traces", () => {
     const other = traces.find((trace) => trace.fault && !isTimeoutTrace(trace));
     if (other) {
       state = expectOk(openTrace(state, other.id));
-      expect(task(state, "trace-request").hint).toMatch(/occasional 503/);
+      expect(plainGuideText(task(state, "trace-request").hint ?? "")).toMatch(/occasional 503/);
     }
     const timeout = traces.find((trace) => trace.fault && isTimeoutTrace(trace))!;
     expect(findTrace(state, timeout.id)?.id).toBe(timeout.id);
@@ -296,7 +297,7 @@ describe("the fix", () => {
     let state = readyState();
     expectError(updateGeneralConfig(state, "checkout-api", { description: "", memoryMb: "512", timeoutSec: "0" }), /from 1 to 900/);
     state = expectOk(updateGeneralConfig(state, "checkout-api", { description: "Charges the card", memoryMb: "512", timeoutSec: "30" }));
-    expect(task(state, "fix-and-verify").hint).toMatch(/only updates \$LATEST.*immutable/);
+    expect(plainGuideText(task(state, "fix-and-verify").hint ?? "")).toMatch(/only updates \$LATEST.*immutable/);
     const tested = expectOk(invokeTest(state, "checkout-api", "{}"));
     expect(tested.lastTest?.logs).toMatch(/Version: \$LATEST/);
     expectError(invokeTest(state, "checkout-api", "{oops"), /event JSON isn't valid/);
@@ -308,15 +309,15 @@ describe("the fix", () => {
     expectError(updateAlias(state, "checkout-api", "live", { description: "", version: "$LATEST", additionalVersion: "7", weight: "10" }), /can't route traffic to \$LATEST/);
     expectError(updateAlias(state, "checkout-api", "live", { description: "", version: "7", additionalVersion: "8", weight: "120" }), /from 0 to 100/);
     const weighted = expectOk(updateAlias(state, "checkout-api", "live", { description: "", version: "7", additionalVersion: "8", weight: "50" }));
-    expect(task(weighted, "fix-and-verify").hint).toMatch(/splits traffic/);
+    expect(plainGuideText(task(weighted, "fix-and-verify").hint ?? "")).toMatch(/splits traffic/);
     const older = expectOk(updateAlias(state, "checkout-api", "live", { description: "", version: "6", additionalVersion: null, weight: "" }));
-    expect(task(older, "fix-and-verify").hint).toMatch(/points to version 6/);
+    expect(plainGuideText(task(older, "fix-and-verify").hint ?? "")).toMatch(/points to version 6/);
   });
 
   it("rolls back to version 7, the alarm recovers, and every task is done", () => {
     let state = readyState();
     state = expectOk(updateAlias(state, "checkout-api", "live", { description: "Production traffic", version: "7", additionalVersion: null, weight: "" }));
-    expect(task(state, "fix-and-verify").hint).toMatch(/choose Refresh/);
+    expect(plainGuideText(task(state, "fix-and-verify").hint ?? "")).toMatch(/choose Refresh/);
     // Viewing the alarm before time passes doesn't count: it's still In alarm.
     state = observeAlarm(state, "checkout-error-rate");
     expect(state.observedRecovery).toBeNull();

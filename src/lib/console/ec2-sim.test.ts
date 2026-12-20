@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   AMIS,
@@ -75,7 +76,7 @@ describe("launching", () => {
   it("goes from Pending to Running over two refreshes", () => {
     let state = unwrap(launchInstance(createInitialEc2State(), { ...launch, keyName: null }, now));
     expect(labInstance(state)?.state).toBe("pending");
-    expect(hint(state, "launch-instance")).toMatch(/Pending/);
+    expect(plainGuideText(hint(state, "launch-instance") ?? "")).toMatch(/Pending/);
     state = refresh(state);
     expect(labInstance(state)?.state).toBe("pending");
     state = refresh(state);
@@ -93,9 +94,9 @@ describe("launching", () => {
   it("hints when HTTP wasn't allowed or the type wasn't the requested one", () => {
     const noHttp = launched({ ...launch, firewall: { ...firewall, http: false } });
     expect(done(noHttp)["launch-instance"]).toBe(false);
-    expect(hint(noHttp, "launch-instance")).toMatch(/HTTP/);
+    expect(plainGuideText(hint(noHttp, "launch-instance") ?? "")).toMatch(/HTTP/);
     const small = launched({ ...launch, type: "t3.micro" });
-    expect(hint(small, "launch-instance")).toMatch(/asked for t3.large/);
+    expect(plainGuideText(hint(small, "launch-instance") ?? "")).toMatch(/asked for t3.large/);
   });
 });
 
@@ -118,7 +119,7 @@ describe("security group rules", () => {
 
     const removedBoth = unwrap(setInboundRules(state, sgId(state), [{ type: "ssh", portRange: "22", source: `${LEARNER_IP}/32`, description: "" }]));
     expect(done(removedBoth)["restrict-ssh"]).toBe(false);
-    expect(hint(removedBoth, "restrict-ssh")).toMatch(/HTTP 80 was removed/);
+    expect(plainGuideText(hint(removedBoth, "restrict-ssh") ?? "")).toMatch(/HTTP 80 was removed/);
 
     const allTraffic = unwrap(
       setInboundRules(state, sgId(state), [
@@ -155,7 +156,7 @@ describe("metrics", () => {
     expect(done(state)["review-cpu"]).toBe(false);
     state = unwrap(fastForwardWeek(state, id(state)));
     state = viewMetrics(state, id(state), "1d");
-    expect(hint(state, "review-cpu")).toMatch(/1w/);
+    expect(plainGuideText(hint(state, "review-cpu") ?? "")).toMatch(/1w/);
     state = viewMetrics(state, id(state), "1w");
     expect(done(state)["review-cpu"]).toBe(true);
   });
@@ -166,15 +167,15 @@ describe("right-sizing", () => {
     let state = launched();
     expect(changeInstanceType(state, id(state), "t3.micro")).toEqual({ ok: false, error: expect.stringMatching(/must be in the stopped state/) });
     state = noteBlockedResize(state, id(state));
-    expect(hint(state, "right-size")).toMatch(/Stop instance first/);
+    expect(plainGuideText(hint(state, "right-size") ?? "")).toMatch(/Stop instance first/);
 
     state = refresh(unwrap(stopInstance(state, id(state))));
     expect(labInstance(state)?.state).toBe("stopped");
     const medium = unwrap(changeInstanceType(state, id(state), "t3.medium"));
-    expect(hint(medium, "right-size")).toMatch(/still oversized/);
+    expect(plainGuideText(hint(medium, "right-size") ?? "")).toMatch(/still oversized/);
 
     state = unwrap(changeInstanceType(state, id(state), "t3.micro"));
-    expect(hint(state, "right-size")).toMatch(/Start it again/);
+    expect(plainGuideText(hint(state, "right-size") ?? "")).toMatch(/Start it again/);
     state = refresh(unwrap(startInstance(state, id(state))));
     expect(done(state)["right-size"]).toBe(true);
     expect(done(state)["launch-instance"]).toBe(true);
@@ -202,9 +203,9 @@ describe("CPU alarm", () => {
     const state = launched();
     expect(createAlarm(state, { ...input(state), email: "nope" }, now).ok).toBe(false);
     const silent = unwrap(createAlarm(state, { ...input(state), notification: false }, now));
-    expect(hint(silent, "cpu-alarm")).toMatch(/no email/);
+    expect(plainGuideText(hint(silent, "cpu-alarm") ?? "")).toMatch(/no email/);
     const low = unwrap(createAlarm(state, { ...input(state), threshold: "20" }, now));
-    expect(hint(low, "cpu-alarm")).toMatch(/Use 80%/);
+    expect(plainGuideText(hint(low, "cpu-alarm") ?? "")).toMatch(/Use 80%/);
     const good = unwrap(createAlarm(state, input(state), now));
     expect(done(good)["cpu-alarm"]).toBe(true);
   });

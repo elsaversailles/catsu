@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addInboundRule,
@@ -111,16 +112,16 @@ describe("vm-sim", () => {
   });
 
   it("hints when the wrong size or no HTTP port was chosen", () => {
-    expect(hint(created({ size: "Standard_B1s" }), "create-vm")).toMatch(/asked for Standard_D4s_v5/);
+    expect(plainGuideText(hint(created({ size: "Standard_B1s" }), "create-vm") ?? "")).toMatch(/asked for Standard_D4s_v5/);
     const noHttp = created({ ports: ["SSH"] });
     expect(done(noHttp)["create-vm"]).toBe(false);
-    expect(hint(noHttp, "create-vm")).toMatch(/Allow HTTP \(80\)/);
+    expect(plainGuideText(hint(noHttp, "create-vm") ?? "")).toMatch(/Allow HTTP \(80\)/);
   });
 
   it("evaluates NSG rules by priority", () => {
     let state = created();
     expect(portOpenToInternet(labVm(state)!.inbound, 22)).toBe(true);
-    expect(hint(state, "restrict-ssh")).toMatch(/still open to any source/);
+    expect(plainGuideText(hint(state, "restrict-ssh") ?? "")).toMatch(/still open to any source/);
 
     // A deny rule with a lower priority number wins over the SSH allow.
     const deny: RuleInput = { ...ruleToInput(sshRule(state)), name: "DenySshInternet", priority: "200", action: "Deny" };
@@ -141,11 +142,11 @@ describe("vm-sim", () => {
     // An Any-port allow reopens SSH.
     const anyPort: RuleInput = { ...ruleToInput(sshRule(state)), name: "AllowAll", priority: "100", sourceType: "Any", service: "Custom", ports: "*", protocol: "Any" };
     const reopened = unwrap(addInboundRule(state, "web-vm", anyPort, now));
-    expect(hint(reopened, "restrict-ssh")).toMatch(/'AllowAll' allows port 22/);
+    expect(plainGuideText(hint(reopened, "restrict-ssh") ?? "")).toMatch(/'AllowAll' allows port 22/);
 
     const noHttp = unwrap(deleteInboundRule(state, "web-vm", "HTTP", now));
     expect(done(noHttp)["restrict-ssh"]).toBe(false);
-    expect(hint(noHttp, "restrict-ssh")).toMatch(/HTTP \(80\) is closed too/);
+    expect(plainGuideText(hint(noHttp, "restrict-ssh") ?? "")).toMatch(/HTTP \(80\) is closed too/);
     expect(deleteInboundRule(state, "web-vm", "DenyAllInBound", now)).toMatchObject({ ok: false });
   });
 
@@ -158,7 +159,7 @@ describe("vm-sim", () => {
     expect(week.maximum).toBeLessThan(12);
     expect(cpuSeries(labVm(state)!, "7d")).toEqual(week);
     expect(done(viewMetrics(state, "web-vm", "24h"))["review-cpu"]).toBe(false);
-    expect(hint(state, "review-cpu")).toMatch(/Last 7 days/);
+    expect(plainGuideText(hint(state, "review-cpu") ?? "")).toMatch(/Last 7 days/);
     expect(done(viewMetrics(state, "web-vm", "7d"))["review-cpu"]).toBe(true);
   });
 
@@ -172,7 +173,7 @@ describe("vm-sim", () => {
     state = unwrap(stopVm(state, "web-vm", now));
     state = unwrap(resizeVm(state, "web-vm", "Standard_B1ms", now));
     expect(done(state)["resize-vm"]).toBe(false);
-    expect(hint(state, "resize-vm")).toMatch(/VM is stopped/);
+    expect(plainGuideText(hint(state, "resize-vm") ?? "")).toMatch(/VM is stopped/);
     state = unwrap(startVm(state, "web-vm", now));
     expect(done(state)["resize-vm"]).toBe(true);
 
@@ -188,9 +189,9 @@ describe("vm-sim", () => {
     expect(createAlertRule(state, { ...alert, email: "me" }, now)).toMatchObject({ ok: false, error: expect.stringMatching(/valid email/) });
 
     const low = unwrap(createAlertRule(state, { ...alert, name: "low-cpu", operator: "LessThan" }, now));
-    expect(hint(low, "cpu-alert")).toMatch(/Greater than/);
+    expect(plainGuideText(hint(low, "cpu-alert") ?? "")).toMatch(/Greater than/);
     const noEmail = unwrap(createAlertRule(state, { ...alert, actions: "none" }, now));
-    expect(hint(noEmail, "cpu-alert")).toMatch(/no email action/);
+    expect(plainGuideText(hint(noEmail, "cpu-alert") ?? "")).toMatch(/no email action/);
 
     const good = unwrap(createAlertRule(state, alert, now));
     expect(done(good)["cpu-alert"]).toBe(true);

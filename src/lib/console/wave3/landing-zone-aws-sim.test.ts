@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   applyRecommendedPolicy,
@@ -182,7 +183,7 @@ describe("landing zone simulator: organization structure", () => {
     const state = structure();
     expect(done(state, "create-structure").done).toBe(true);
     const moved = must(moveAccount(state, "dev", ROOT_ID));
-    expect(done(moved, "create-structure").hint).toMatch(/Move dev from Root to the Workloads OU/);
+    expect(plainGuideText(done(moved, "create-structure").hint ?? "")).toMatch(/Move dev from Root to the Workloads OU/);
   });
 });
 
@@ -197,9 +198,9 @@ describe("landing zone simulator: centralized security", () => {
     expect(error(createTrail(next, { ...TRAIL, bucket: "lz-logs" }))).toMatch(/InsufficientS3BucketPolicyException.*Apply recommended policy/);
     next = must(applyRecommendedPolicy(next, "lz-logs"));
     next = must(createTrail(next, { ...TRAIL, bucket: "lz-logs" }));
-    expect(done(next, "centralize-security").hint).toMatch(/Block all public access/);
+    expect(plainGuideText(done(next, "centralize-security").hint ?? "")).toMatch(/Block all public access/);
     next = must(setBlockPublicAccess(next, "lz-logs", true));
-    expect(done(next, "centralize-security").hint).toMatch(/turn on recording/);
+    expect(plainGuideText(done(next, "centralize-security").hint ?? "")).toMatch(/turn on recording/);
   });
 
   it("teaches each trail setting through hints and validation", () => {
@@ -215,7 +216,7 @@ describe("landing zone simulator: centralized security", () => {
     ];
     for (const [change, hint] of cases) {
       const next = must(createTrail(state, { ...TRAIL, ...change }));
-      expect(done(next, "centralize-security").hint).toMatch(hint);
+      expect(plainGuideText(done(next, "centralize-security").hint ?? "")).toMatch(hint);
       expect(error(createTrail(next, TRAIL))).toMatch(/TrailAlreadyExistsException/);
       expect(must(deleteTrail(next, "org-trail")).trails).toHaveLength(0);
     }
@@ -233,18 +234,18 @@ describe("landing zone simulator: centralized security", () => {
     const wrongAccount = must(
       createAggregator(state, { name: "org-aggregator", accountId: MANAGEMENT_ACCOUNT_ID, sourceType: "organization", sourceAccounts: "", allRegions: true }),
     );
-    expect(done(wrongAccount, "centralize-security").hint).toMatch(/audit account, not management/);
+    expect(plainGuideText(done(wrongAccount, "centralize-security").hint ?? "")).toMatch(/audit account, not management/);
     state = must(
       createAggregator(state, { name: "org-aggregator", accountId: "audit", sourceType: "organization", sourceAccounts: "", allRegions: true }),
     );
-    expect(done(state, "centralize-security").hint).toMatch(/Enable GuardDuty/);
+    expect(plainGuideText(done(state, "centralize-security").hint ?? "")).toMatch(/Enable GuardDuty/);
     expect(error(delegateGuardDutyAdmin(state, findAccount(state, "audit")!.id))).toMatch(/Enable GuardDuty/);
     state = must(enableGuardDuty(state));
     expect(error(delegateGuardDutyAdmin(state, MANAGEMENT_ACCOUNT_ID))).toMatch(/can't register the management account/);
     expect(error(delegateGuardDutyAdmin(state, "123"))).toMatch(/12-digit/);
     expect(error(delegateGuardDutyAdmin(state, "999999999999"))).toMatch(/AccountNotFoundException/);
     const logArchive = must(delegateGuardDutyAdmin(state, findAccount(state, "log-archive")!.id));
-    expect(done(logArchive, "centralize-security").hint).toMatch(/audit account the GuardDuty delegated administrator/);
+    expect(plainGuideText(done(logArchive, "centralize-security").hint ?? "")).toMatch(/audit account the GuardDuty delegated administrator/);
     state = must(delegateGuardDutyAdmin(state, findAccount(state, "audit")!.id));
     expect(state.guardDuty.autoEnable).toBe(true);
     expect(done(state, "centralize-security").done).toBe(true);
@@ -260,17 +261,17 @@ describe("landing zone simulator: Identity Center", () => {
     let next = must(createPermissionSet(state, VIEW_ONLY));
     expect(error(createPermissionSet(next, VIEW_ONLY))).toMatch(/ConflictException/);
     next = must(createPermissionSet(next, { ...PLATFORM, useBoundary: false }));
-    expect(done(next, "configure-access").hint).toMatch(/no permissions boundary/);
+    expect(plainGuideText(done(next, "configure-access").hint ?? "")).toMatch(/no permissions boundary/);
     next = must(deletePermissionSet(next, "PlatformAdmin"));
     const denyOnly = JSON.stringify({
       Version: "2012-10-17",
       Statement: [{ Effect: "Deny", Action: ["iam:CreateUser", "iam:CreateAccessKey"], Resource: "*" }],
     });
     const withDenyOnly = must(createPermissionSet(next, { ...PLATFORM, boundaryDocument: denyOnly }));
-    expect(done(withDenyOnly, "configure-access").hint).toMatch(/no Allow statement/);
+    expect(plainGuideText(done(withDenyOnly, "configure-access").hint ?? "")).toMatch(/no Allow statement/);
     const allowOnly = JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "*", Resource: "*" }] });
     const withAllowOnly = must(createPermissionSet(next, { ...PLATFORM, boundaryDocument: allowOnly }));
-    expect(done(withAllowOnly, "configure-access").hint).toMatch(/must deny iam:CreateUser/);
+    expect(plainGuideText(done(withAllowOnly, "configure-access").hint ?? "")).toMatch(/must deny iam:CreateUser/);
   });
 
   it("assigns groups to accounts and blocks deleting a provisioned permission set", () => {
@@ -332,7 +333,7 @@ describe("landing zone simulator: SCPs", () => {
     let broken = must(detachPolicy(state, FULL_ACCESS_ID, findOu(state, "Workloads")!.id));
     broken = must(runPolicySimulation(broken));
     expect(broken.policySimulation!.find((outcome) => outcome.action === "s3:GetObject")!.decision).toBe("Implicitly denied");
-    expect(done(broken, "apply-guardrails").hint).toMatch(/Read an S3 object/);
+    expect(plainGuideText(done(broken, "apply-guardrails").hint ?? "")).toMatch(/Read an S3 object/);
   });
 
   it("hints when a Region policy forgets global services, and completes with the templates", () => {
@@ -342,8 +343,8 @@ describe("landing zone simulator: SCPs", () => {
       Statement: [{ Effect: "Deny", Action: "*", Resource: "*", Condition: { StringNotEquals: { "aws:RequestedRegion": ["us-east-1", "us-west-2"] } } }],
     });
     state = must(createPolicy(state, { name: "DenyUnapprovedRegions", description: "", content: noGlobal }));
-    expect(done(state, "apply-guardrails").hint).toMatch(/global services/);
-    expect(done(access(), "apply-guardrails").hint).toMatch(/Create the SCP DenyUnapprovedRegions/);
+    expect(plainGuideText(done(state, "apply-guardrails").hint ?? "")).toMatch(/global services/);
+    expect(plainGuideText(done(access(), "apply-guardrails").hint ?? "")).toMatch(/Create the SCP DenyUnapprovedRegions/);
     const finished = guardrails();
     expect(finished.policySimulation!.map((outcome) => outcome.decision)).toEqual([
       "Explicitly denied",
@@ -372,10 +373,10 @@ describe("landing zone simulator: compliance", () => {
     expect(error(remediateFinding(state, "s3-public"))).toMatch(/already private/);
     expect(error(remediateFinding(state, "required-tags", " "))).toMatch(/Enter a value/);
     state = must(remediateFinding(state, "required-tags", "1234"));
-    expect(done(state, "verify-compliance").hint).toMatch(/Run the compliance check again/);
+    expect(plainGuideText(done(state, "verify-compliance").hint ?? "")).toMatch(/Run the compliance check again/);
     state = must(runComplianceCheck(state, AT));
     expect(state.complianceRun!.findings.every((finding) => finding.status === "COMPLIANT")).toBe(true);
-    expect(done(state, "verify-compliance").hint).toMatch(/Deployment test/);
+    expect(plainGuideText(done(state, "verify-compliance").hint ?? "")).toMatch(/Deployment test/);
     state = must(runDeploymentTest(state));
     expect(state.deploymentTest!.map((outcome) => outcome.decision)).toEqual(["Explicitly denied", "Explicitly denied", "Allowed"]);
     expect(landingZoneAwsTasks(state).every((task) => task.done)).toBe(true);

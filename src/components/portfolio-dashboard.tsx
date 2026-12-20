@@ -310,7 +310,7 @@ export function PortfolioDashboard() {
               </p>
               <Link
                 href={nextHref}
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-[#142d4e] shadow-[0_10px_28px_-12px_rgba(4,12,32,0.55)] transition hover:bg-[#edf3ff]"
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-[#2453d4] px-4 text-[14px] font-semibold text-white shadow-[0_10px_28px_-12px_rgba(4,12,32,0.55)] transition hover:bg-[#1d42b0]"
               >
                 {count === 0 ? "Start Lab 1" : "Pick your next lab"} <Arrow />
               </Link>

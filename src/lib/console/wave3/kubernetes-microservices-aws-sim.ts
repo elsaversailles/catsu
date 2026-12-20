@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Amazon EKS, Amazon ECR, AWS App
  * Mesh, Elastic Load Balancing and Amazon VPC that the Kubernetes
@@ -1266,11 +1267,11 @@ export function tryBrokenCanary(state: KubeState, now: string): SimResult {
 function clusterHint(state: KubeState): string | null {
   const cluster = findCluster(state, CLUSTER_NAME) ?? state.clusters[0];
   if (!cluster) return "Open Amazon EKS, choose Clusters, then Create cluster. Name it shop, use Kubernetes 1.32 and the eksClusterRole IAM role.";
-  if (cluster.name !== CLUSTER_NAME) return `Name the cluster ${CLUSTER_NAME}, not ${cluster.name}.`;
+  if (cluster.name !== CLUSTER_NAME) return `Name the cluster ${dyn(CLUSTER_NAME)}, not ${dyn(cluster.name)}.`;
   if (cluster.status !== "ACTIVE") return "The cluster is Creating. Choose Refresh on the cluster page until its status is Active.";
-  if (cluster.version !== KUBERNETES_VERSION) return `Create the cluster with Kubernetes ${KUBERNETES_VERSION}, not ${cluster.version}.`;
+  if (cluster.version !== KUBERNETES_VERSION) return `Create the cluster with Kubernetes ${dyn(KUBERNETES_VERSION)}, not ${dyn(cluster.version)}.`;
   if (!cluster.roleHasPolicy) {
-    return `The IAM role ${cluster.roleName} is missing AmazonEKSClusterPolicy. Attach the policy, or recreate the cluster with eksClusterRole.`;
+    return `The IAM role ${dyn(cluster.roleName)} is missing AmazonEKSClusterPolicy. Attach the policy, or recreate the cluster with eksClusterRole.`;
   }
   if (!cluster.loggingApi || !cluster.loggingAudit) return "Turn on API and audit control plane logging in the cluster's Logging section.";
   if (!privateAccessOf(cluster)) {

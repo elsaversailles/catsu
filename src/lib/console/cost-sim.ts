@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Microsoft Cost Management and Azure
  * Resource Manager that Lab 3 uses: budgets with alert conditions, Cost
@@ -671,8 +672,8 @@ export function costLabTasks(state: CostState): LabTask[] {
   if (!budget && other) {
     budgetHint =
       other.resetPeriod !== "Monthly"
-        ? `${other.name} resets ${other.resetPeriod.toLowerCase()}. The team needs a Monthly budget of $50.`
-        : `${other.name} is set to ${formatUsd(other.amount)}. Set the budget amount to exactly $50.`;
+        ? `${dyn(other.name)} resets ${dyn(other.resetPeriod.toLowerCase())}. The team needs a Monthly budget of $50.`
+        : `${dyn(other.name)} is set to ${dyn(formatUsd(other.amount))}. Set the budget amount to exactly $50.`;
   }
 
   let alertsHint: string | null = null;
@@ -694,7 +695,7 @@ export function costLabTasks(state: CostState): LabTask[] {
     if (tagged.length === 0 && tagValue(state.groupTags, LAB_TAG) !== undefined) {
       tagHint = "You tagged the resource group. Resource group tags aren't inherited by its resources, so tag each resource too.";
     } else if (tagged.length > 0) {
-      tagHint = `${tagged.length} of ${state.resources.length} resources in ${RESOURCE_GROUP} have the Project tag. Tag the rest.`;
+      tagHint = `${dyn(tagged.length)} of ${dyn(state.resources.length)} resources in ${dyn(RESOURCE_GROUP)} have the Project tag. Tag the rest.`;
     }
   }
 

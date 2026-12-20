@@ -1,7 +1,7 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   assignRootMfa,
-  AUTHENTICATOR_CODES,
   createGroup,
   createInitialIamState,
   createUser,
@@ -13,8 +13,9 @@ import {
   type IamResult,
   type IamState,
 } from "./iam-sim";
+import { totpCode } from "./totp";
 
-const now = "2026-12-14T10:00:00.000Z";
+const now = "2026-12-14T10:00:45.000Z";
 
 function unwrap(result: IamResult): IamState {
   if (!result.ok) {
@@ -38,11 +39,18 @@ const mia: CreateUserInput = {
 const done = (state: IamState) => Object.fromEntries(iamLabTasks(state).map((task) => [task.id, task.done]));
 
 describe("root MFA", () => {
-  it("needs two consecutive codes from the authenticator", () => {
+  it("needs two consecutive codes from the device behind the QR code", () => {
     const state = createInitialIamState();
-    const input = { deviceName: "root-phone", type: "authenticator" as const, code1: "111111", code2: "222222" };
+    const secret = "JBSWY3DPEHPK3PXP";
+    const input = { deviceName: "root-phone", type: "authenticator" as const, secret, code1: "111111", code2: "222222" };
     expect(assignRootMfa(state, input, now)).toEqual({ ok: false, error: expect.stringMatching(/aren't valid/) });
-    const [code1, code2] = AUTHENTICATOR_CODES;
+
+    const at = Date.parse(now);
+    const code1 = totpCode(secret, at - 30_000);
+    const code2 = totpCode(secret, at);
+    // Codes from a different device, or out of order, are rejected.
+    expect(assignRootMfa(state, { ...input, secret: "GEZDGNBVGY3TQOJQ", code1, code2 }, now).ok).toBe(false);
+    expect(assignRootMfa(state, { ...input, code1: code2, code2: code1 }, now).ok).toBe(false);
     expect(done(unwrap(assignRootMfa(state, { ...input, code1, code2 }, now)))["root-mfa"]).toBe(true);
   });
 });
@@ -52,7 +60,7 @@ describe("password policy", () => {
     const state = createInitialIamState();
     const weak = unwrap(setPasswordPolicy(state, { ...DEFAULT_PASSWORD_POLICY, custom: true, minLength: 10, requireNumbers: true, requireSymbols: true }));
     expect(done(weak)["password-policy"]).toBe(false);
-    expect(iamLabTasks(weak)[1].hint).toMatch(/at least 12/);
+    expect(plainGuideText(iamLabTasks(weak)[1].hint ?? "")).toMatch(/at least 12/);
     const strong = unwrap(setPasswordPolicy(state, { ...DEFAULT_PASSWORD_POLICY, custom: true, minLength: 14, requireNumbers: true, requireSymbols: true }));
     expect(done(strong)["password-policy"]).toBe(true);
     expect(setPasswordPolicy(state, { ...DEFAULT_PASSWORD_POLICY, custom: true, minLength: 4 }).ok).toBe(false);
@@ -63,7 +71,7 @@ describe("groups, users and the simulator", () => {
   it("only counts a group limited to reading S3", () => {
     const admin = unwrap(createGroup(createInitialIamState(), { name: "Admins", users: [], policies: ["AdministratorAccess"] }, now));
     expect(done(admin)["create-group"]).toBe(false);
-    expect(iamLabTasks(admin)[2].hint).toMatch(/Least privilege/);
+    expect(plainGuideText(iamLabTasks(admin)[2].hint ?? "")).toMatch(/Least privilege/);
     const readers = unwrap(createGroup(admin, { name: "WebsiteReaders", users: [], policies: ["AmazonS3ReadOnlyAccess"] }, now));
     expect(done(readers)["create-group"]).toBe(true);
   });
@@ -78,7 +86,7 @@ describe("groups, users and the simulator", () => {
     let state = unwrap(createGroup(createInitialIamState(), { name: "WebsiteReaders", users: [], policies: ["AmazonS3ReadOnlyAccess"] }, now));
     const direct = unwrap(createUser(state, { ...mia, permissionMode: "direct", policies: ["AmazonS3ReadOnlyAccess"] }, now));
     expect(done(direct)["create-user"]).toBe(false);
-    expect(iamLabTasks(direct)[3].hint).toMatch(/attached directly/);
+    expect(plainGuideText(iamLabTasks(direct)[3].hint ?? "")).toMatch(/attached directly/);
     state = unwrap(createUser(state, mia, now));
     expect(done(state)["create-user"]).toBe(true);
   });

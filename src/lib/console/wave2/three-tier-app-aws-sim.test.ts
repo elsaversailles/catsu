@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   allocateElasticIp,
@@ -198,7 +199,7 @@ describe("three-tier app (AWS) simulator", () => {
   it("keeps the VPC task open without a NAT gateway, and fixes it with a NAT gateway and routes", () => {
     let state = withVpc("none");
     expect(doneMap(state)["create-vpc"]).toBe(false);
-    expect(hint(state, 0)).toMatch(/no route to a NAT gateway/);
+    expect(plainGuideText(hint(state, 0) ?? "")).toMatch(/no route to a NAT gateway/);
     expect(error(createNatGateway(state, { name: "nat", subnetId: subnet(state, "public1-us-east-1a").id, connectivity: "public", allocationId: "" }))).toMatch(
       /Elastic IP/,
     );
@@ -216,7 +217,7 @@ describe("three-tier app (AWS) simulator", () => {
 
   it("explains a VPC only VPC and deletes it", () => {
     let state = ok(createVpcOnly(createInitialThreeTierState(), { name: "booking", cidr: "10.0.0.0/16" }));
-    expect(hint(state, 0)).toMatch(/VPC only creates just the VPC/);
+    expect(plainGuideText(hint(state, 0) ?? "")).toMatch(/VPC only creates just the VPC/);
     state = ok(deleteVpc(state, vpcId(state)));
     expect(state.vpcs).toHaveLength(1);
   });
@@ -238,17 +239,17 @@ describe("three-tier app (AWS) simulator", () => {
     const { app, db } = labGroups(state);
     state = ok(setInboundRules(state, app!.id, [rule("custom-tcp", "8080", "0.0.0.0/0")]));
     expect(doneMap(state)["security-groups"]).toBe(false);
-    expect(hint(state, 1)).toMatch(/app-sg allows 8080 from 0.0.0.0\/0.*reference alb-sg/);
+    expect(plainGuideText(hint(state, 1) ?? "")).toMatch(/app-sg allows 8080 from 0.0.0.0\/0.*reference alb-sg/);
     state = ok(setInboundRules(state, app!.id, [rule("custom-tcp", "8080", "alb-sg")]));
     state = ok(setInboundRules(state, db!.id, [rule("mysql", "3306", "10.0.0.0/16")]));
-    expect(hint(state, 1)).toMatch(/db-sg allows 3306 from 10.0.0.0\/16/);
+    expect(plainGuideText(hint(state, 1) ?? "")).toMatch(/db-sg allows 3306 from 10.0.0.0\/16/);
     expect(error(setInboundRules(state, db!.id, [rule("mysql", "3306", "10.0.0.0/33")]))).toMatch(/not valid/);
   });
 
   it("flags groups created in the default VPC", () => {
     let state = withVpc();
     state = ok(createSecurityGroup(state, { name: "alb-sg", description: "ALB", vpcId: DEFAULT_VPC_ID, inbound: [rule("http", "80", "0.0.0.0/0")] }));
-    expect(hint(state, 1)).toMatch(/alb-sg is in the default VPC/);
+    expect(plainGuideText(hint(state, 1) ?? "")).toMatch(/alb-sg is in the default VPC/);
   });
 
   it("creates a Multi-AZ private database that becomes Available on refresh", () => {
@@ -268,18 +269,18 @@ describe("three-tier app (AWS) simulator", () => {
     let state = withGroups();
     state = ok(createDatabase(state, dbInput(state, { subnetGroup: NEW_SUBNET_GROUP })));
     state = refreshDatabases(state);
-    expect(hint(state, 2)).toMatch(/includes public subnets/);
+    expect(plainGuideText(hint(state, 2) ?? "")).toMatch(/includes public subnets/);
 
     state = withDatabase();
     const defaultSg = groupsIn(state, vpcId(state)).find((group) => group.isDefault)!;
     state = refreshDatabases(ok(modifyDatabase(state, "booking-db", { deployment: "single-az", publicAccess: true, securityGroupIds: [defaultSg.id, labGroups(state).db!.id] })));
-    expect(hint(state, 2)).toMatch(/Single-AZ/);
+    expect(plainGuideText(hint(state, 2) ?? "")).toMatch(/Single-AZ/);
     state = refreshDatabases(ok(modifyDatabase(state, "booking-db", { deployment: "multi-az-instance", publicAccess: true, securityGroupIds: [defaultSg.id] })));
-    expect(hint(state, 2)).toMatch(/Public access set to Yes/);
+    expect(plainGuideText(hint(state, 2) ?? "")).toMatch(/Public access set to Yes/);
     state = ok(modifyDatabase(state, "booking-db", { deployment: "multi-az-instance", publicAccess: false, securityGroupIds: [defaultSg.id] }));
     expect(error(modifyDatabase(state, "booking-db", { deployment: "single-az", publicAccess: false, securityGroupIds: [defaultSg.id] }))).toMatch(/not in available state/);
     state = refreshDatabases(state);
-    expect(hint(state, 2)).toMatch(/db-sg is its only VPC security group/);
+    expect(plainGuideText(hint(state, 2) ?? "")).toMatch(/db-sg is its only VPC security group/);
   });
 
   it("puts the app tier behind a load balancer with healthy targets", () => {
@@ -325,14 +326,14 @@ describe("three-tier app (AWS) simulator", () => {
     state = ok(setHealthCheckPath(state, group.arn, "/health"));
     state = ok(setInboundRules(state, labGroups(state).app!.id, [rule("custom-tcp", "8080", "db-sg")]));
     expect(targetHealth(state, findTargetGroup(state, group.arn)!, group.targets[0]).reason).toBe("Target.Timeout");
-    expect(hint(state, 3)).toMatch(/unhealthy/);
+    expect(plainGuideText(hint(state, 3) ?? "")).toMatch(/unhealthy/);
 
     state = withDatabase();
     state = launch(state, "app-1", "private1-us-east-1a", { publicIp: true });
-    expect(hint(state, 3)).toMatch(/has a public IP address/);
+    expect(plainGuideText(hint(state, 3) ?? "")).toMatch(/has a public IP address/);
     state = ok(terminateInstance(state, state.instances[0].id));
     state = launch(state, "app-1", "public1-us-east-1a");
-    expect(hint(state, 3)).toMatch(/public subnet/);
+    expect(plainGuideText(hint(state, 3) ?? "")).toMatch(/public subnet/);
   });
 
   it("can't install the app without a NAT gateway route", () => {
@@ -340,7 +341,7 @@ describe("three-tier app (AWS) simulator", () => {
     state = ok(createSecurityGroup(state, { name: "app-sg", description: "App", vpcId: vpcId(state), inbound: [] }));
     state = launch(state, "app-1", "private1-us-east-1a");
     expect(state.instances[0].appInstalled).toBe(false);
-    expect(hint(state, 3)).toMatch(/couldn't install the app/);
+    expect(plainGuideText(hint(state, 3) ?? "")).toMatch(/couldn't install the app/);
   });
 
   it("analyzes the five paths with explanations and completes every task", () => {
@@ -354,7 +355,7 @@ describe("three-tier app (AWS) simulator", () => {
     expect(state.paths[2].reachable).toBe(true);
     state = analyze(state, /^app-1$/, /RDSNetworkInterface/, "3306");
     expect(state.paths[3].reachable).toBe(true);
-    expect(hint(state, 4)).toMatch(/Internet gateway → booking-db/);
+    expect(plainGuideText(hint(state, 4) ?? "")).toMatch(/Internet gateway → booking-db/);
     state = analyze(state, /booking-igw/, /RDSNetworkInterface/, "3306");
     expect(state.paths[4].explanation).toMatch(/isn't publicly accessible/);
     expect(tasks(state).every((task) => task.done)).toBe(true);
@@ -372,7 +373,7 @@ describe("three-tier app (AWS) simulator", () => {
     state = ok(setInboundRules(state, db!.id, []));
     state = analyze(state, /^app-1$/, /RDSNetworkInterface/, "3306");
     expect(state.paths[0].explanation).toMatch(/db-sg.*TCP 3306 from app-1/);
-    expect(hint(state, 4)).toMatch(/should be reachable/);
+    expect(plainGuideText(hint(state, 4) ?? "")).toMatch(/should be reachable/);
     state = ok(setInboundRules(state, db!.id, [rule("mysql", "3306", app!.name)]));
     state = ok(reanalyzePath(state, state.paths[0].id));
     expect(state.paths[0]).toMatchObject({ reachable: true, analysisCount: 2 });

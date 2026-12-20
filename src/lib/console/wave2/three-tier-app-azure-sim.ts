@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * A pure, in-memory model of the Azure networking pieces Lab 9 (Azure) uses:
  * a virtual network with gateway, app and data subnets, network security
@@ -2294,29 +2295,29 @@ function appNsgCheck(state: ThreeTierState, vnet: VirtualNetwork): NsgCheck {
   const gatewaySubnet = findSubnet(vnet, GATEWAY_SUBNET)!;
   const appSubnet = findSubnet(vnet, APP_SUBNET)!;
   if (!nsg) {
-    return { done: false, hint: `Create the network security group ${APP_NSG} in ${RESOURCE_GROUP} (Network security groups > + Create).` };
+    return { done: false, hint: `Create the network security group ${dyn(APP_NSG)} in ${dyn(RESOURCE_GROUP)} (Network security groups > + Create).` };
   }
   if (appSubnet.nsg !== APP_NSG) {
-    return { done: false, hint: `${APP_NSG} isn't associated with ${APP_SUBNET} yet. Associate it from ${APP_NSG} > Subnets, or edit ${APP_SUBNET} on the virtual network's Subnets page.` };
+    return { done: false, hint: `${dyn(APP_NSG)} isn't associated with ${dyn(APP_SUBNET)} yet. Associate it from ${dyn(APP_NSG)} > Subnets, or edit ${dyn(APP_SUBNET)} on the virtual network's Subnets page.` };
   }
   const fromGateway = evaluateInbound(nsg, { sourceIp: hostIn(gatewaySubnet.prefix), destinationIp: hostIn(appSubnet.prefix), port: APP_PORT, protocol: "TCP" }, vnet);
   const fromInternet = evaluateInbound(nsg, { sourceIp: INTERNET_CLIENT_IP, destinationIp: hostIn(appSubnet.prefix), port: APP_PORT, protocol: "TCP" }, vnet);
   if (fromInternet.action === "Allow") {
     return {
       done: false,
-      hint: `Rule ${fromInternet.name} on ${APP_NSG} lets anyone on the internet reach port ${APP_PORT} (source ${endpointLabel(fromInternet.source)}). Set the source to IP Addresses and enter the gateway subnet ${gatewaySubnet.prefix}, so only Application Gateway can reach the app.`,
+      hint: `Rule ${dyn(fromInternet.name)} on ${dyn(APP_NSG)} lets anyone on the internet reach port ${dyn(APP_PORT)} (source ${dyn(endpointLabel(fromInternet.source))}). Set the source to IP Addresses and enter the gateway subnet ${dyn(gatewaySubnet.prefix)}, so only Application Gateway can reach the app.`,
     };
   }
   if (fromGateway.action === "Deny") {
     return {
       done: false,
-      hint: `Rule ${fromGateway.name} (priority ${fromGateway.priority}) on ${APP_NSG} denies TCP ${APP_PORT} from the gateway subnet. Rules run lowest number first: give your allow rule a lower priority number.`,
+      hint: `Rule ${dyn(fromGateway.name)} (priority ${dyn(fromGateway.priority)}) on ${dyn(APP_NSG)} denies TCP ${dyn(APP_PORT)} from the gateway subnet. Rules run lowest number first: give your allow rule a lower priority number.`,
     };
   }
   if (fromGateway.isDefault || !coversSubnetExactly(fromGateway.source, gatewaySubnet.prefix)) {
     return {
       done: false,
-      hint: `Add an inbound rule on ${APP_NSG}: Source IP Addresses ${gatewaySubnet.prefix}, destination port ${APP_PORT}, protocol TCP, action Allow, priority 100. Right now gateway traffic only gets in through the default rule ${fromGateway.name}.`,
+      hint: `Add an inbound rule on ${dyn(APP_NSG)}: Source IP Addresses ${dyn(gatewaySubnet.prefix)}, destination port ${dyn(APP_PORT)}, protocol TCP, action Allow, priority 100. Right now gateway traffic only gets in through the default rule ${dyn(fromGateway.name)}.`,
     };
   }
   return { done: true, hint: null };
@@ -2328,31 +2329,31 @@ function dataNsgCheck(state: ThreeTierState, vnet: VirtualNetwork): NsgCheck {
   const appSubnet = findSubnet(vnet, APP_SUBNET)!;
   const dataSubnet = findSubnet(vnet, DATA_SUBNET)!;
   if (!nsg) {
-    return { done: false, hint: `Create the network security group ${DATA_NSG} in ${RESOURCE_GROUP}.` };
+    return { done: false, hint: `Create the network security group ${dyn(DATA_NSG)} in ${dyn(RESOURCE_GROUP)}.` };
   }
   if (dataSubnet.nsg !== DATA_NSG) {
-    return { done: false, hint: `${DATA_NSG} isn't associated with ${DATA_SUBNET} yet. Associate it from ${DATA_NSG} > Subnets.` };
+    return { done: false, hint: `${dyn(DATA_NSG)} isn't associated with ${dyn(DATA_SUBNET)} yet. Associate it from ${dyn(DATA_NSG)} > Subnets.` };
   }
   const target = hostIn(dataSubnet.prefix);
   const fromApp = evaluateInbound(nsg, { sourceIp: hostIn(appSubnet.prefix), destinationIp: target, port: SQL_PORT, protocol: "TCP" }, vnet);
   const fromGateway = evaluateInbound(nsg, { sourceIp: hostIn(gatewaySubnet.prefix), destinationIp: target, port: SQL_PORT, protocol: "TCP" }, vnet);
   const fromInternet = evaluateInbound(nsg, { sourceIp: INTERNET_CLIENT_IP, destinationIp: target, port: SQL_PORT, protocol: "TCP" }, vnet);
   if (fromInternet.action === "Allow") {
-    return { done: false, hint: `Rule ${fromInternet.name} on ${DATA_NSG} allows port ${SQL_PORT} from the internet (source ${endpointLabel(fromInternet.source)}). Limit the source to the app subnet ${appSubnet.prefix}.` };
+    return { done: false, hint: `Rule ${dyn(fromInternet.name)} on ${dyn(DATA_NSG)} allows port ${dyn(SQL_PORT)} from the internet (source ${dyn(endpointLabel(fromInternet.source))}). Limit the source to the app subnet ${dyn(appSubnet.prefix)}.` };
   }
   if (fromApp.action === "Deny") {
     return {
       done: false,
-      hint: `Rule ${fromApp.name} (priority ${fromApp.priority}) denies the app tier too, because it's processed before your allow rule. Give the allow rule from ${appSubnet.prefix} a lower priority number (100) than the deny rule (200).`,
+      hint: `Rule ${dyn(fromApp.name)} (priority ${dyn(fromApp.priority)}) denies the app tier too, because it's processed before your allow rule. Give the allow rule from ${dyn(appSubnet.prefix)} a lower priority number (100) than the deny rule (200).`,
     };
   }
   if (fromApp.isDefault || !coversSubnetExactly(fromApp.source, appSubnet.prefix)) {
-    return { done: false, hint: `Add an inbound rule on ${DATA_NSG}: Source IP Addresses ${appSubnet.prefix}, service MS SQL (TCP ${SQL_PORT}), action Allow, priority 100.` };
+    return { done: false, hint: `Add an inbound rule on ${dyn(DATA_NSG)}: Source IP Addresses ${dyn(appSubnet.prefix)}, service MS SQL (TCP ${dyn(SQL_PORT)}), action Allow, priority 100.` };
   }
   if (fromGateway.action === "Allow") {
     return {
       done: false,
-      hint: `The default rule AllowVnetInBound (65000) still lets every subnet in ${vnet.name}, including ${GATEWAY_SUBNET}, reach port ${SQL_PORT}. Add a Deny rule on ${DATA_NSG}: Source Service Tag VirtualNetwork, port ${SQL_PORT}, priority 200, so only the app tier gets through.`,
+      hint: `The default rule AllowVnetInBound (65000) still lets every subnet in ${dyn(vnet.name)}, including ${dyn(GATEWAY_SUBNET)}, reach port ${dyn(SQL_PORT)}. Add a Deny rule on ${dyn(DATA_NSG)}: Source Service Tag VirtualNetwork, port ${dyn(SQL_PORT)}, priority 200, so only the app tier gets through.`,
     };
   }
   return { done: true, hint: null };
@@ -2375,20 +2376,20 @@ function sqlCheck(state: ThreeTierState): NsgCheck {
     return {
       done: false,
       hint: elsewhere
-        ? `${elsewhere.name} is in ${elsewhere.vnet}/${elsewhere.subnet}. The data tier's private endpoint belongs in ${LAB_VNET}/${DATA_SUBNET}, where ${DATA_NSG} protects it. Add one there from the server's Networking > Private access tab.`
-        : `${sql.server.name} has no private endpoint. On the server, open Networking > Private access and choose + Create a private endpoint in ${LAB_VNET}/${DATA_SUBNET}.`,
+        ? `${dyn(elsewhere.name)} is in ${dyn(elsewhere.vnet)}/${dyn(elsewhere.subnet)}. The data tier's private endpoint belongs in ${dyn(LAB_VNET)}/${dyn(DATA_SUBNET)}, where ${dyn(DATA_NSG)} protects it. Add one there from the server's Networking > Private access tab.`
+        : `${dyn(sql.server.name)} has no private endpoint. On the server, open Networking > Private access and choose + Create a private endpoint in ${dyn(LAB_VNET)}/${dyn(DATA_SUBNET)}.`,
     };
   }
   if (!inData.dnsIntegration) {
     return {
       done: false,
-      hint: `${inData.name} has no private DNS integration, so ${serverFqdn(sql.server.name)} still resolves to the public endpoint from the VMs. Delete it and add it again with Integrate with private DNS zone set to Yes.`,
+      hint: `${dyn(inData.name)} has no private DNS integration, so ${dyn(serverFqdn(sql.server.name))} still resolves to the public endpoint from the VMs. Delete it and add it again with Integrate with private DNS zone set to Yes.`,
     };
   }
   if (sql.server.publicNetworkAccess !== "Disabled") {
     return {
       done: false,
-      hint: `Public network access is still Enabled on ${sql.server.name}, so the database has a door on the internet. Open the server's Networking page and set Public network access to Disable.`,
+      hint: `Public network access is still Enabled on ${dyn(sql.server.name)}, so the database has a door on the internet. Open the server's Networking page and set Public network access to Disable.`,
     };
   }
   return { done: true, hint: null };
@@ -2403,24 +2404,24 @@ function appTierCheck(state: ThreeTierState): NsgCheck {
   if (withIp) {
     return {
       done: false,
-      hint: `${withIp.name} has a public IP address (${vmPublicIp(withIp)}), so it can be reached around the gateway. Open ${withIp.name} > Network settings and dissociate the public IP. Only Application Gateway should face the internet.`,
+      hint: `${dyn(withIp.name)} has a public IP address (${dyn(vmPublicIp(withIp))}), so it can be reached around the gateway. Open ${dyn(withIp.name)} > Network settings and dissociate the public IP. Only Application Gateway should face the internet.`,
     };
   }
   if (wrongSubnet) {
-    return { done: false, hint: `${wrongSubnet.name} is in ${wrongSubnet.vnet}/${wrongSubnet.subnet}. The app tier belongs in ${LAB_VNET}/${APP_SUBNET}. Delete it and create it again there.` };
+    return { done: false, hint: `${dyn(wrongSubnet.name)} is in ${dyn(wrongSubnet.vnet)}/${dyn(wrongSubnet.subnet)}. The app tier belongs in ${dyn(LAB_VNET)}/${dyn(APP_SUBNET)}. Delete it and create it again there.` };
   }
   if (!gateway) {
     return {
       done: false,
-      hint: missing.length > 0 ? `Create ${missing.join(" and ")} in ${APP_SUBNET} with Public IP set to None.` : `Both VMs are ready. Now create the application gateway (Application gateways > + Create) in ${GATEWAY_SUBNET}.`,
+      hint: missing.length > 0 ? `Create ${dyn(missing.join(" and "))} in ${dyn(APP_SUBNET)} with Public IP set to None.` : `Both VMs are ready. Now create the application gateway (Application gateways > + Create) in ${dyn(GATEWAY_SUBNET)}.`,
     };
   }
   if (gateway.subnet !== GATEWAY_SUBNET || gateway.vnet !== LAB_VNET) {
-    return { done: false, hint: `${gateway.name} is in ${gateway.subnet}. It belongs in its own subnet, ${GATEWAY_SUBNET}. Delete it and create it again there.` };
+    return { done: false, hint: `${dyn(gateway.name)} is in ${dyn(gateway.subnet)}. It belongs in its own subnet, ${dyn(GATEWAY_SUBNET)}. Delete it and create it again there.` };
   }
   const rule = gateway.rules.find((item) => gateway.listeners.find((listener) => listener.name === item.listener)?.port === 80);
   if (!rule) {
-    return { done: false, hint: `${gateway.name} has no listener on HTTP port 80, so visitors can't reach it.` };
+    return { done: false, hint: `${dyn(gateway.name)} has no listener on HTTP port 80, so visitors can't reach it.` };
   }
   const pool = gateway.pools.find((item) => item.name === rule.pool);
   const absent = LAB_VMS.filter((name) => !pool?.targets.includes(name));
@@ -2429,13 +2430,13 @@ function appTierCheck(state: ThreeTierState): NsgCheck {
       done: false,
       hint:
         missing.length > 0
-          ? `Create ${missing.join(" and ")} in ${APP_SUBNET} with Public IP set to None, then add them to the backend pool.`
-          : `Backend pool ${rule.pool} is missing ${absent.join(" and ")}. Open Backend pools on ${gateway.name} and add them as targets.`,
+          ? `Create ${dyn(missing.join(" and "))} in ${dyn(APP_SUBNET)} with Public IP set to None, then add them to the backend pool.`
+          : `Backend pool ${dyn(rule.pool)} is missing ${dyn(absent.join(" and "))}. Open Backend pools on ${dyn(gateway.name)} and add them as targets.`,
     };
   }
   const settings = gateway.settings.find((item) => item.name === rule.settings);
   if (settings && settings.port !== APP_PORT) {
-    return { done: false, hint: `Backend settings ${settings.name} send traffic to port ${settings.port}, but the booking app listens on ${APP_PORT}. Change the backend port on the Backend settings page.` };
+    return { done: false, hint: `Backend settings ${dyn(settings.name)} send traffic to port ${dyn(settings.port)}, but the booking app listens on ${dyn(APP_PORT)}. Change the backend port on the Backend settings page.` };
   }
   const health = backendHealth(state, gateway).filter((row) => row.pool === rule.pool);
   const sick = health.find((row) => !row.healthy);
@@ -2444,8 +2445,8 @@ function appTierCheck(state: ThreeTierState): NsgCheck {
       done: false,
       hint:
         settings && probePathFor(gateway, settings) !== HEALTH_PATH
-          ? `Backend health shows ${sick.target} as Unhealthy: the default probe requests /, which the app answers with 404. Add a health probe on ${gateway.name} > Health probes with path ${HEALTH_PATH} for backend settings ${settings.name}.`
-          : `Backend health shows ${sick.target} as Unhealthy: ${sick.details}`,
+          ? `Backend health shows ${dyn(sick.target)} as Unhealthy: the default probe requests /, which the app answers with 404. Add a health probe on ${dyn(gateway.name)} > Health probes with path ${dyn(HEALTH_PATH)} for backend settings ${dyn(settings.name)}.`
+          : `Backend health shows ${dyn(sick.target)} as Unhealthy: ${dyn(sick.details)}`,
     };
   }
   return { done: true, hint: null };
@@ -2457,16 +2458,16 @@ export function threeTierAppAzureTasks(state: ThreeTierState): LabTask[] {
   let vnetHint: string | null = null;
   if (!subnetsDone && vnet) {
     if (vnet.addressSpace !== LAB_ADDRESS_SPACE) {
-      vnetHint = `${vnet.name} uses the address space ${vnet.addressSpace}. The lab plan uses ${LAB_ADDRESS_SPACE}. Delete the virtual network and create it again with that range.`;
+      vnetHint = `${dyn(vnet.name)} uses the address space ${dyn(vnet.addressSpace)}. The lab plan uses ${dyn(LAB_ADDRESS_SPACE)}. Delete the virtual network and create it again with that range.`;
     } else {
       const wrong = LAB_SUBNETS.find((need) => findSubnet(vnet, need.name)?.prefix !== need.prefix)!;
       const have = findSubnet(vnet, wrong.name);
       vnetHint = have
-        ? `${wrong.name} uses ${have.prefix}. Edit it on the Subnets page to ${wrong.prefix}.`
-        : `${vnet.name} has no subnet named ${wrong.name}. Add it on the Subnets page with the range ${wrong.prefix} (for the ${wrong.role}).`;
+        ? `${dyn(wrong.name)} uses ${dyn(have.prefix)}. Edit it on the Subnets page to ${dyn(wrong.prefix)}.`
+        : `${dyn(vnet.name)} has no subnet named ${dyn(wrong.name)}. Add it on the Subnets page with the range ${dyn(wrong.prefix)} (for the ${dyn(wrong.role)}).`;
     }
   } else if (!vnet && state.vnets.length > 0) {
-    vnetHint = `Name the virtual network ${LAB_VNET}. The other tasks look for that name.`;
+    vnetHint = `Name the virtual network ${dyn(LAB_VNET)}. The other tasks look for that name.`;
   }
 
   let nsgDone = false;
@@ -2481,7 +2482,7 @@ export function threeTierAppAzureTasks(state: ThreeTierState): LabTask[] {
   const sql = sqlCheck(state);
   let sqlHint = sql.hint;
   if (!labSql(state) && state.sqlDatabases.length > 0) {
-    sqlHint = `Name the database ${LAB_DATABASE}. The app's connection string uses that name.`;
+    sqlHint = `Name the database ${dyn(LAB_DATABASE)}. The app's connection string uses that name.`;
   }
 
   const tier = appTierCheck(state);
@@ -2494,11 +2495,11 @@ export function threeTierAppAzureTasks(state: ThreeTierState): LabTask[] {
     const lastCheck = PATH_CHECKS.find((check) => check.id === last.check);
     const remaining = PATH_CHECKS.filter((check) => !checkPassed(state, check.id));
     if (lastCheck && !last.passed) {
-      testHint = `"${lastCheck.label}" should be ${lastCheck.expect.toLowerCase()}, but the test said: ${last.summary} Fix that, then run it again.`;
+      testHint = `"${dyn(lastCheck.label)}" should be ${dyn(lastCheck.expect.toLowerCase())}, but the test said: ${dyn(last.summary)} Fix that, then run it again.`;
     } else if (!last.check) {
-      testHint = `That test isn't one of the lab's paths. Still to check: ${remaining.map((check) => `${check.label} (${check.how})`).join("; ")}.`;
+      testHint = `That test isn't one of the lab's paths. Still to check: ${dyn(remaining.map((check) => `${check.label} (${check.how})`).join("; "))}.`;
     } else {
-      testHint = `Still to check: ${remaining.map((check) => `${check.label} (${check.how})`).join("; ")}.`;
+      testHint = `Still to check: ${dyn(remaining.map((check) => `${check.label} (${check.how})`).join("; "))}.`;
     }
   }
 

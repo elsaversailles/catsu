@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { IamConsole } from "./iam-console";
 import { answerQuestions, completedCount, finishLab, guide, renderConsole, savedProjects } from "./test-helpers";
 
@@ -11,25 +11,51 @@ vi.mock("@/lib/capture", () => ({
 
 const nav = () => within(screen.getByRole("navigation", { name: /IAM\) navigation/ }));
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("IamConsole", () => {
   it("walks through the secure account lab and saves the project", async () => {
+    // Only the clock is faked, so the test can jump 30 seconds for the authenticator's next code.
+    const start = Math.floor(Date.now() / 30_000) * 30_000 + 5_000;
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
     const user = userEvent.setup();
     renderConsole(<IamConsole />);
     expect(screen.getByRole("heading", { level: 1, name: /IAM Dashboard/ })).toBeInTheDocument();
 
-    // Root MFA, with a wrong code first.
+    // Root MFA: scan the console's QR code with the phone, then enter its codes.
     await user.click(screen.getByRole("button", { name: "Add MFA" }));
     await user.type(screen.getByRole("textbox", { name: "Device name" }), "root-phone");
     await user.click(screen.getByRole("button", { name: "Next" }));
-    await user.type(screen.getByRole("textbox", { name: "MFA code 1" }), "482913");
+    expect(screen.getByRole("img", { name: "QR code for the authenticator app" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Open MFA phone" }));
+    const phone = within(screen.getByRole("region", { name: "Phone" }));
+    await user.click(phone.getByRole("button", { name: "Authenticator" }));
+    expect(phone.getByText("No accounts yet")).toBeInTheDocument();
+    await user.click(phone.getByRole("button", { name: "Add account" }));
+    expect(await phone.findByText("QR code found")).toBeInTheDocument();
+    const account = await phone.findByRole("listitem", { name: /root-phone@123456789012/ }, { timeout: 4000 });
+    const phoneCode = () => within(account).getByText(/^\d{3} \d{3}$/).textContent!.replace(" ", "");
+    const firstCode = phoneCode();
+
+    // A wrong second code first.
+    await user.type(screen.getByRole("textbox", { name: "MFA code 1" }), firstCode);
     await user.type(screen.getByRole("textbox", { name: "MFA code 2" }), "111111");
     await user.click(screen.getByRole("button", { name: "Add MFA" }));
     // The wizard shows the error and repeats it in a hidden live region.
     expect(screen.getAllByText(/aren't valid/)[0]).toBeVisible();
+
+    // Thirty seconds later the phone shows the next code.
+    vi.setSystemTime(start + 30_000);
+    await waitFor(() => expect(phoneCode()).not.toBe(firstCode), { timeout: 4000 });
     await user.clear(screen.getByRole("textbox", { name: "MFA code 2" }));
-    await user.type(screen.getByRole("textbox", { name: "MFA code 2" }), "706154");
+    await user.type(screen.getByRole("textbox", { name: "MFA code 2" }), phoneCode());
     await user.click(screen.getByRole("button", { name: "Add MFA" }));
     expect(screen.getByText("Root user has MFA")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hide MFA phone" }));
+    expect(screen.queryByRole("region", { name: "Phone" })).toBeNull();
     await answerQuestions(user, 1);
 
     // Password policy.
@@ -87,6 +113,22 @@ describe("IamConsole", () => {
       expect(project.siteUrl).toBeUndefined();
     });
     expect(guide().getByRole("button", { name: "Project saved" })).toBeDisabled();
+    // The phone's clock ticks in real time, so this walkthrough waits a few seconds on it.
+  }, 90_000);
+
+  it("tells the learner when the phone's camera has no QR code to scan", async () => {
+    const user = userEvent.setup();
+    renderConsole(<IamConsole />);
+    await user.click(screen.getByRole("button", { name: "Open MFA phone" }));
+    const phone = within(screen.getByRole("region", { name: "Phone" }));
+    await user.click(phone.getByRole("button", { name: "Authenticator" }));
+    await user.click(phone.getByRole("button", { name: "Add account" }));
+    expect(phone.getByText("Looking for a QR code…")).toBeInTheDocument();
+    // The phone's own navigation goes back a screen, then home.
+    await user.click(phone.getByRole("button", { name: "Back" }));
+    expect(phone.getByText("No accounts yet")).toBeInTheDocument();
+    await user.click(phone.getByRole("button", { name: "Back" }));
+    expect(phone.getByRole("button", { name: "Authenticator" })).toBeInTheDocument();
   });
 
   it("flags a group that grants more than read access", async () => {

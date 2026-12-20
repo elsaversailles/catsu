@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of AWS IAM that Lab 2 uses: root user
  * MFA, the account password policy, user groups, users, managed policies and
@@ -7,6 +8,7 @@
 
 import type { LabTask } from "@/lib/labs/project";
 import type { ProjectResource } from "@/lib/labs/types";
+import { verifyConsecutiveCodes } from "./totp";
 
 export const ACCOUNT_ID = "123456789012";
 export const LAB_USER = "mia";
@@ -159,9 +161,6 @@ export const policyArn = (name: string) =>
 /* Root user MFA                                                          */
 /* ---------------------------------------------------------------------- */
 
-/** The two consecutive codes the simulated authenticator app shows. */
-export const AUTHENTICATOR_CODES: [string, string] = ["482913", "706154"];
-
 export function validateMfaDeviceName(name: string): string | null {
   const value = name.trim();
   if (!value) {
@@ -173,9 +172,13 @@ export function validateMfaDeviceName(name: string): string | null {
   return null;
 }
 
+/**
+ * Registers the root user's MFA device. `secret` is the key behind the QR code
+ * the console showed; the two codes must be consecutive codes it produces.
+ */
 export function assignRootMfa(
   state: IamState,
-  input: { deviceName: string; type: MfaDeviceType; code1: string; code2: string },
+  input: { deviceName: string; type: MfaDeviceType; secret: string; code1: string; code2: string },
   now: string,
 ): IamResult {
   const nameError = validateMfaDeviceName(input.deviceName);
@@ -183,13 +186,13 @@ export function assignRootMfa(
     return fail(nameError);
   }
   if (input.type !== "authenticator") {
-    return fail("This lab uses the simulated authenticator app. Choose Authenticator app.");
+    return fail("This lab uses an authenticator app. Choose Authenticator app.");
   }
   const [code1, code2] = [input.code1.trim(), input.code2.trim()];
   if (!/^\d{6}$/.test(code1) || !/^\d{6}$/.test(code2)) {
     return fail("MFA codes must be 6 digits.");
   }
-  if (code1 !== AUTHENTICATOR_CODES[0] || code2 !== AUTHENTICATOR_CODES[1]) {
+  if (!verifyConsecutiveCodes(input.secret, code1, code2, Date.parse(now))) {
     return fail("The MFA codes you entered aren't valid. Enter two consecutive codes from your authenticator app, in order.");
   }
   return ok({ ...state, rootMfa: { deviceName: input.deviceName.trim(), type: input.type, assignedAt: now } });
@@ -476,7 +479,7 @@ export function iamLabTasks(state: IamState): LabTask[] {
     } else if (!user.resetRequired) {
       userHint = "Mia should create her own password at first sign-in. Recreate the user with that option selected.";
     } else {
-      userHint = group ? `Add Mia to the ${group.name} group.` : "Finish the user group first, then add Mia to it.";
+      userHint = group ? `Add Mia to the ${dyn(group.name)} group.` : "Finish the user group first, then add Mia to it.";
     }
   }
 
@@ -501,7 +504,7 @@ export function iamLabTasks(state: IamState): LabTask[] {
       hint:
         policy.custom && !policyDone
           ? policy.minLength < 12
-            ? `The minimum length is ${policy.minLength}. Set it to at least 12.`
+            ? `The minimum length is ${dyn(policy.minLength)}. Set it to at least 12.`
             : "Require at least two kinds of characters, like uppercase letters and numbers."
           : null,
     },
@@ -512,7 +515,7 @@ export function iamLabTasks(state: IamState): LabTask[] {
       done: Boolean(group),
       hint:
         !group && broadGroup
-          ? `${broadGroup.name} has a policy that allows much more than reading. Least privilege means AmazonS3ReadOnlyAccess only.`
+          ? `${dyn(broadGroup.name)} has a policy that allows much more than reading. Least privilege means AmazonS3ReadOnlyAccess only.`
           : null,
     },
     {

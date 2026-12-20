@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of AWS Billing and Cost Management that
  * Lab 3 uses: AWS Budgets, Tag Editor, cost allocation tags and Cost Explorer.
@@ -656,8 +657,8 @@ export function budgetsLabTasks(state: BudgetsState): LabTask[] {
       other.template === "Zero spend budget"
         ? "A zero spend budget alerts on the first cent. The team needs a monthly cost budget of $50."
         : other.period !== "Monthly"
-          ? `${other.name} resets ${other.period.toLowerCase()}. Create a Monthly budget of $50.`
-          : `${other.name} is set to ${formatUsd(other.amount)}. The team's budget is exactly $50.00.`;
+          ? `${dyn(other.name)} resets ${dyn(other.period.toLowerCase())}. Create a Monthly budget of $50.`
+          : `${dyn(other.name)} is set to ${dyn(formatUsd(other.amount))}. The team's budget is exactly $50.00.`;
   }
 
   let alertsHint: string | null = null;
@@ -680,7 +681,7 @@ export function budgetsLabTasks(state: BudgetsState): LabTask[] {
     if (wrongCase) {
       tagHint = "Tag keys are case-sensitive. Use Project with a capital P, exactly as the team's tagging policy says.";
     } else if (tagged.length > 0) {
-      tagHint = `${tagged.length} of ${state.resources.length} resources have the Project tag. Search all supported resource types and select every resource.`;
+      tagHint = `${dyn(tagged.length)} of ${dyn(state.resources.length)} resources have the Project tag. Search all supported resource types and select every resource.`;
     }
   }
 

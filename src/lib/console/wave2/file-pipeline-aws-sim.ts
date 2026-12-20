@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Simulator for the event-driven file pipeline lab on AWS: S3 buckets that
  * send events to EventBridge, a rule that routes Object Created events to an
@@ -1588,7 +1589,7 @@ function pipelineHint(state: FilePipelineState): string | null {
     return null;
   }
   if (!uploads.objects.some((object) => object.key === GOOD_FILE) || !uploads.objects.some((object) => object.key === BAD_FILE)) {
-    return `Upload both ${GOOD_FILE} and ${BAD_FILE} to ${uploads.name}.`;
+    return `Upload both ${dyn(GOOD_FILE)} and ${dyn(BAD_FILE)} to ${dyn(uploads.name)}.`;
   }
   if (state.pendingEvents.length > 0) {
     return "Events are waiting on the bus. Choose Process pending events (simulated) to move them through the pipeline.";
@@ -1597,7 +1598,7 @@ function pipelineHint(state: FilePipelineState): string | null {
     return "Choose Process pending events (simulated) to move the uploads through the pipeline.";
   }
   if (!uploads.eventBridge) {
-    return `${uploads.name} doesn't send events to EventBridge, so uploads don't start jobs. Turn notifications on in its Properties tab, then upload again.`;
+    return `${dyn(uploads.name)} doesn't send events to EventBridge, so uploads don't start jobs. Turn notifications on in its Properties tab, then upload again.`;
   }
   const rule = labRule(state);
   const problem = rule ? ruleProblem(state, rule) : "Create the EventBridge rule first.";

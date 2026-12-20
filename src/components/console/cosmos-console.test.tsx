@@ -110,7 +110,7 @@ describe("CosmosConsole", () => {
     const tree = () => within(screen.getByRole("navigation", { name: "Data Explorer resources" }));
     await user.click(tree().getByRole("button", { name: "Settings" }));
     await user.click(screen.getByRole("tab", { name: "Partition Keys" }));
-    expect(screen.getByText("/orderDate")).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByText("/orderDate")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete Container" }));
     const deleteDialog = within(screen.getByRole("dialog", { name: "Delete Container" }));
     await user.type(deleteDialog.getByRole("textbox"), "Orders");

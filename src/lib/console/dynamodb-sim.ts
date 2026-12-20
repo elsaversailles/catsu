@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Amazon DynamoDB that Lab 4 uses:
  * tables with a partition key and an optional sort key, items in DynamoDB
@@ -647,7 +648,7 @@ function tableHint(state: DynamoState): string | null {
     return null;
   }
   if (table.name !== LAB_TABLE) {
-    return `Name the table ${LAB_TABLE}. Table names are case-sensitive, so "${table.name}" doesn't count.`;
+    return `Name the table ${dyn(LAB_TABLE)}. Table names are case-sensitive, so "${dyn(table.name)}" doesn't count.`;
   }
   const pk = table.partitionKey;
   const sk = table.sortKey;
@@ -656,20 +657,20 @@ function tableHint(state: DynamoState): string | null {
   }
   if (pk.name !== LAB_PARTITION_KEY) {
     return pk.name.toLowerCase() === LAB_PARTITION_KEY.toLowerCase()
-      ? `Key names are case-sensitive. The partition key is "${pk.name}", but the app uses customerId.${RECREATE}`
-      : `The partition key is ${pk.name}. Use customerId, so each customer's orders are stored together.${RECREATE}`;
+      ? `Key names are case-sensitive. The partition key is "${dyn(pk.name)}", but the app uses customerId.${RECREATE}`
+      : `The partition key is ${dyn(pk.name)}. Use customerId, so each customer's orders are stored together.${RECREATE}`;
   }
   if (pk.type !== "S") {
-    return `customerId is a ${KEY_TYPE_LABELS[pk.type]}. Customer IDs like cust-001 are text, so use the String type.${RECREATE}`;
+    return `customerId is a ${dyn(KEY_TYPE_LABELS[pk.type])}. Customer IDs like cust-001 are text, so use the String type.${RECREATE}`;
   }
   if (!sk) {
     return `The table has no sort key, so each customer could only have one order. Add a sort key named orderDate.${RECREATE}`;
   }
   if (sk.name !== LAB_SORT_KEY) {
-    return `The sort key is ${sk.name}. Use orderDate, so a customer's orders are sorted by date.${RECREATE}`;
+    return `The sort key is ${dyn(sk.name)}. Use orderDate, so a customer's orders are sorted by date.${RECREATE}`;
   }
   if (sk.type !== "S") {
-    return `orderDate is a ${KEY_TYPE_LABELS[sk.type]}. Store dates as ISO 8601 strings like 2025-06-01 and use the String type, so they sort by date.${RECREATE}`;
+    return `orderDate is a ${dyn(KEY_TYPE_LABELS[sk.type])}. Store dates as ISO 8601 strings like 2025-06-01 and use the String type, so they sort by date.${RECREATE}`;
   }
   if (table.capacityMode !== "on-demand") {
     return "The table uses provisioned capacity. A new app with unknown traffic fits on-demand, which bills per request. Delete the table and create it again with Default settings.";
@@ -713,7 +714,7 @@ export function dynamoLabTasks(state: DynamoState): LabTask[] {
     itemsHint =
       table.items.length >= 3
         ? "Every item has a different customerId. Add a second order for one customer, with a different orderDate."
-        : `The table has ${table.items.length} item(s). Add at least three orders, two of them for the same customer.`;
+        : `The table has ${dyn(table.items.length)} item(s). Add at least three orders, two of them for the same customer.`;
   }
 
   return [
@@ -738,7 +739,7 @@ export function dynamoLabTasks(state: DynamoState): LabTask[] {
       done: queryDone,
       hint:
         !queryDone && lastQuery
-          ? `Your last query returned ${lastQuery.returned} item(s). Query a customerId that has two or more orders${busiest && busiest.count >= 2 ? `, like ${busiest.customerId}` : ""}.`
+          ? `Your last query returned ${dyn(lastQuery.returned)} item(s). Query a customerId that has two or more orders${dyn(busiest && busiest.count >= 2 ? `, like ${busiest.customerId}` : "")}.`
           : null,
     },
     {

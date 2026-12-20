@@ -57,6 +57,25 @@ describe("CloudLab", () => {
     expect(screen.getByRole("button", { name: "ana-portfolio-site" })).toBeInTheDocument();
   });
 
+  it("leaves the lab by replacing the console in the history, in both consoles", async () => {
+    const user = userEvent.setup();
+    const onExit = vi.fn();
+
+    const aws = renderConsole(
+      <CloudLab labId="static-website" provider="aws" tour={false} console={S3Console} onExit={onExit} />,
+    );
+    await user.click(screen.getByRole("link", { name: /Exit lab and return to Lab/ }));
+    expect(onExit).toHaveBeenLastCalledWith("/labs/static-website");
+    aws.unmount();
+
+    renderConsole(
+      <CloudLab labId="secure-account" provider="azure" tour={false} console={EntraConsole} onExit={onExit} />,
+    );
+    await user.click(screen.getByRole("link", { name: "Exit lab" }));
+    expect(onExit).toHaveBeenLastCalledWith("/labs/secure-account");
+    expect(onExit).toHaveBeenCalledTimes(2);
+  });
+
   it("sends the Azure portal's own Home links back to Home", async () => {
     const user = userEvent.setup();
     renderConsole(<CloudLab labId="secure-account" provider="azure" tour={false} console={EntraConsole} />);

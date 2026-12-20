@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Simulator for the Azure order saga lab.
  *
@@ -1439,14 +1440,14 @@ export function sagaAzureTasks(state: SagaState): LabTask[] {
   let buildHint: string | null = null;
   if (!orchestrationDone(state)) {
     if (!app) buildHint = "Open Function App and choose + Create. Pick Flex Consumption or Consumption and a unique name.";
-    else if (!app.durable) buildHint = `Open ${app.name} > Durable Functions. Set the task hub to ${TASK_HUB}, order the activities ReserveInventory, ChargePayment, ShipOrder, then Deploy (simulated).`;
-    else buildHint = `Open ${app.name} > Orchestrations, choose Start orchestration with the Happy path scenario, and check it Completed.`;
+    else if (!app.durable) buildHint = `Open ${dyn(app.name)} > Durable Functions. Set the task hub to ${dyn(TASK_HUB)}, order the activities ReserveInventory, ChargePayment, ShipOrder, then Deploy (simulated).`;
+    else buildHint = `Open ${dyn(app.name)} > Orchestrations, choose Start orchestration with the Happy path scenario, and check it Completed.`;
   }
 
   let idempotencyHint: string | null = null;
   if (!idempotencyDone(state)) {
-    if (!idempotencyContainer(state)) idempotencyHint = `In Cosmos DB, create an account and a container named ${IDEMPOTENCY_CONTAINER} with partition key ${IDEMPOTENCY_PARTITION_KEY}.`;
-    else if (!duplicateDetectionReady(state)) idempotencyHint = `In Service Bus, create a namespace and the ${REQUEST_QUEUE} queue with duplicate detection and a ${DUPLICATE_WINDOW_MINUTES}-minute window.`;
+    if (!idempotencyContainer(state)) idempotencyHint = `In Cosmos DB, create an account and a container named ${dyn(IDEMPOTENCY_CONTAINER)} with partition key ${dyn(IDEMPOTENCY_PARTITION_KEY)}.`;
+    else if (!duplicateDetectionReady(state)) idempotencyHint = `In Service Bus, create a namespace and the ${dyn(REQUEST_QUEUE)} queue with duplicate detection and a ${dyn(DUPLICATE_WINDOW_MINUTES)}-minute window.`;
     else if (!app?.idempotency) idempotencyHint = "In Durable Functions, choose Configure idempotency: orderId as the instance ID plus the guard activity.";
     else idempotencyHint = "Start orchestration with the Duplicate order scenario and confirm the order was charged once.";
   }
@@ -1460,16 +1461,16 @@ export function sagaAzureTasks(state: SagaState): LabTask[] {
   let eventsHint: string | null = null;
   if (!eventsDone(state)) {
     const { topic } = eventsReady(state);
-    if (!topic) eventsHint = `In a Standard Service Bus namespace, open Topics and choose + Topic to create ${EVENTS_TOPIC} with duplicate detection.`;
-    else if (!topic.duplicateDetection) eventsHint = `${EVENTS_TOPIC} has duplicate detection off. Delete it and create it again with duplicate detection turned on.`;
-    else if (SUBSCRIPTIONS.some((name) => !findSubscription(topic, name))) eventsHint = `Add the ${SUBSCRIPTIONS.join(" and ")} subscriptions to ${EVENTS_TOPIC}.`;
+    if (!topic) eventsHint = `In a Standard Service Bus namespace, open Topics and choose + Topic to create ${dyn(EVENTS_TOPIC)} with duplicate detection.`;
+    else if (!topic.duplicateDetection) eventsHint = `${dyn(EVENTS_TOPIC)} has duplicate detection off. Delete it and create it again with duplicate detection turned on.`;
+    else if (SUBSCRIPTIONS.some((name) => !findSubscription(topic, name))) eventsHint = `Add the ${dyn(SUBSCRIPTIONS.join(" and "))} subscriptions to ${dyn(EVENTS_TOPIC)}.`;
     else eventsHint = "Run one successful and one failed order, then open each subscription's Service Bus Explorer and choose Peek from start.";
   }
 
   let scenarioHint: string | null = null;
   if (!scenariosDone(state)) {
     const missing = SCENARIOS.filter((scenario) => !state.runs.some((run) => run.scenario === scenario.id && run.matched));
-    scenarioHint = `Still to prove: ${missing.map((scenario) => scenario.label).join(", ")}. Use Start orchestration on the Orchestrations page.`;
+    scenarioHint = `Still to prove: ${dyn(missing.map((scenario) => scenario.label).join(", "))}. Use Start orchestration on the Orchestrations page.`;
   }
 
   return [

@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   amountUsed,
@@ -102,7 +103,7 @@ describe("budgets", () => {
       ),
     );
     expect(done(state)).toMatchObject({ "create-budget": true, "budget-alerts": false });
-    expect(hint(state, "budget-alerts")).toMatch(/only have actual alerts/);
+    expect(plainGuideText(hint(state, "budget-alerts") ?? "")).toMatch(/only have actual alerts/);
     state = unwrap(
       updateBudget(state, "Team monthly budget", monthly({
         alerts: [
@@ -111,7 +112,7 @@ describe("budgets", () => {
         ],
       })),
     );
-    expect(hint(state, "budget-alerts")).toMatch(/90% or lower/);
+    expect(plainGuideText(hint(state, "budget-alerts") ?? "")).toMatch(/90% or lower/);
     state = unwrap(
       updateBudget(state, "Team monthly budget", monthly({
         alerts: [
@@ -132,7 +133,7 @@ describe("budgets", () => {
       ),
     );
     expect(done(state)["create-budget"]).toBe(false);
-    expect(hint(state, "create-budget")).toMatch(/zero spend budget/);
+    expect(plainGuideText(hint(state, "create-budget") ?? "")).toMatch(/zero spend budget/);
   });
 });
 
@@ -141,10 +142,10 @@ describe("tags and Cost Explorer", () => {
     let state = createInitialBudgetsState();
     state = unwrap(applyTagChanges(state, allIds(state), { set: [{ key: "project", value: "portfolio" }], remove: [] }));
     expect(done(state)["tag-resources"]).toBe(false);
-    expect(hint(state, "tag-resources")).toMatch(/case-sensitive/);
+    expect(plainGuideText(hint(state, "tag-resources") ?? "")).toMatch(/case-sensitive/);
     state = unwrap(applyTagChanges(state, allIds(state), { set: [], remove: ["project"] }));
     state = unwrap(applyTagChanges(state, ["orders"], { set: [{ key: "Project", value: "portfolio" }], remove: [] }));
-    expect(hint(state, "tag-resources")).toMatch(/1 of 4/);
+    expect(plainGuideText(hint(state, "tag-resources") ?? "")).toMatch(/1 of 4/);
     state = unwrap(applyTagChanges(state, allIds(state), { set: [{ key: "Project", value: "portfolio" }], remove: [] }));
     expect(done(state)["tag-resources"]).toBe(true);
     // Existing Name tags are kept.

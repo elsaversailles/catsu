@@ -103,6 +103,7 @@ function ServicesModal({
 export function AwsConsoleFrame<View>(props: LabFrameProps<View>) {
   const { labId, console: state, navTitle, regionLabel, navGroups, children } = props;
   const { lab, cloud, finished, onHome, guide } = useLabFrame(props);
+  const exitLab = cloud?.exitLab;
   // On narrow screens the tools panel covers the page, so it starts closed.
   // The console only renders in the browser (the lab comes from ?lab=), so this can read the viewport.
   const [toolsOpen, setToolsOpen] = useState(wideScreen);
@@ -182,7 +183,19 @@ export function AwsConsoleFrame<View>(props: LabFrameProps<View>) {
               iconName: "user-profile",
               items: [{ id: "account", text: "Account settings aren't part of this lab", disabled: true }],
             },
-            { type: "button", text: "Exit lab", ariaLabel: `Exit lab and return to Lab ${lab.number}`, href: `/labs/${labId}` },
+            {
+              type: "button",
+              text: "Exit lab",
+              ariaLabel: `Exit lab and return to Lab ${lab.number}`,
+              href: `/labs/${labId}`,
+              // Replace the console in the history instead of adding to it. Modified clicks still open a new tab.
+              onFollow: (event) => {
+                if (exitLab) {
+                  event.preventDefault();
+                  exitLab(`/labs/${labId}`);
+                }
+              },
+            },
           ]}
           i18nStrings={{ overflowMenuTriggerText: "More", overflowMenuTitleText: "All" }}
         />

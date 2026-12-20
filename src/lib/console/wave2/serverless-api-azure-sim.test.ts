@@ -1,3 +1,5 @@
+import { hintMatching, hintEquals } from "@/lib/labs/guide-text-matchers";
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   appendFunctions,
@@ -176,7 +178,7 @@ describe("serverless API (Azure) simulator", () => {
       const state = withCosmos("provisioned");
       const item = task(state, "create-cosmos");
       expect(item.done).toBe(false);
-      expect(item.hint).toMatch(/spiky, low traffic, so serverless/);
+      expect(plainGuideText(item.hint ?? "")).toMatch(/spiky, low traffic, so serverless/);
       const deleted = must(deleteCosmosAccount(state, "cosmos-products-api", NOW));
       expect(deleted.accounts).toHaveLength(0);
     });
@@ -184,7 +186,7 @@ describe("serverless API (Azure) simulator", () => {
     it("hints when the partition key is wrong", () => {
       const item = task(withCosmos("serverless", "/id"), "create-cosmos");
       expect(item.done).toBe(false);
-      expect(item.hint).toMatch(/partitioned by \/id/);
+      expect(plainGuideText(item.hint ?? "")).toMatch(/partitioned by \/id/);
     });
   });
 
@@ -211,15 +213,15 @@ describe("serverless API (Azure) simulator", () => {
     });
 
     it("explains each missing piece of task 2", () => {
-      expect(task(withApp(withCosmos(), { plan: "premium" }), "create-function-app").hint).toMatch(/Functions Premium plan.*billing all day/);
-      expect(task(withApp(withCosmos(), { identity: false, role: false }), "create-function-app").hint).toMatch(/Turn on the system-assigned managed identity/);
-      expect(task(withApp(withCosmos(), { role: false }), "create-function-app").hint).toMatch(/no data role/);
-      expect(task(withApp(withCosmos(), { setting: null }), "create-function-app").hint).toMatch(/Add the app setting COSMOS_ENDPOINT/);
-      expect(task(withApp(withCosmos(), { setting: "https://wrong.documents.azure.com" }), "create-function-app").hint).toMatch(/COSMOS_ENDPOINT is 'https:\/\/wrong/);
+      expect(plainGuideText(task(withApp(withCosmos(), { plan: "premium" }), "create-function-app").hint ?? "")).toMatch(/Functions Premium plan.*billing all day/);
+      expect(plainGuideText(task(withApp(withCosmos(), { identity: false, role: false }), "create-function-app").hint ?? "")).toMatch(/Turn on the system-assigned managed identity/);
+      expect(plainGuideText(task(withApp(withCosmos(), { role: false }), "create-function-app").hint ?? "")).toMatch(/no data role/);
+      expect(plainGuideText(task(withApp(withCosmos(), { setting: null }), "create-function-app").hint ?? "")).toMatch(/Add the app setting COSMOS_ENDPOINT/);
+      expect(plainGuideText(task(withApp(withCosmos(), { setting: "https://wrong.documents.azure.com" }), "create-function-app").hint ?? "")).toMatch(/COSMOS_ENDPOINT is 'https:\/\/wrong/);
       const reader = must(
         assignDataRole(withApp(withCosmos(), { role: false }), "cosmos-products-api", { role: "Cosmos DB Built-in Data Reader", functionApp: "func-products-api" }, NOW),
       );
-      expect(task(reader, "create-function-app").hint).toMatch(/Data Reader can only read/);
+      expect(plainGuideText(task(reader, "create-function-app").hint ?? "")).toMatch(/Data Reader can only read/);
     });
 
     it("can't assign a data role without a managed identity, and turning it on creates a principal", () => {
@@ -260,7 +262,7 @@ describe("serverless API (Azure) simulator", () => {
 
     it("completes task 3 when all four CRUD functions exist with the Function level", () => {
       const partial = withFunctions(withApp(withCosmos()), CRUD_FUNCTIONS.slice(0, 2));
-      expect(task(partial, "add-functions")).toMatchObject({ done: false, hint: "Still missing: PUT products/{id}, DELETE products/{id}." });
+      expect(task(partial, "add-functions")).toMatchObject({ done: false, hint: hintEquals("Still missing: PUT products/{id}, DELETE products/{id}.") });
       const state = withFunctions(partial, CRUD_FUNCTIONS.slice(2));
       expect(task(state, "add-functions").done).toBe(true);
     });
@@ -277,7 +279,7 @@ describe("serverless API (Azure) simulator", () => {
 
     it("rejects anonymous functions and lets the learner delete them", () => {
       const state = withFunctions(withApp(withCosmos()), CRUD_FUNCTIONS, "anonymous");
-      expect(task(state, "add-functions").hint).toMatch(/Anonymous authorization level.*skip API Management/);
+      expect(plainGuideText(task(state, "add-functions").hint ?? "")).toMatch(/Anonymous authorization level.*skip API Management/);
       const fixed = CRUD_FUNCTIONS.reduce((next, [name]) => must(deleteFunction(next, "func-products-api", name, NOW)), state);
       expect(task(withFunctions(fixed), "add-functions").done).toBe(true);
     });
@@ -324,7 +326,7 @@ describe("serverless API (Azure) simulator", () => {
       let state = withApi(withFunctions(withApp(withCosmos()), CRUD_FUNCTIONS.slice(0, 2)));
       const api = findApim(state, "apim-products-vince")!.apis[0];
       expect(missingOperations(state, api).map((item) => item.method)).toEqual(["PUT", "DELETE"]);
-      expect(task(state, "import-api").hint).toMatch(/no working operation for PUT products\/\{id\}, DELETE products\/\{id\}.*Import/);
+      expect(plainGuideText(task(state, "import-api").hint ?? "")).toMatch(/no working operation for PUT products\/\{id\}, DELETE products\/\{id\}.*Import/);
       state = withFunctions(state, CRUD_FUNCTIONS.slice(2));
       expect(task(state, "import-api").done).toBe(false);
       const app = findFunctionApp(state, "func-products-api")!;
@@ -336,7 +338,7 @@ describe("serverless API (Azure) simulator", () => {
 
     it("needs the Consumption tier", () => {
       const state = withApi(withFunctions(withApp(withCosmos())), "Developer");
-      expect(task(state, "import-api")).toMatchObject({ done: false, hint: expect.stringMatching(/Developer tier, which bills every hour/) });
+      expect(task(state, "import-api")).toMatchObject({ done: false, hint: hintMatching(/Developer tier, which bills every hour/) });
     });
   });
 
@@ -380,7 +382,7 @@ describe("serverless API (Azure) simulator", () => {
       expect(result.response.body).toMatch(/"error": "Forbidden"/);
       expect(result.response.body).toMatch(/Request blocked by Auth cosmos-products-api/);
       expect(result.response.body).toMatch(/items\/create/);
-      expect(task(result.state, "test-crud").hint).toMatch(/Cosmos DB blocked the function/);
+      expect(plainGuideText(task(result.state, "test-crud").hint ?? "")).toMatch(/Cosmos DB blocked the function/);
     });
 
     it("lets the Data Reader role read but not write", () => {

@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Azure Container Registry, Azure
  * Container Apps and a GitHub Actions workflow (simulated) that Lab 10 (Azure)
@@ -1547,7 +1548,7 @@ export function containerCicdAzureTasks(state: CicdState): LabTask[] {
   const registryDone = state.registries.some((item) => !item.adminUserEnabled);
   const registryHint =
     registry && !registryDone
-      ? `The admin user is enabled on ${registry.name}. It's one shared username and password with full push and pull rights. Turn it off in Settings > Access keys: the app will pull with its managed identity instead.`
+      ? `The admin user is enabled on ${dyn(registry.name)}. It's one shared username and password with full push and pull rights. Turn it off in Settings > Access keys: the app will pull with its managed identity instead.`
       : null;
 
   // 2. Container app
@@ -1563,9 +1564,9 @@ export function containerCicdAzureTasks(state: CicdState): LabTask[] {
     const last = state.runs[state.runs.length - 1];
     const failure = last ? failedStep(last) : null;
     if (cdApp.cd.branch !== "main") {
-      cdHint = `The workflow deploys pushes to ${cdApp.cd.branch}, but the team ships from main. Disconnect and set it up again with the branch main.`;
+      cdHint = `The workflow deploys pushes to ${dyn(cdApp.cd.branch)}, but the team ships from main. Disconnect and set it up again with the branch main.`;
     } else if (last && failure) {
-      cdHint = `Run #${last.number} failed at "${failure.step}" in ${failure.job}: ${failure.line} Fix it with Edit workflow and commit, or Disconnect and set it up again.`;
+      cdHint = `Run #${dyn(last.number)} failed at "${dyn(failure.step)}" in ${dyn(failure.job)}: ${dyn(failure.line)} Fix it with Edit workflow and commit, or Disconnect and set it up again.`;
     }
   }
 
@@ -1582,7 +1583,7 @@ export function containerCicdAzureTasks(state: CicdState): LabTask[] {
     } else if (!deploy) {
       gateHint = "The saved workflow has no deploy step any more. Keep the build-and-deploy job with its Azure Login, build and Deploy to container app steps.";
     } else if (!test) {
-      gateHint = `The saved workflow only has ${workflow.jobs.map((job) => job.name).join(", ")}. Edit the workflow and add a job named test (runs-on: ubuntu-latest) that checks out the code and runs npm ci and npm test.`;
+      gateHint = `The saved workflow only has ${dyn(workflow.jobs.map((job) => job.name).join(", "))}. Edit the workflow and add a job named test (runs-on: ubuntu-latest) that checks out the code and runs npm ci and npm test.`;
     } else if (!checks[2].ok) {
       gateHint = "The test job starts on a fresh runner with no code on it. Add - uses: actions/checkout@v4 as its first step.";
     } else if (!checks[3].ok) {
@@ -1592,7 +1593,7 @@ export function containerCicdAzureTasks(state: CicdState): LabTask[] {
     } else if (deploy.name === "test") {
       gateHint = "The deploy steps are inside the test job. Keep them in their own build-and-deploy job that needs test.";
     } else {
-      gateHint = `test and ${deploy.name} start at the same time, so a failing test wouldn't stop the deploy. Add needs: test under ${deploy.name}: at the same indentation as runs-on:, then commit.`;
+      gateHint = `test and ${dyn(deploy.name)} start at the same time, so a failing test wouldn't stop the deploy. Add needs: test under ${dyn(deploy.name)}: at the same indentation as runs-on:, then commit.`;
     }
   }
 
@@ -1604,17 +1605,17 @@ export function containerCicdAzureTasks(state: CicdState): LabTask[] {
     const gated = [...state.runs].reverse().find(gatedRun);
     const current = activeRevision(cdApp);
     if (bypass && (!gated || bypass.number > gated.number)) {
-      shipHint = `Run #${bypass.number} deployed ${bypass.deployedRevision} even though a test failed, because the deploy job doesn't wait for test. Add needs: test (task 4), then push the fix.`;
+      shipHint = `Run #${dyn(bypass.number)} deployed ${dyn(bypass.deployedRevision)} even though a test failed, because the deploy job doesn't wait for test. Add needs: test (task 4), then push the fix.`;
     } else if (gated) {
       const later = state.runs.filter((run) => run.number > gated.number);
       const lastLater = later[later.length - 1];
       const failure = lastLater ? failedStep(lastLater) : null;
       if (lastLater && failure) {
-        shipHint = `Run #${lastLater.number} failed at "${failure.step}": ${failure.line}`;
+        shipHint = `Run #${dyn(lastLater.number)} failed at "${dyn(failure.step)}": ${dyn(failure.line)}`;
       } else if (current && revisionHealth(cdApp, current).message) {
-        shipHint = `Revision ${current.name} is failing: ${revisionHealth(cdApp, current).message}`;
+        shipHint = `Revision ${dyn(current.name)} is failing: ${dyn(revisionHealth(cdApp, current).message)}`;
       } else {
-        shipHint = `Run #${gated.number} stopped at the test job and skipped build-and-deploy, so ${current?.name ?? "the current revision"} still serves 100% of traffic. Now push the fix.`;
+        shipHint = `Run #${dyn(gated.number)} stopped at the test job and skipped build-and-deploy, so ${dyn(current?.name ?? "the current revision")} still serves 100% of traffic. Now push the fix.`;
       }
     } else if (!state.testsPass) {
       shipHint = "The date picker change is pushed, but no run stopped at a failing test. Check that the workflow runs on main and has the test job.";

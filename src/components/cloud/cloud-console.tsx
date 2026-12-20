@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { CloudContext, type CloudContextValue, type LabProgress } from "@/components/console/cloud-context";
 import { servicesFor, type CloudService } from "@/lib/cloud/services";
@@ -127,6 +127,8 @@ interface CloudLabProps {
   tour?: boolean;
   /** For tests: the service console to render. */
   console?: ComponentType;
+  /** Leaves the lab for a page, replacing the console in the browser's history. */
+  onExit?: (href: string) => void;
 }
 
 /**
@@ -148,6 +150,7 @@ function CloudLabBody({
   provider,
   tour = true,
   console: Console = LAB_CONSOLES[labId][provider],
+  onExit,
   saved,
 }: CloudLabProps & { saved: LabProgress }) {
   const script = getLabScript(labId, provider);
@@ -234,10 +237,13 @@ function CloudLabBody({
       home,
       notice,
       clearNotice: () => setNotice(null),
-      tour: tour && !initial,
+      // Returning learners skip the intro but keep the "Show me" guide.
+      tour,
+      intro: tour && !initial,
       progress,
+      exitLab: onExit,
     }),
-    [goHome, home, initial, labId, notice, openService, place, progress, provider, recent, registerEntry, script, services, tour],
+    [goHome, home, initial, labId, notice, onExit, openService, place, progress, provider, recent, registerEntry, script, services, tour],
   );
 
   return (
@@ -276,8 +282,12 @@ function LabPicker({ provider }: { provider: Provider }) {
 /** `/console/aws` and `/console/azure`. The lab comes from `?lab=`. */
 export function CloudConsole({ provider }: { provider: Provider }) {
   const lab = useSearchParams().get("lab");
+  const router = useRouter();
+  // The console takes the launcher's place in the history (see LabLauncher), and Exit lab
+  // takes the console's place, so Back from the launcher never lands in the console.
+  const exit = useCallback((href: string) => router.replace(href), [router]);
   if (!isLabId(lab)) {
     return <LabPicker provider={provider} />;
   }
-  return <CloudLab key={lab} labId={lab} provider={provider} />;
+  return <CloudLab key={lab} labId={lab} provider={provider} onExit={exit} />;
 }

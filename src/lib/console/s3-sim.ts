@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 import { isContainerNameValid, STATIC_WEBSITE_LAB } from "@/lib/labs/static-website";
 import type { CompletedProject, ProjectWriteUp } from "@/lib/labs/types";
 
@@ -573,7 +574,7 @@ function tasksForBucket(state: S3SimState, bucket: Bucket | undefined): LabTask[
       done: Boolean(bucket?.website.enabled && bucket.website.indexDocument === INDEX_KEY),
       hint:
         bucket?.website.enabled && bucket.website.indexDocument !== INDEX_KEY
-          ? `The index document is "${bucket.website.indexDocument}", but your page is index.html.`
+          ? `The index document is "${dyn(bucket.website.indexDocument)}", but your page is index.html.`
           : null,
     },
     {

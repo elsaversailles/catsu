@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   accessFor,
@@ -117,9 +118,9 @@ describe("users", () => {
   it("hints when the account is disabled or the UPN is wrong", () => {
     const disabled = unwrap(createUser(createInitialEntraState(), { ...mia, accountEnabled: false }, now));
     expect(done(disabled)["create-user"]).toBe(false);
-    expect(hint(disabled, "create-user")).toMatch(/disabled/);
+    expect(plainGuideText(hint(disabled, "create-user") ?? "")).toMatch(/disabled/);
     const wrong = unwrap(createUser(createInitialEntraState(), { ...mia, alias: "msantos" }, now));
-    expect(hint(wrong, "create-user")).toMatch(/msantos@/);
+    expect(plainGuideText(hint(wrong, "create-user") ?? "")).toMatch(/msantos@/);
   });
 
   it("won't delete the signed-in admin", () => {
@@ -134,10 +135,10 @@ describe("groups", () => {
     const miaId = findUserByUpn(state, LAB_UPN)!.id;
     const m365 = unwrap(createGroup(state, readers([miaId], "Microsoft 365"), now));
     expect(done(m365)["create-group"]).toBe(false);
-    expect(hint(m365, "create-group")).toMatch(/Microsoft 365 group/);
+    expect(plainGuideText(hint(m365, "create-group") ?? "")).toMatch(/Microsoft 365 group/);
 
     state = unwrap(createGroup(state, readers([]), now));
-    expect(hint(state, "create-group")).toMatch(/Add Mia to Website readers/);
+    expect(plainGuideText(hint(state, "create-group") ?? "")).toMatch(/Add Mia to Website readers/);
     state = unwrap(addGroupMembers(state, state.groups[0].id, [miaId]));
     expect(done(state)["create-group"]).toBe(true);
   });
@@ -166,17 +167,17 @@ describe("role assignments", () => {
     const { state: start, miaId, groupId } = withMiaInGroup();
     const direct = unwrap(assignRole(start, { role: "Storage Blob Data Reader", principalIds: [miaId], scope: "resourceGroup", description: "" }, now));
     expect(done(direct)["assign-role"]).toBe(false);
-    expect(hint(direct, "assign-role")).toMatch(/assign it to the group so access follows membership/i);
+    expect(plainGuideText(hint(direct, "assign-role") ?? "")).toMatch(/assign it to the group so access follows membership/i);
 
     const broad = unwrap(assignRole(start, { role: "Contributor", principalIds: [groupId], scope: "resourceGroup", description: "" }, now));
-    expect(hint(broad, "assign-role")).toMatch(/more than reading/);
+    expect(plainGuideText(hint(broad, "assign-role") ?? "")).toMatch(/more than reading/);
     const both = unwrap(assignRole(broad, { role: "Reader", principalIds: [groupId], scope: "storage", description: "" }, now));
     expect(done(both)["assign-role"]).toBe(false);
     const fixed = unwrap(removeAssignments(both, [both.assignments.find((item) => item.role === "Contributor")!.id]));
     expect(done(fixed)["assign-role"]).toBe(true);
 
     const wide = unwrap(assignRole(start, { role: "Reader", principalIds: [groupId], scope: "subscription", description: "" }, now));
-    expect(hint(wide, "assign-role")).toMatch(/subscription/);
+    expect(plainGuideText(hint(wide, "assign-role") ?? "")).toMatch(/subscription/);
   });
 });
 
@@ -188,7 +189,7 @@ describe("check access", () => {
 
     const groupCheck = unwrap(recordCheckAccess(state, groupId, "resourceGroup", now));
     expect(done(groupCheck)["check-access"]).toBe(false);
-    expect(hint(groupCheck, "check-access")).toMatch(/Mia herself/);
+    expect(plainGuideText(hint(groupCheck, "check-access") ?? "")).toMatch(/Mia herself/);
 
     state = unwrap(recordCheckAccess(state, miaId, "storage", now));
     expect(accessFor(state, miaId, "storage")).toEqual([
@@ -205,6 +206,6 @@ describe("check access", () => {
     let state = unwrap(assignRole(start, { role: "Reader", principalIds: [groupId], scope: "storage", description: "" }, now));
     state = unwrap(recordCheckAccess(state, miaId, "resourceGroup", now));
     expect(done(state)["check-access"]).toBe(false);
-    expect(hint(state, "check-access")).toMatch(/isn't assigned at rg-portfolio/);
+    expect(plainGuideText(hint(state, "check-access") ?? "")).toMatch(/isn't assigned at rg-portfolio/);
   });
 });

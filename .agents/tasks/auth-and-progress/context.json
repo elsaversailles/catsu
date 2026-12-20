@@ -1,0 +1,27 @@
+﻿{
+    "project_type":  "Next.js 16.5.1 App Router (cacheComponents on), React 19.3.1, TypeScript, Tailwind v4",
+    "language":  "TypeScript",
+    "build_system":  "npm; next build (turbopack); worktree at c:/Users/Leny Bondoc/Documents/GitHub/twork/catsu-auth-progress-wt",
+    "test_framework":  "vitest 5 + jsdom + testing-library; node env for server tests via // @vitest-environment node",
+    "build_command":  "npm run build",
+    "test_command":  "npx vitest run \u003cfiles\u003e (run touched files alone; full suite has 14 baseline failures)",
+    "verification_instructions":  "npx tsc --noEmit; npm run lint; npm run build; targeted vitest",
+    "snapshot_or_generated_files":  "drizzle/ SQL migrations (npm run db:generate) and src/server/db/auth-schema.ts (npx @better-auth/cli generate), committed",
+    "environment_constraints":  "No real Google/Neon credentials; never commit secrets; read node_modules/next/dist/docs before Next code; Windows PowerShell",
+    "contribution_requirements":  "Do not edit PDF code (project-write-up.tsx, project-visual.tsx, src/lib/pdf); don\u0027t touch src/app/(site)/page.tsx; Start Lab 1 link removed from site-header.tsx; no new test failures; commit locally, never push",
+    "key_patterns":  "Each console funnels state through one useState for sim; portfolio-store.tsx uses try/catch localStorage; vitest.setup.ts clears localStorage; pinned dependency versions",
+    "relevant_files":  [
+                           "catsu/.agents/tasks/auth-and-progress-plan.md",
+                           "catsu/.agents/tasks/auth-and-progress/impl-plan.md",
+                           "src/components/cloud/cloud-console.tsx",
+                           "src/components/console/kit.tsx",
+                           "src/components/console/use-write-up.ts",
+                           "src/components/console/cloud-context.ts",
+                           "src/components/console/lab-guide.tsx",
+                           "src/lib/portfolio-store.tsx",
+                           "src/lib/image-store.ts",
+                           "src/app/layout.tsx",
+                           "src/components/site-header.tsx"
+                       ],
+    "directory_structure":  "src/app (routes), src/components/{console,cloud}, src/lib/{labs,console,progress(new),account(new)}, src/server (new), src/test (new)"
+}

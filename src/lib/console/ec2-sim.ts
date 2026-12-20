@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Amazon EC2 and CloudWatch that Lab 5
  * uses: launching an instance, security group rules, instance state changes,
@@ -798,7 +799,7 @@ export function ec2LabTasks(state: Ec2State): LabTask[] {
     if (instance.state === "pending" && instance.ranAs.length === 0) {
       launchHint = "The instance is Pending. Choose Refresh on the Instances page to see it reach Running.";
     } else if (!instance.ranAs.includes(REQUESTED_TYPE)) {
-      launchHint = `Your teammate asked for ${REQUESTED_TYPE}. Launch the instance as requested; you'll right-size it later using real metrics.`;
+      launchHint = `Your teammate asked for ${dyn(REQUESTED_TYPE)}. Launch the instance as requested; you'll right-size it later using real metrics.`;
     } else if (!httpOpen) {
       launchHint = "Visitors can't reach the website. Allow HTTP traffic from the internet (port 80 from 0.0.0.0/0) in the security group.";
     }
@@ -812,7 +813,7 @@ export function ec2LabTasks(state: Ec2State): LabTask[] {
     const allTraffic = groups.some((group) => group.inbound.some((rule) => rule.type === "all-traffic" && cidrIncludes(rule.source, INTERNET_PROBE)));
     sshHint = allTraffic
       ? "An All traffic rule from the internet also opens port 22. Remove it."
-      : `SSH (22) is still open to the internet. Change its source to My IP (${LEARNER_IP}/32) or delete the rule.`;
+      : `SSH (22) is still open to the internet. Change its source to My IP (${dyn(LEARNER_IP)}/32) or delete the rule.`;
   }
 
   const reviewDone = Boolean(instance?.weekReviewed);
@@ -843,7 +844,7 @@ export function ec2LabTasks(state: Ec2State): LabTask[] {
     } else if (draft.operator === "<" || draft.operator === "<=") {
       alarmHint = "The alarm should go off when CPU is high, so use > or >=.";
     } else if (draft.threshold < 70 || draft.threshold > 90) {
-      alarmHint = `A threshold of ${draft.threshold}% doesn't match the lab. Use 80%.`;
+      alarmHint = `A threshold of ${dyn(draft.threshold)}% doesn't match the lab. Use 80%.`;
     } else {
       alarmHint = "The alarm has no email notification. Turn on Alarm notification and create a topic with your email.";
     }

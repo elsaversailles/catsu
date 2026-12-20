@@ -1,0 +1,11 @@
+﻿{
+    "task_id":  "task-auth-and-progress",
+    "task_description":  "Google sign-in (Better Auth) plus saved lab progress and portfolio sync via Neon Postgres/Drizzle in catsu",
+    "status":  "pending",
+    "feature_order":  [
+                          "FEAT-001",
+                          "FEAT-002",
+                          "FEAT-003"
+                      ],
+    "blocked_reason":  null
+}

@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   blobLabTasks,
@@ -146,7 +147,7 @@ describe("lab tasks", () => {
     state = ok(upload(state, "Cool"));
     const task = blobLabTasks(state).find((item) => item.id === "upload-index");
     expect(task?.done).toBe(false);
-    expect(task?.hint).toMatch(/charges more/);
+    expect(plainGuideText(task?.hint ?? "")).toMatch(/charges more/);
   });
 
   it("doesn't count the blob URL check while anonymous access is on", () => {
@@ -154,7 +155,7 @@ describe("lab tasks", () => {
     state = recordBlobUrlCheck(state, NAME);
     const task = blobLabTasks(state).find((item) => item.id === "compare-blob-url");
     expect(task?.done).toBe(false);
-    expect(task?.hint).toMatch(/doesn't need it/);
+    expect(plainGuideText(task?.hint ?? "")).toMatch(/doesn't need it/);
   });
 
   it("completes and builds a portfolio project", () => {

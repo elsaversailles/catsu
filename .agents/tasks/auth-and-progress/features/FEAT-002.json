@@ -1,0 +1,26 @@
+{
+    "id":  "FEAT-002",
+    "type":  "feat",
+    "description":  "Phase 2 + API (items 5-8): Postgres/Drizzle, Better Auth Google, header sign-in UI, DAL and route handlers with tests on PGlite. Depends on nothing in FEAT-001.",
+    "status":  "completed",
+    "steps":  [
+                  "Implement items 5-8 of impl-plan.md",
+                  "Read node_modules/next/dist/docs/app guides listed in impl-plan.md and better-auth docs for installed version; check peer deps first, send warning if unsupported",
+                  "Env validation must be lazy so npm run build works without env vars",
+                  "Remove the Start Lab 1 link while editing site-header.tsx",
+                  "Commit locally, no secrets"
+              ],
+    "acceptance_criteria":  [
+                                "All API routes return 401 without session, 403 for bad Origin on non-GET, 409 on stale revision, 413 on oversize",
+                                "User A cannot read or overwrite user B data (tests)",
+                                "npm run build passes without real credentials",
+                                "Header shows Sign in / account menu; no Start Lab 1 link"
+                            ],
+    "verification":  [
+                         "npx vitest run src/server src/app/api src/lib/account src/components/account-menu.test.tsx",
+                         "npm run lint",
+                         "npm run build"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Items 5-8 done on feat/auth-and-progress. better-auth 1.7.31 peers accept next 16 / react 19; its optional @sveltejs/kit peer conflicts with vite 7, so install needed --force (lockfile is in sync, npm ci --dry-run passes). npx @better-auth/cli generate hung, so src/server/db/auth-schema.ts is hand-written from @better-auth/core get-tables (snake_case columns); drizzle/0000_*.sql is generated. Env, db and auth are lazy: getEnv()/getDb()/getAuth() in src/server; build needs no env. Server API: requireUser() in src/server/session.ts (401 HttpError), handle()/assertSameOrigin/readJson/readBytes in src/server/http.ts, zod schemas + limits in src/server/validation.ts. DAL takes (db,userId,...). Routes: GET /api/progress/:lab/:provider -\u003e {snapshot,revision}|404; PUT {baseRevision,snapshot} -\u003e {revision}|409 {snapshot,revision}|413 (PUT with a missing row accepts any baseRevision and creates revision 1); DELETE 204; GET/DELETE /api/portfolio; PUT /api/portfolio/profile {displayName\u003c=60,headline\u003c=100} -\u003e {profile}; PUT /api/portfolio/projects/:id (id must be labId-provider) -\u003e {ok:true}; POST /api/portfolio/import {profile?,projects,labs} -\u003e {imported:{projects,labs}}; PUT/GET /api/images/:key (image/jpeg, 1MB, key may be percent-encoded). All non-GET need Origin == BETTER_AUTH_URL origin; fetch from client must send credentials (same-origin default ok). Client: useAccount() from src/lib/account/account-provider.tsx (status/user/signIn/signOut; signed-out default without provider); signOut currently only calls authClient.signOut (item 10 adds cleanup). AccountMenu in header; Start Lab 1 removed. Test helpers: src/test/test-db.ts (createTestDb, insertUser), src/test/fixtures.ts. Route tests mock @/server/env, @/server/db/client, @/server/session. Use npx next typegen before tsc for RouteContext types. Verified: vitest src/server src/app/api src/lib/account src/components/account-menu.test.tsx 33 passed; lint 0 errors (1 pre-existing warning); build passes without env."
+}

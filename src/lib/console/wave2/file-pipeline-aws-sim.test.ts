@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addSqsTrigger,
@@ -116,12 +117,12 @@ describe("file pipeline simulator: buckets", () => {
   it("finishes the first task only when the uploads bucket alone sends events", () => {
     let state = createInitialFilePipelineState();
     state = ok(createBucket(state, { name: UPLOADS }, NOW));
-    expect(done(state, "create-buckets").hint).toMatch(/contains "processed"/);
+    expect(plainGuideText(done(state, "create-buckets").hint ?? "")).toMatch(/contains "processed"/);
     state = ok(createBucket(state, { name: PROCESSED }, NOW));
-    expect(done(state, "create-buckets").hint).toMatch(/Send notifications to Amazon EventBridge/);
+    expect(plainGuideText(done(state, "create-buckets").hint ?? "")).toMatch(/Send notifications to Amazon EventBridge/);
     state = ok(setBucketEventBridge(state, PROCESSED, true));
     state = ok(setBucketEventBridge(state, UPLOADS, true));
-    expect(done(state, "create-buckets").hint).toMatch(/off on invoices-ana-processed/);
+    expect(plainGuideText(done(state, "create-buckets").hint ?? "")).toMatch(/off on invoices-ana-processed/);
     state = ok(setBucketEventBridge(state, PROCESSED, false));
     expect(done(state, "create-buckets").done).toBe(true);
   });
@@ -148,10 +149,10 @@ describe("file pipeline simulator: queues", () => {
     const short = createQueue(state, queueInput({ name: QUEUE_NAME, dlqEnabled: true, dlqQueue: DLQ_NAME, maxReceiveCount: 3 }), NOW);
     expect(short.ok && short.notice).toMatch(/6 x 30 = 180 seconds/);
     state = ok(short);
-    expect(done(state, "create-queue").hint).toMatch(/at least 180 seconds/);
+    expect(plainGuideText(done(state, "create-queue").hint ?? "")).toMatch(/at least 180 seconds/);
     const queue = findQueue(state, QUEUE_NAME)!;
     state = ok(updateQueue(state, QUEUE_NAME, { ...queueInput({ name: QUEUE_NAME, dlqEnabled: true, dlqQueue: DLQ_NAME, maxReceiveCount: 5, visibilityTimeout: 180 }), policy: queue.policy }));
-    expect(done(state, "create-queue").hint).toMatch(/Set it to 3/);
+    expect(plainGuideText(done(state, "create-queue").hint ?? "")).toMatch(/Set it to 3/);
     state = ok(updateQueue(state, QUEUE_NAME, { ...queueInput({ name: QUEUE_NAME, dlqEnabled: true, dlqQueue: DLQ_NAME, maxReceiveCount: 3, visibilityTimeout: 180 }), policy: queue.policy }));
     expect(done(state, "create-queue").done).toBe(true);
     expect(fail(updateQueue(state, QUEUE_NAME, { ...queueInput(), policy: "{ nope" }))).toMatch(/isn't valid JSON/);
@@ -159,7 +160,7 @@ describe("file pipeline simulator: queues", () => {
 
   it("asks for the dead-letter queue first", () => {
     const state = ok(createQueue(withBuckets(), queueInput({ name: QUEUE_NAME, visibilityTimeout: 180 }), NOW));
-    expect(done(state, "create-queue").hint).toMatch(/Create the dead-letter queue invoice-jobs-dlq/);
+    expect(plainGuideText(done(state, "create-queue").hint ?? "")).toMatch(/Create the dead-letter queue invoice-jobs-dlq/);
   });
 });
 
@@ -177,9 +178,9 @@ describe("file pipeline simulator: rules", () => {
 
   it("accepts a pattern without a bucket filter or with Object Deleted, but doesn't finish the task", () => {
     let state = ok(saveRule(withQueues(), ruleInput({ patternText: patternFromForm({ eventTypes: ["Object Created"], bucketName: "" }) }), NOW));
-    expect(done(state, "create-rule").hint).toMatch(/matches uploads to any bucket/);
+    expect(plainGuideText(done(state, "create-rule").hint ?? "")).toMatch(/matches uploads to any bucket/);
     state = ok(saveRule(state, ruleInput({ patternText: patternFromForm({ eventTypes: ["Object Deleted"], bucketName: UPLOADS }) }), NOW, "invoice-uploads"));
-    expect(done(state, "create-rule").hint).toMatch(/doesn't match an Object Created event/);
+    expect(plainGuideText(done(state, "create-rule").hint ?? "")).toMatch(/doesn't match an Object Created event/);
     expect(fail(saveRule(state, ruleInput(), NOW))).toBe("Rule invoice-uploads already exists on EventBus default.");
     state = ok(saveRule(state, ruleInput(), NOW, "invoice-uploads"));
     expect(done(state, "create-rule").done).toBe(true);
@@ -188,7 +189,7 @@ describe("file pipeline simulator: rules", () => {
   it("needs the queue policy to allow EventBridge", () => {
     let state = ok(saveRule(withQueues(), ruleInput({ updateQueuePolicy: false }), NOW));
     expect(policyAllowsRule(findQueue(state, QUEUE_NAME)!, "invoice-uploads")).toBe(false);
-    expect(done(state, "create-rule").hint).toMatch(/access policy/);
+    expect(plainGuideText(done(state, "create-rule").hint ?? "")).toMatch(/access policy/);
     // A pipeline run shows the failed delivery.
     state = upload(withProcessor(state));
     const run = processPendingEvents(state, NOW);
@@ -217,7 +218,7 @@ describe("file pipeline simulator: processor", () => {
     );
     const error = fail(addSqsTrigger(state, FUNCTION_NAME, { queue: QUEUE_NAME, batchSize: 10, reportBatchItemFailures: true, enabled: true }, NOW));
     expect(error).toMatch(/does not have permissions to call ReceiveMessage on SQS/);
-    expect(done(state, "create-processor").hint).toMatch(/choose invoice-processor-role/);
+    expect(plainGuideText(done(state, "create-processor").hint ?? "")).toMatch(/choose invoice-processor-role/);
     state = ok(setFunctionRole(state, FUNCTION_NAME, PROCESSOR_ROLE));
     expect(fail(addSqsTrigger(state, FUNCTION_NAME, { queue: QUEUE_NAME, batchSize: 50, reportBatchItemFailures: true, enabled: true }, NOW))).toMatch(/1 to 10/);
     state = ok(addSqsTrigger(state, FUNCTION_NAME, { queue: QUEUE_NAME, batchSize: 10, reportBatchItemFailures: true, enabled: true }, NOW));
@@ -240,7 +241,7 @@ describe("file pipeline simulator: processor", () => {
 
   it("flags a runtime the processor code isn't written for and allows deleting the function", () => {
     let state = ok(createFunction(withRule(), { name: FUNCTION_NAME, runtime: "java21", architecture: "x86_64", roleMode: "existing", existingRole: PROCESSOR_ROLE }, NOW));
-    expect(done(state, "create-processor").hint).toMatch(/Python 3.13 or Node.js 22.x/);
+    expect(plainGuideText(done(state, "create-processor").hint ?? "")).toMatch(/Python 3.13 or Node.js 22.x/);
     state = ok(deleteFunction(state, FUNCTION_NAME));
     expect(state.functions).toHaveLength(0);
   });
@@ -259,7 +260,7 @@ describe("file pipeline simulator: pipeline", () => {
   it("processes the good file and moves the bad file to the DLQ after 3 receives", () => {
     const state = upload(withProcessor());
     expect(state.pendingEvents).toHaveLength(2);
-    expect(done(state, "test-pipeline").hint).toMatch(/Process pending events/);
+    expect(plainGuideText(done(state, "test-pipeline").hint ?? "")).toMatch(/Process pending events/);
     const run = processPendingEvents(state, NOW);
     expect(run.summary).toMatch(/SQS moved invoice-1002.csv to invoice-jobs-dlq after 3 receives/);
     const output = findBucket(run.state, PROCESSED)!.objects.find((object) => object.key === GOOD_OUTPUT);
@@ -290,7 +291,7 @@ describe("file pipeline simulator: pipeline", () => {
     expect(logs.some((line) => line.includes("(AccessDenied) when calling the GetObject operation"))).toBe(true);
     expect(findBucket(run.state, PROCESSED)!.objects).toHaveLength(0);
     expect(done(run.state, "test-pipeline").done).toBe(false);
-    expect(done(run.state, "test-pipeline").hint).toMatch(/choose invoice-processor-role/);
+    expect(plainGuideText(done(run.state, "test-pipeline").hint ?? "")).toMatch(/choose invoice-processor-role/);
   });
 
   it("matches nothing with an Object Deleted pattern", () => {

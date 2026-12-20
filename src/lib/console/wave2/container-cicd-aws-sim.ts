@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Amazon ECR, AWS CodeBuild, Amazon
  * ECS on Fargate and AWS CodePipeline that the container CI/CD lab uses.
@@ -1424,7 +1425,7 @@ export const labPipeline = (state: CicdState) => findPipeline(state, LAB_PIPELIN
 
 function repositoryHint(state: CicdState): string | null {
   const repo = labRepository(state);
-  if (!repo) return state.repositories.length ? `Name the repository exactly ${LAB_REPO}.` : "In ECR, open Repositories and choose Create repository.";
+  if (!repo) return state.repositories.length ? `Name the repository exactly ${dyn(LAB_REPO)}.` : "In ECR, open Repositories and choose Create repository.";
   if (repo.tagMutability !== "IMMUTABLE") return "Tags are mutable, so a push could overwrite a tag that's running. Edit the repository and set Image tag mutability to Immutable.";
   if (!repo.scanOnPush) return "Scan on push is off. Edit the repository and turn on Scan on push so every new image is checked for vulnerabilities.";
   return null;
@@ -1432,13 +1433,13 @@ function repositoryHint(state: CicdState): string | null {
 
 function buildHint(state: CicdState): string | null {
   const project = labProject(state);
-  if (!project) return state.projects.length ? `Name the build project exactly ${LAB_PROJECT}.` : "In CodeBuild, open Build projects and choose Create build project.";
-  if (project.sourceRepo !== LAB_REPO || project.sourceBranch !== LAB_BRANCH) return `The project should build ${LAB_REPO} on branch ${LAB_BRANCH}.`;
+  if (!project) return state.projects.length ? `Name the build project exactly ${dyn(LAB_PROJECT)}.` : "In CodeBuild, open Build projects and choose Create build project.";
+  if (project.sourceRepo !== LAB_REPO || project.sourceBranch !== LAB_BRANCH) return `The project should build ${dyn(LAB_REPO)} on branch ${dyn(LAB_BRANCH)}.`;
   if (!project.privileged) return "Privileged mode is off, so docker commands fail with \"Cannot connect to the Docker daemon\". Edit the environment and turn it on.";
-  if (!project.ecrPermissions) return `The service role can't push to ECR. Edit the environment and add ECR push permissions to ${project.roleName}.`;
+  if (!project.ecrPermissions) return `The service role can't push to ECR. Edit the environment and add ECR push permissions to ${dyn(project.roleName)}.`;
   const uri = envValue(project, "REPOSITORY_URI");
-  if (!uri) return `Add the environment variable REPOSITORY_URI = ${repositoryUri(LAB_REPO)}. The buildspec pushes the image there.`;
-  if (uri !== repositoryUri(LAB_REPO)) return `REPOSITORY_URI should be the repository URI ${repositoryUri(LAB_REPO)}, without a tag.`;
+  if (!uri) return `Add the environment variable REPOSITORY_URI = ${dyn(repositoryUri(LAB_REPO))}. The buildspec pushes the image there.`;
+  if (uri !== repositoryUri(LAB_REPO)) return `REPOSITORY_URI should be the repository URI ${dyn(repositoryUri(LAB_REPO))}, without a tag.`;
   if (project.buildspecName && project.buildspecName !== "buildspec.yml") return "Leave the buildspec name empty so CodeBuild uses buildspec.yml from the repository.";
   if (!state.buildspecChecked) return "Open the project's Buildspec tab and choose Validate buildspec to confirm the tests run before docker build.";
   return null;
@@ -1471,12 +1472,12 @@ function serviceProblems(state: CicdState): string | null {
 
 function pipelineHint(state: CicdState): string | null {
   const pipeline = labPipeline(state);
-  if (!pipeline) return state.pipelines.length ? `Name the pipeline exactly ${LAB_PIPELINE}.` : "In CodePipeline, open Pipelines and choose Create pipeline.";
-  if (pipeline.source.repo !== LAB_REPO || pipeline.source.branch !== LAB_BRANCH) return `The source stage should use ${LAB_REPO} on branch ${LAB_BRANCH}.`;
+  if (!pipeline) return state.pipelines.length ? `Name the pipeline exactly ${dyn(LAB_PIPELINE)}.` : "In CodePipeline, open Pipelines and choose Create pipeline.";
+  if (pipeline.source.repo !== LAB_REPO || pipeline.source.branch !== LAB_BRANCH) return `The source stage should use ${dyn(LAB_REPO)} on branch ${dyn(LAB_BRANCH)}.`;
   if (!pipeline.source.triggerOnPush) return "The pipeline doesn't start on push. Create it again with the push trigger turned on.";
-  if (pipeline.build?.project !== LAB_PROJECT) return `The build stage should use the CodeBuild project ${LAB_PROJECT}.`;
-  if (!pipeline.deploy || pipeline.deploy.cluster !== LAB_CLUSTER || pipeline.deploy.service !== LAB_SERVICE) return `The deploy stage should use Amazon ECS, cluster ${LAB_CLUSTER} and service ${LAB_SERVICE}.`;
-  if (pipeline.deploy.imageDefinitionsFile !== IMAGE_DEFINITIONS) return `The image definitions file should be ${IMAGE_DEFINITIONS}, the artifact the buildspec writes.`;
+  if (pipeline.build?.project !== LAB_PROJECT) return `The build stage should use the CodeBuild project ${dyn(LAB_PROJECT)}.`;
+  if (!pipeline.deploy || pipeline.deploy.cluster !== LAB_CLUSTER || pipeline.deploy.service !== LAB_SERVICE) return `The deploy stage should use Amazon ECS, cluster ${dyn(LAB_CLUSTER)} and service ${dyn(LAB_SERVICE)}.`;
+  if (pipeline.deploy.imageDefinitionsFile !== IMAGE_DEFINITIONS) return `The image definitions file should be ${dyn(IMAGE_DEFINITIONS)}, the artifact the buildspec writes.`;
   return null;
 }
 

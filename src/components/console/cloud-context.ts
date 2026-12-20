@@ -76,10 +76,18 @@ export interface CloudContextValue {
   /** A message for a service the lab doesn't allow. */
   notice: string | null;
   clearNotice: () => void;
-  /** Turns the spotlight tour on. Off in tests. */
+  /** Turns the spotlight tour on, including the "Show me" buttons. Off in tests. */
   tour: boolean;
+  /** Plays the intro when the lab opens. Off when the learner is coming back to saved progress. */
+  intro?: boolean;
   /** Saved progress for this lab. */
   progress?: LabProgress;
+  /**
+   * Leaves the lab for `href` (its launcher page) in place of the console's
+   * history entry, so the Back button can't return to the console. Unset when
+   * there is no router (tests); Exit lab is then an ordinary link.
+   */
+  exitLab?: (href: string) => void;
 }
 
 export const CloudContext = createContext<CloudContextValue | null>(null);

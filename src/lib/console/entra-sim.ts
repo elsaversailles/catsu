@@ -1,3 +1,4 @@
+import { dyn } from "../labs/guide-text";
 /**
  * A pure, in-memory model of the parts of Microsoft Entra ID and Azure RBAC
  * that Lab 2 (Azure) uses: security defaults, users, groups, role
@@ -596,7 +597,7 @@ export function entraLabTasks(state: EntraState): LabTask[] {
   } else if (!mia) {
     const lookalike = state.users.find((user) => user.upn !== ADMIN_UPN && /mia/i.test(`${user.upn} ${user.displayName}`));
     if (lookalike) {
-      userHint = `That user's principal name is ${lookalike.upn}. Create Mia as ${LAB_UPN}.`;
+      userHint = `That user's principal name is ${dyn(lookalike.upn)}. Create Mia as ${dyn(LAB_UPN)}.`;
     }
   }
 
@@ -608,11 +609,11 @@ export function entraLabTasks(state: EntraState): LabTask[] {
     const ownedOnly = state.groups.find((group) => group.type === "Security" && group.owners.includes(mia.id));
     const emptySecurity = state.groups.find((group) => group.type === "Security");
     if (m365) {
-      groupHint = `${m365.name} is a Microsoft 365 group, made for collaboration (mailbox, shared files). Create a Security group to manage access to Azure resources.`;
+      groupHint = `${dyn(m365.name)} is a Microsoft 365 group, made for collaboration (mailbox, shared files). Create a Security group to manage access to Azure resources.`;
     } else if (ownedOnly) {
-      groupHint = `Mia is an owner of ${ownedOnly.name}, not a member. Owners manage a group; only members get its access. Add her on the Members page.`;
+      groupHint = `Mia is an owner of ${dyn(ownedOnly.name)}, not a member. Owners manage a group; only members get its access. Add her on the Members page.`;
     } else if (emptySecurity) {
-      groupHint = `Add Mia to ${emptySecurity.name} as a member.`;
+      groupHint = `Add Mia to ${dyn(emptySecurity.name)} as a member.`;
     }
   }
 
@@ -630,13 +631,13 @@ export function entraLabTasks(state: EntraState): LabTask[] {
         !securityGroups.some((group) => group.id === assignment.principalId),
     );
     if (broad) {
-      roleHint = `${principalName(state, broad.principalId)} has ${broad.role} on ${scopeName(broad.scope)}. That allows more than reading the website files. Remove it on the Role assignments tab.`;
+      roleHint = `${dyn(principalName(state, broad.principalId))} has ${dyn(broad.role)} on ${dyn(scopeName(broad.scope))}. That allows more than reading the website files. Remove it on the Role assignments tab.`;
     } else if (wide) {
-      roleHint = `${wide.role} is assigned at the subscription, so it covers every resource group. Assign it at ${RESOURCE_GROUP} instead.`;
+      roleHint = `${dyn(wide.role)} is assigned at the subscription, so it covers every resource group. Assign it at ${dyn(RESOURCE_GROUP)} instead.`;
     } else if (direct) {
       roleHint = "The role is assigned to Mia directly. Assign it to the group so access follows membership.";
     } else if (otherGroup) {
-      roleHint = `${principalName(state, otherGroup.principalId)} doesn't give Mia access. Assign the role to the security group she's a member of.`;
+      roleHint = `${dyn(principalName(state, otherGroup.principalId))} doesn't give Mia access. Assign the role to the security group she's a member of.`;
     }
   }
 
@@ -653,9 +654,9 @@ export function entraLabTasks(state: EntraState): LabTask[] {
   let checkHint: string | null = null;
   if (assignDone && check && !checkDone) {
     if (!checkedMia) {
-      checkHint = `You checked ${principalName(state, check.principalId)}. Run Check access for Mia herself to see how she gets access.`;
+      checkHint = `You checked ${dyn(principalName(state, check.principalId))}. Run Check access for Mia herself to see how she gets access.`;
     } else {
-      checkHint = `The role isn't assigned at ${scopeName(check.scope)} or above. Run Check access where you assigned the role.`;
+      checkHint = `The role isn't assigned at ${dyn(scopeName(check.scope))} or above. Run Check access where you assigned the role.`;
     }
   }
 

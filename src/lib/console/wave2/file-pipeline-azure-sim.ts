@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Simulator for the Azure file-processing pipeline lab: a storage account with
  * uploads and processed containers, an Event Grid system topic and event
@@ -1364,7 +1365,7 @@ export function filePipelineAzureTasks(state: FilePipelineState): LabTask[] {
   let storageHint: string | null = null;
   if (account && !storageDone) {
     const missing = [UPLOADS, PROCESSED].filter((name) => !findContainer(account, name));
-    storageHint = `${account.name} still needs the ${missing.join(" and ")} container${missing.length === 1 ? "" : "s"}. Open Data storage > Containers and choose + Container.`;
+    storageHint = `${dyn(account.name)} still needs the ${dyn(missing.join(" and "))} container${dyn(missing.length === 1 ? "" : "s")}. Open Data storage > Containers and choose + Container.`;
   }
 
   const lab = labQueue(state);
@@ -1374,10 +1375,10 @@ export function filePipelineAzureTasks(state: FilePipelineState): LabTask[] {
     if (!lab) {
       const other = state.namespaces.flatMap((namespace) => namespace.queues)[0];
       queueHint = other
-        ? `Your queue is named ${other.name}. The event subscription and function expect ${QUEUE_NAME}: add a queue with that name.`
-        : `Open Entities > Queues on ${state.namespaces[0].name} and choose + Queue.`;
+        ? `Your queue is named ${dyn(other.name)}. The event subscription and function expect ${dyn(QUEUE_NAME)}: add a queue with that name.`
+        : `Open Entities > Queues on ${dyn(state.namespaces[0].name)} and choose + Queue.`;
     } else {
-      queueHint = `${QUEUE_NAME} has a max delivery count of ${lab.queue.maxDeliveryCount}, so a broken invoice would be retried ${lab.queue.maxDeliveryCount} times before it's dead-lettered. Set it to 3 in Settings > Properties.`;
+      queueHint = `${dyn(QUEUE_NAME)} has a max delivery count of ${dyn(lab.queue.maxDeliveryCount)}, so a broken invoice would be retried ${dyn(lab.queue.maxDeliveryCount)} times before it's dead-lettered. Set it to 3 in Settings > Properties.`;
     }
   }
 

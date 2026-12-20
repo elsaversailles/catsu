@@ -1,3 +1,5 @@
+
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   checkBuildspec,
@@ -119,9 +121,9 @@ describe("ECR repositories", () => {
 
   it("only counts immutable tags with scan on push, and editing fixes it", () => {
     let state = must(createRepository(createInitialCicdState(), { name: "booking-web", tagMutability: "MUTABLE", scanOnPush: false, encryption: "AES256" }, NOW));
-    expect(containerCicdAwsTasks(state)[0].hint).toMatch(/Immutable/);
+    expect(plainGuideText(containerCicdAwsTasks(state)[0].hint ?? "")).toMatch(/Immutable/);
     state = must(updateRepository(state, "booking-web", { tagMutability: "IMMUTABLE", scanOnPush: false }));
-    expect(containerCicdAwsTasks(state)[0].hint).toMatch(/Scan on push/);
+    expect(plainGuideText(containerCicdAwsTasks(state)[0].hint ?? "")).toMatch(/Scan on push/);
     state = must(updateRepository(state, "booking-web", { tagMutability: "IMMUTABLE", scanOnPush: true }));
     expect(done(state)["create-repository"]).toBe(true);
   });
@@ -154,7 +156,7 @@ describe("CodeBuild", () => {
 
   it("explains a missing REPOSITORY_URI and a missing repository", () => {
     let state = must(startBuild(must(createBuildProject(withRepo(), project({ envVars: [] }), NOW)), "booking-web-build", NOW));
-    expect(state.builds[0].hint).toMatch(/no REPOSITORY_URI/);
+    expect(plainGuideText(state.builds[0].hint ?? "")).toMatch(/no REPOSITORY_URI/);
     state = must(startBuild(must(createBuildProject(createInitialCicdState(), project(), NOW)), "booking-web-build", NOW));
     expect(state.builds[0].logs.join("\n")).toMatch(/name unknown: The repository with name 'booking-web' does not exist/);
   });
@@ -168,11 +170,11 @@ describe("CodeBuild", () => {
 
   it("needs privileged mode, ECR access, REPOSITORY_URI and a buildspec check", () => {
     let state = must(createBuildProject(withRepo(), project({ privileged: false, ecrPermissions: false, envVars: [] }), NOW));
-    expect(containerCicdAwsTasks(state)[1].hint).toMatch(/Privileged mode/);
+    expect(plainGuideText(containerCicdAwsTasks(state)[1].hint ?? "")).toMatch(/Privileged mode/);
     state = must(updateEnvironment(state, "booking-web-build", { privileged: true, ecrPermissions: false, envVars: [] }));
-    expect(containerCicdAwsTasks(state)[1].hint).toMatch(/ECR push permissions/);
+    expect(plainGuideText(containerCicdAwsTasks(state)[1].hint ?? "")).toMatch(/ECR push permissions/);
     state = must(updateEnvironment(state, "booking-web-build", { privileged: true, ecrPermissions: true, envVars: [{ name: "REPOSITORY_URI", value: URI }] }));
-    expect(containerCicdAwsTasks(state)[1].hint).toMatch(/Validate buildspec/);
+    expect(plainGuideText(containerCicdAwsTasks(state)[1].hint ?? "")).toMatch(/Validate buildspec/);
     expect(done(must(checkBuildspec(state)))["create-build"]).toBe(true);
     expect(error(updateEnvironment(state, "booking-web-build", { privileged: true, ecrPermissions: true, envVars: [{ name: "CODEBUILD_X", value: "1" }] }))).toMatch(/reserved/);
   });
@@ -220,7 +222,7 @@ describe("ECS", () => {
   it("asks for the circuit breaker with rollback", () => {
     let state = withService();
     state = must(updateService(state, "booking", "booking-web-svc", { taskDefinition: "booking-web:1", desired: 2, circuitBreaker: false, rollback: false }, NOW));
-    expect(containerCicdAwsTasks(state)[2].hint).toMatch(/circuit breaker/);
+    expect(plainGuideText(containerCicdAwsTasks(state)[2].hint ?? "")).toMatch(/circuit breaker/);
   });
 });
 
@@ -300,6 +302,6 @@ describe("CodePipeline", () => {
     state = must(refresh(state, NOW));
     state = must(pushCommit(state, NOW));
     expect(labPipeline(state)!.executions).toHaveLength(1);
-    expect(containerCicdAwsTasks(state)[3].hint).toMatch(/push trigger/);
+    expect(plainGuideText(containerCicdAwsTasks(state)[3].hint ?? "")).toMatch(/push trigger/);
   });
 });

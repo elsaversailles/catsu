@@ -1,3 +1,4 @@
+import { dyn } from "../../labs/guide-text";
 /**
  * Pure simulator for Lab 12 (multi-region-app) on AWS.
  *
@@ -827,11 +828,11 @@ function replicaHint(state: MultiRegionState): string | null {
   const loose = state.tables.find((table) => table.name.toLowerCase() === LAB_TABLE.toLowerCase());
   if (!named) {
     return loose
-      ? `Table names are case-sensitive. Create the table as ${LAB_TABLE}, not ${loose.name}.`
-      : `In DynamoDB, create a table named ${LAB_TABLE} with partition key ${LAB_PARTITION_KEY} (String), on-demand capacity and point-in-time recovery.`;
+      ? `Table names are case-sensitive. Create the table as ${dyn(LAB_TABLE)}, not ${dyn(loose.name)}.`
+      : `In DynamoDB, create a table named ${dyn(LAB_TABLE)} with partition key ${dyn(LAB_PARTITION_KEY)} (String), on-demand capacity and point-in-time recovery.`;
   }
   if (named.partitionKey !== LAB_PARTITION_KEY) {
-    return `The partition key is ${named.partitionKey}. The order app looks up orders by ${LAB_PARTITION_KEY}, so create the table again with ${LAB_PARTITION_KEY} (String).`;
+    return `The partition key is ${dyn(named.partitionKey)}. The order app looks up orders by ${dyn(LAB_PARTITION_KEY)}, so create the table again with ${dyn(LAB_PARTITION_KEY)} (String).`;
   }
   if (named.keyType !== "S") {
     return "Order IDs are text like order-1001. Use the String key type for orderId.";
@@ -850,20 +851,20 @@ function replicaHint(state: MultiRegionState): string | null {
     return "In S3, create a bucket whose name contains assets in us-east-1, then enable bucket versioning.";
   }
   if (!source.versioning) {
-    return `Enable bucket versioning on ${source.name}. Replication needs versioning on the source bucket.`;
+    return `Enable bucket versioning on ${dyn(source.name)}. Replication needs versioning on the source bucket.`;
   }
   const destination = state.buckets.find((bucket) => bucket.name.includes("replica"));
   if (!destination) {
     return "Create a destination bucket whose name contains replica in us-west-2, and enable versioning on it too.";
   }
   if (destination.region !== SECONDARY_REGION) {
-    return `The destination bucket is in ${destination.region}. Create the replica bucket in us-west-2.`;
+    return `The destination bucket is in ${dyn(destination.region)}. Create the replica bucket in us-west-2.`;
   }
   if (!destination.versioning) {
-    return `Enable bucket versioning on ${destination.name} before creating the replication rule.`;
+    return `Enable bucket versioning on ${dyn(destination.name)} before creating the replication rule.`;
   }
   if (!source.replication) {
-    return `On ${source.name}, open Management and create a replication rule to ${destination.name} using the s3-replication-role.`;
+    return `On ${dyn(source.name)}, open Management and create a replication rule to ${dyn(destination.name)} using the s3-replication-role.`;
   }
   if (!source.replication.enabled) {
     return "Enable the replication rule on the assets bucket.";
@@ -877,7 +878,7 @@ function replicaHint(state: MultiRegionState): string | null {
 function routingHint(state: MultiRegionState): string | null {
   const zone = state.hostedZones.find((entry) => entry.name === LAB_ZONE);
   if (!zone) {
-    return `In Route 53, create a public hosted zone for ${LAB_ZONE}.`;
+    return `In Route 53, create a public hosted zone for ${dyn(LAB_ZONE)}.`;
   }
   if (zone.type !== "public") {
     return "The hosted zone is private. Create a public hosted zone so internet clients can resolve api.shop.example.";
@@ -891,21 +892,21 @@ function routingHint(state: MultiRegionState): string | null {
       (entry) => entry.name === LAB_RECORD && entry.type === "A" && entry.routingPolicy === "Latency" && entry.region === option.value,
     );
     if (records.length === 0) {
-      return `Create a latency A record for ${LAB_RECORD} in ${option.value}, pointing to ${option.endpoint}.`;
+      return `Create a latency A record for ${dyn(LAB_RECORD)} in ${dyn(option.value)}, pointing to ${dyn(option.endpoint)}.`;
     }
     const record = records[0];
     if (record.endpoint !== option.endpoint) {
-      return `The ${option.value} record points to ${record.endpoint}. Point it to ${option.endpoint}.`;
+      return `The ${dyn(option.value)} record points to ${dyn(record.endpoint)}. Point it to ${dyn(option.endpoint)}.`;
     }
     if (record.ttl !== LAB_TTL) {
-      return `The ${option.value} record has TTL ${record.ttl}. Use TTL 60 so resolvers notice a failover quickly.`;
+      return `The ${dyn(option.value)} record has TTL ${dyn(record.ttl)}. Use TTL 60 so resolvers notice a failover quickly.`;
     }
     const check = findHealthCheck(state, record.healthCheckId);
     if (!check) {
-      return `Associate the ${option.value} latency record with its HTTP /health health check.`;
+      return `Associate the ${dyn(option.value)} latency record with its HTTP /health health check.`;
     }
     if (check.region !== option.value || check.path !== LAB_HEALTH_PATH || check.protocol !== "HTTP") {
-      return `The health check on the ${option.value} record must be an HTTP /health check for ${option.value}.`;
+      return `The health check on the ${dyn(option.value)} record must be an HTTP /health check for ${dyn(option.value)}.`;
     }
   }
   return "Check that both latency records are type A, use TTL 60 and have a health check in the same Region.";

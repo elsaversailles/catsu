@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_ROLE,
@@ -99,11 +100,11 @@ describe("DynamoDB table", () => {
   it("explains a wrong key or capacity and rejects duplicates and bad names", () => {
     const wrongKey = must(createTable(createInitialServerlessState(), { ...TABLE, partitionKey: { name: "id", type: "S" } }, NOW));
     expect(done(wrongKey)["create-table"]).toBe(false);
-    expect(hint(wrongKey, "create-table")).toMatch(/looks items up by productId/);
+    expect(plainGuideText(hint(wrongKey, "create-table") ?? "")).toMatch(/looks items up by productId/);
     const provisioned = must(createTable(createInitialServerlessState(), { ...TABLE, capacityMode: "provisioned" }, NOW));
-    expect(hint(provisioned, "create-table")).toMatch(/On-demand/);
+    expect(plainGuideText(hint(provisioned, "create-table") ?? "")).toMatch(/On-demand/);
     const lower = must(createTable(createInitialServerlessState(), { ...TABLE, name: "products" }, NOW));
-    expect(hint(lower, "create-table")).toMatch(/case sensitive/);
+    expect(plainGuideText(hint(lower, "create-table") ?? "")).toMatch(/case sensitive/);
     expect(createTable(wrongKey, TABLE, NOW)).toEqual({ ok: false, error: "Table already exists: Products" });
     expect(createTable(createInitialServerlessState(), { ...TABLE, name: "ab" }, NOW).ok).toBe(false);
     expect(findTable(must(deleteTable(wrongKey, "Products")), "Products")).toBeUndefined();
@@ -126,21 +127,21 @@ describe("Lambda function", () => {
     expect(roleAccess(findRole(created, fn.roleName))).toBe("none");
     const withEnv = must(setEnvironment(created, "products-api", [{ key: "TABLE_NAME", value: "Products" }], NOW));
     expect(done(withEnv)["create-function"]).toBe(false);
-    expect(hint(withEnv, "create-function")).toMatch(/only lets the function write logs/);
+    expect(plainGuideText(hint(withEnv, "create-function") ?? "")).toMatch(/only lets the function write logs/);
   });
 
   it("does not accept AdminRole: it works but is not least privilege", () => {
     const state = withFunction(ADMIN_ROLE);
     expect(roleAccess(findRole(state, ADMIN_ROLE))).toBe("too-broad");
     expect(done(state)["create-function"]).toBe(false);
-    expect(hint(state, "create-function")).toMatch(/Least privilege/);
+    expect(plainGuideText(hint(state, "create-function") ?? "")).toMatch(/Least privilege/);
     const fixed = must(updateBasicSettings(state, "products-api", { description: "", memoryMb: 128, timeoutSeconds: 3, roleName: LAB_ROLE }, NOW));
     expect(done(fixed)["create-function"]).toBe(true);
   });
 
   it("requires TABLE_NAME = Products and validates variables and names", () => {
-    expect(hint(withFunction(LAB_ROLE, []), "create-function")).toMatch(/add TABLE_NAME/);
-    expect(hint(withFunction(LAB_ROLE, [{ key: "TABLE_NAME", value: "products" }]), "create-function")).toMatch(/case sensitive/);
+    expect(plainGuideText(hint(withFunction(LAB_ROLE, []), "create-function") ?? "")).toMatch(/add TABLE_NAME/);
+    expect(plainGuideText(hint(withFunction(LAB_ROLE, [{ key: "TABLE_NAME", value: "products" }]), "create-function") ?? "")).toMatch(/case sensitive/);
     const state = withFunction();
     expect(setEnvironment(state, "products-api", [{ key: "1bad", value: "x" }], NOW).ok).toBe(false);
     expect(setEnvironment(state, "products-api", [{ key: "AWS_REGION", value: "x" }], NOW).ok).toBe(false);
@@ -172,9 +173,9 @@ describe("REST API", () => {
     let next = must(putMethod(state, apiId, products.id, { httpMethod: "POST", integration: { ...PROXY, proxy: false } }));
     expect(putMethod(next, apiId, products.id, { httpMethod: "POST", integration: PROXY })).toEqual({ ok: false, error: "Method already exists for this resource" });
     expect(putMethod(next, apiId, products.id, { httpMethod: "GET", integration: { ...PROXY, functionName: "missing" } }).ok).toBe(false);
-    expect(hint(next, "create-api")).toMatch(/POST \/products has Lambda proxy integration turned off/);
+    expect(plainGuideText(hint(next, "create-api") ?? "")).toMatch(/POST \/products has Lambda proxy integration turned off/);
     next = must(updateIntegration(next, apiId, products.id, "POST", PROXY));
-    expect(hint(next, "create-api")).toMatch(/Still to create: GET \/products/);
+    expect(plainGuideText(hint(next, "create-api") ?? "")).toMatch(/Still to create: GET \/products/);
     next = must(deleteMethod(next, apiId, products.id, "POST"));
     expect(findResourceByPath(findApi(next, apiId)!, "/products")?.methods).toHaveLength(0);
     next = must(deleteResource(next, apiId, products.id));
@@ -183,7 +184,7 @@ describe("REST API", () => {
 
   it("flags an edge-optimized API", () => {
     const state = must(createRestApi(withFunction(), { name: "products-api", description: "", endpointType: "EDGE" }, NOW));
-    expect(hint(state, "create-api")).toMatch(/Regional/);
+    expect(plainGuideText(hint(state, "create-api") ?? "")).toMatch(/Regional/);
   });
 });
 
@@ -209,7 +210,7 @@ describe("Deploy", () => {
     stale = must(putMethod(stale, full.apiId, findResourceByPath(findApi(stale, full.apiId)!, "/products")!.id, { httpMethod: "GET", integration: PROXY }));
     expect(stageIsCurrent(findApi(stale, full.apiId)!, "prod")).toBe(false);
     expect(done(stale)["deploy-api"]).toBe(false);
-    expect(hint(stale, "deploy-api")).toMatch(/out of date/);
+    expect(plainGuideText(hint(stale, "deploy-api") ?? "")).toMatch(/out of date/);
     expect(deployApi(stale, full.apiId, { stage: NEW_STAGE, stageName: "prod", description: "" }, NOW).ok).toBe(false);
     expect(done(deployProd(stale, full.apiId))["deploy-api"]).toBe(true);
   });
@@ -255,7 +256,7 @@ describe("Testing CRUD", () => {
     expect(JSON.parse(run.result.body).error).toBe("AccessDeniedException");
     expect(run.result.body).toMatch(/not authorized to perform: dynamodb:PutItem/);
     expect(run.result.counts).toBe(false);
-    expect(hint(run.state, "test-crud")).toMatch(/products-api-dynamodb-role/);
+    expect(plainGuideText(hint(run.state, "test-crud") ?? "")).toMatch(/products-api-dynamodb-role/);
   });
 
   it("explains a missing TABLE_NAME, missing path values, non-proxy and undeployed tests", () => {
@@ -270,7 +271,7 @@ describe("Testing CRUD", () => {
     run = test(fixed, apiId, "/products", "POST", '{"productId": "p-2"}');
     expect(run.result.status).toBe(201);
     expect(run.result.counts).toBe(false);
-    expect(hint(run.state, "test-crud")).toMatch(/Deploy the API to prod/);
+    expect(plainGuideText(hint(run.state, "test-crud") ?? "")).toMatch(/Deploy the API to prod/);
     // Non-proxy integration: API Gateway returns 200 with the function's raw return value.
     const products = findResourceByPath(api, "/products")!;
     const noProxy = must(updateIntegration(fixed, apiId, products.id, "GET", { ...PROXY, proxy: false }));

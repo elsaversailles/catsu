@@ -28,9 +28,6 @@ export function PortfolioPreview() {
         >
           ← Back to editor
         </Link>
-        <span className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600">
-          Local preview · not public yet
-        </span>
       </div>
 
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -206,10 +203,6 @@ export function PortfolioPreview() {
             </div>
           )}
         </main>
-        <footer className="border-t border-slate-200 bg-slate-50 px-6 py-5 text-center text-xs text-slate-500 sm:px-10">
-          Built with Portfolio Labs. Project completion is recorded in this
-          browser prototype, not verified on a public server yet.
-        </footer>
       </div>
     </div>
   );

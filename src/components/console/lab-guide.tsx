@@ -10,6 +10,7 @@ import {
   type ReflectionKey,
   type TaskQuestion,
 } from "@/lib/labs/write-up";
+import { parseGuideText } from "@/lib/labs/guide-text";
 import { CheckIcon } from "./icons";
 import { Button } from "./ui";
 
@@ -19,6 +20,17 @@ export interface GuideTask {
   detail: string;
   done: boolean;
   hint: string | null;
+}
+
+/** Guide text with its dynamic parts (see `dyn`) in bold. */
+export function GuideText({ text }: { text: string }) {
+  return (
+    <>
+      {parseGuideText(text).map((part, index) =>
+        part.bold ? <strong key={index} className="font-semibold">{part.text}</strong> : <span key={index}>{part.text}</span>,
+      )}
+    </>
+  );
 }
 
 const textareaClass =
@@ -93,6 +105,7 @@ export function LabGuide({
   saveStatus,
   onStartOver,
   onShowMe,
+  taskExtras,
   tasks,
   questions,
   answers,
@@ -114,6 +127,8 @@ export function LabGuide({
   onStartOver?: () => void;
   /** Spotlights where the current task starts. */
   onShowMe?: (task: GuideTask) => void;
+  /** Extra controls for a task, by task id, such as a button that opens a simulated phone. Shown while the task is current. */
+  taskExtras?: Record<string, ReactNode>;
   tasks: GuideTask[];
   questions: Record<string, TaskQuestion>;
   answers: Record<string, string>;
@@ -131,6 +146,7 @@ export function LabGuide({
   const focusIndex = focus.kind === "reflection" ? tasks.length : focus.index;
   const completeCount = tasks.filter((task) => task.done && isAnswerValid(answers[task.id])).length;
   const progress = Math.round((completeCount / tasks.length) * 100);
+  const total = tasks.length;
 
   return (
     <div className="px-5 py-5">
@@ -168,6 +184,7 @@ export function LabGuide({
           const before = index < focusIndex;
           const awaitingAnswer = isFocus && focus.kind === "answer";
           const showCheck = task.done && (answered || awaitingAnswer);
+          const unlocks = index + 1 < total ? `step ${index + 2}` : "the project reflection";
 
           return (
             <li
@@ -202,30 +219,46 @@ export function LabGuide({
                     </span>
                   </p>
 
+                  {isFocus && (
+                    <p className="mt-0.5 text-[11.5px] font-semibold uppercase tracking-wide text-[#2453d4]">
+                      Step {index + 1} of {total}
+                    </p>
+                  )}
+
                   {isFocus && focus.kind === "task" && (
                     <>
                       <p className="mt-1 text-[12.5px] leading-5 text-[#334a68]">{task.detail}</p>
                       {task.hint && (
-                        <p className="mt-1.5 rounded-md bg-[#fff2e4] px-2 py-1.5 text-[12px] leading-5 text-[#80481b]">
-                          {task.hint}
+                        <p data-guide-hint className="mt-1.5 rounded-md bg-[#fff2e4] px-2 py-1.5 text-[12px] leading-5 text-[#80481b]">
+                          <GuideText text={task.hint} />
                         </p>
                       )}
-                      {onShowMe && (
-                        <button
-                          type="button"
-                          onClick={() => onShowMe(task)}
-                          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#bfd0e7] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#2453d4] hover:border-[#2453d4]"
-                        >
-                          <span aria-hidden="true" className="size-1.5 rounded-full bg-[#2453d4]" />
-                          Show me where
-                        </button>
+                      <p className="mt-1.5 text-[12px] font-semibold leading-5 text-[#536780]">
+                        Finish this step to unlock {unlocks}. You can't move on until it's done.
+                      </p>
+                      {(onShowMe || taskExtras?.[task.id]) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          {onShowMe && (
+                            <button
+                              type="button"
+                              onClick={() => onShowMe(task)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[#bfd0e7] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#2453d4] hover:border-[#2453d4]"
+                            >
+                              <span aria-hidden="true" className="size-1.5 rounded-full bg-[#2453d4]" />
+                              Show me where
+                            </button>
+                          )}
+                          {taskExtras?.[task.id]}
+                        </div>
                       )}
                     </>
                   )}
 
                   {awaitingAnswer && question && (
                     <>
-                      <p className="mt-1 text-[12px] font-semibold text-[#007048]">Done. Answer this to continue.</p>
+                      <p className="mt-1 text-[12px] font-semibold text-[#007048]">Step {index + 1} is done. Answer this question to unlock {unlocks}.</p>
+                      {/* Still here so a tool left open, like the phone, can be put away. */}
+                      {taskExtras?.[task.id] && <div className="mt-2">{taskExtras[task.id]}</div>}
                       <AnswerForm
                         key={task.id}
                         taskId={task.id}
@@ -237,8 +270,12 @@ export function LabGuide({
                     </>
                   )}
 
-                  {!isFocus && !before && task.done && (
-                    <p className="mt-0.5 text-[11.5px] text-[#8b98aa]">Done. Its question comes next.</p>
+                  {!isFocus && !before && (
+                    <p className="mt-0.5 text-[11.5px] text-[#8b98aa]">
+                      {task.done
+                        ? `Done. Locked until step ${focusIndex + 1} is finished and answered.`
+                        : `Locked. Finish and answer step ${focusIndex + 1} first.`}
+                    </p>
                   )}
 
                   {before && question && !finished && (

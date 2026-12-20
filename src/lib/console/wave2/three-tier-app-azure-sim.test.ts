@@ -1,3 +1,4 @@
+import { plainGuideText } from "@/lib/labs/guide-text";
 import { describe, expect, it } from "vitest";
 import {
   addHealthProbe,
@@ -190,7 +191,7 @@ describe("three-tier-app azure: virtual network", () => {
         NOW,
       ),
     );
-    expect(task(state, "create-vnet").hint).toMatch(/snet-data uses 10\.10\.3\.0\/24/);
+    expect(plainGuideText(task(state, "create-vnet").hint ?? "")).toMatch(/snet-data uses 10\.10\.3\.0\/24/);
     state = ok(updateSubnet(state, "vnet-booking", "snet-data", { name: "snet-data", prefix: "10.10.2.0/24" }, NOW));
     expect(task(state, "create-vnet").done).toBe(true);
     expect(errorOf(addSubnet(state, "vnet-booking", { name: "extra", prefix: "10.10.0.0/23" }, NOW))).toMatch(/overlaps/);
@@ -228,13 +229,13 @@ describe("three-tier-app azure: NSG rules", () => {
     state = ok(setSubnetNsg(state, "vnet-booking", "snet-app", "nsg-app", NOW));
     state = ok(saveInboundRule(state, "nsg-app", rule(state, "nsg-app", { ports: "8080", protocol: "TCP" }), NOW));
     expect(task(state, "nsg-rules").done).toBe(false);
-    expect(task(state, "nsg-rules").hint).toMatch(/lets anyone on the internet reach port 8080/);
+    expect(plainGuideText(task(state, "nsg-rules").hint ?? "")).toMatch(/lets anyone on the internet reach port 8080/);
   });
 
   it("explains that AllowVnetInBound lets every subnet reach SQL until the deny rule exists", () => {
     let state = withNsgs();
     state = ok(deleteInboundRule(state, "nsg-data", "DenyTagMS_SQLInbound", NOW));
-    expect(task(state, "nsg-rules").hint).toMatch(/AllowVnetInBound \(65000\) still lets every subnet/);
+    expect(plainGuideText(task(state, "nsg-rules").hint ?? "")).toMatch(/AllowVnetInBound \(65000\) still lets every subnet/);
   });
 
   it("explains a deny rule that runs before the allow rule", () => {
@@ -245,7 +246,7 @@ describe("three-tier-app azure: NSG rules", () => {
     state = ok(saveInboundRule(state, "nsg-data", rule(state, "nsg-data", { sourceKind: "Service Tag", sourceTag: "VirtualNetwork", ports: "1433", protocol: "TCP", action: "Deny", priority: "150", name: "DenyVnet" }), NOW));
     state = ok(saveInboundRule(state, "nsg-data", rule(state, "nsg-data", { sourceKind: "IP Addresses", sourceAddresses: "10.10.1.0/24", ports: "1433", protocol: "TCP", priority: "300", name: "AllowApp" }), NOW));
     expect(task(state, "nsg-rules").done).toBe(false);
-    expect(task(state, "nsg-rules").hint).toMatch(/Rule DenyVnet \(priority 150\) denies the app tier too/);
+    expect(plainGuideText(task(state, "nsg-rules").hint ?? "")).toMatch(/Rule DenyVnet \(priority 150\) denies the app tier too/);
   });
 });
 
@@ -270,9 +271,9 @@ describe("three-tier-app azure: Azure SQL", () => {
   it("teaches the fix when the learner picked the public endpoint", () => {
     let state = ok(createSqlDatabase(withNsgs(), sqlInput({ connectivity: "public", privateEndpoints: [] }), NOW));
     expect(state.sqlServers[0].publicNetworkAccess).toBe("Enabled");
-    expect(task(state, "create-sql").hint).toMatch(/has no private endpoint/);
+    expect(plainGuideText(task(state, "create-sql").hint ?? "")).toMatch(/has no private endpoint/);
     state = ok(addPrivateEndpoint(state, "sql-booking-vince", { name: "pe-sql-booking", vnet: "vnet-booking", subnet: "snet-data", dnsIntegration: true }, NOW));
-    expect(task(state, "create-sql").hint).toMatch(/Public network access is still Enabled/);
+    expect(plainGuideText(task(state, "create-sql").hint ?? "")).toMatch(/Public network access is still Enabled/);
     state = ok(setPublicNetworkAccess(state, "sql-booking-vince", "Disabled", NOW));
     expect(task(state, "create-sql").done).toBe(true);
   });
@@ -287,7 +288,7 @@ describe("three-tier-app azure: app tier and Application Gateway", () => {
   it("keeps the task open while a VM has a public IP", () => {
     let state = ok(createVm(withSql(), { ...defaultCreateVmInput(), resourceGroup: "rg-three-tier", name: "vm-app-1", vnet: "vnet-booking", subnet: "snet-app" }, NOW));
     expect(state.vms[0].publicIpName).toBe("vm-app-1-ip");
-    expect(task(state, "deploy-app-tier").hint).toMatch(/has a public IP address/);
+    expect(plainGuideText(task(state, "deploy-app-tier").hint ?? "")).toMatch(/has a public IP address/);
     state = ok(dissociatePublicIp(state, "vm-app-1", NOW));
     expect(state.vms[0].publicIpName).toBeNull();
   });
@@ -298,7 +299,7 @@ describe("three-tier-app azure: app tier and Application Gateway", () => {
     expect(gateway.instanceIps).toEqual(["10.10.0.4", "10.10.0.5"]);
     expect(backendHealth(state, gateway).every((row) => /invalid status code: 404/.test(row.details))).toBe(true);
     expect(browseGateway(state, gateway).status).toBe(502);
-    expect(task(state, "deploy-app-tier").hint).toMatch(/Add a health probe/);
+    expect(plainGuideText(task(state, "deploy-app-tier").hint ?? "")).toMatch(/Add a health probe/);
     state = ok(addHealthProbe(state, "appgw-booking", { ...defaultProbeInput("settings-8080"), name: "probe-health", path: "/health" }, NOW));
     expect(backendHealth(state, findGateway(state, "appgw-booking")!).map((row) => row.healthy)).toEqual([true, true]);
     expect(task(state, "deploy-app-tier").done).toBe(true);
@@ -313,7 +314,7 @@ describe("three-tier-app azure: app tier and Application Gateway", () => {
     let ported = ok(saveBackendPort(withGateway(), "appgw-booking", "settings-8080", "80", NOW));
     expect(backendHealth(ported, findGateway(ported, "appgw-booking")!)[0].details).toMatch(/listens on port 8080/);
     ported = ok(savePoolTargets(ported, "appgw-booking", "pool-app", ["vm-app-1"], NOW));
-    expect(task(ported, "deploy-app-tier").hint).toMatch(/missing vm-app-2/);
+    expect(plainGuideText(task(ported, "deploy-app-tier").hint ?? "")).toMatch(/missing vm-app-2/);
   });
 
   it("won't put a VM in the gateway subnet", () => {
@@ -364,7 +365,7 @@ describe("three-tier-app azure: connection troubleshoot", () => {
     let state = ok(setPublicNetworkAccess(withGateway(), "sql-booking-vince", "Enabled", NOW));
     state = test(state, { destination: "sql-booking-vince.database.windows.net", port: "1433" }).state;
     expect(checkPassed(state, "internet-sql")).toBe(false);
-    expect(task(state, "test-access").hint).toMatch(/should be unreachable.*Public network access is still Enabled/);
+    expect(plainGuideText(task(state, "test-access").hint ?? "")).toMatch(/should be unreachable.*Public network access is still Enabled/);
   });
 
   it("rejects bad input", () => {
